@@ -1,0 +1,35 @@
+# GROUNDLIFT POS – Touch-Mengensteuerung
+
+Odoo 19.0 / Odoo.sh · Version 19.0.1.0.0
+
+## Installation
+
+1. ZIP entpacken und den gesamten Ordner `gl_pos_line_touch_controls` in das Addon-Verzeichnis des Odoo.sh-GitHub-Repositories übernehmen. Nicht nur das ZIP hochladen. Der Ordner muss direkt `__manifest__.py` enthalten.
+2. Commit/Push zunächst in den Staging-Branch, Build prüfen.
+3. In Odoo den Entwicklermodus aktivieren, Apps > App-Liste aktualisieren. Ggf. den Filter „Apps“ entfernen und nach `GROUNDLIFT POS` bzw. `gl_pos_line_touch_controls` suchen. Modul installieren.
+4. POS neu öffnen und ggf. Browser mit Strg+F5 neu laden. Keine lokalen Browserdaten löschen, solange ungesicherte Offline-Bestellungen existieren.
+
+## Bedienung
+
+- Minus: Menge der angeklickten Position um 1 reduzieren. Bei 1 oder weniger wird die Position entfernt.
+- Plus: Menge um 1 erhöhen.
+- Roter Mülleimer: komplette Position entfernen, ohne zusätzliche Bestätigung bei normalen Positionen.
+- Es ist nicht erforderlich, die Position vorher zu markieren. Die Aktion setzt den normalen Mengenmodus, nicht Preis oder Rabatt.
+- Buttons sind 44 × 44 CSS-Pixel groß. Bei schmalen Kassenansichten können sie auf die nächste Zeile umbrechen.
+- Die Funktionen verwenden den normalen Odoo-Ziffernblock-Einstiegspunkt `OrderSummary.updateSelectedOrderline`; die Odoo-Preisberechnung wird nicht ersetzt. Andere Module können die Bearbeitung weiterhin einschränken.
+- Wenn Odoo die direkte Mengenänderung einschränkt, gilt der native Dialog, statt diese Einschränkung zu umgehen. Bei Eventregistrierungen, Trinkgeld, Prämien-/Rabattzeilen, Retouren und Seriennummern sind Plus/Minus vorsorglich deaktiviert. Kombi-Unterzeilen werden über die Hauptposition bearbeitet. Löschen bleibt der nativen Odoo-Logik überlassen.
+- Keine Backend-Felder, keine Änderung an Steuern, Zahlungsarten, Kassenabrechnung oder Produktkarten.
+
+## Staging-Abnahmetest
+
+1. Zwei verschiedene Getränke in einen Direktverkauf legen. Andere Zeile auswählen und auf Plus des ersten Getränks drücken: ausschließlich das erste Getränk wird erhöht.
+2. Mehrfach Plus und Minus antippen; Zeilenmenge, Preis, Steuern, Gesamtsumme und Produktkachel-Mengenzähler vergleichen.
+3. Minus bei Menge 1: Position verschwindet. Mülleimer bei Menge > 1: ganze Position verschwindet. Mülleimer bei letzter Position: Warenkorb wird leer.
+4. Preis-/Rabattmodus wählen, dann Plus: Menge ändert sich, nicht Rabatt oder eingegebener Preis. Mengenabhängige Preislisten bleiben aktiv.
+5. Tischbestellung speichern, wieder öffnen, Mengen ändern/löschen, erneut öffnen und Synchronisation sowie etwaige Küchenstornos prüfen.
+6. Mit realem Kassiererprofil, insbesondere eingeschränkten Berechtigungen, testen. Eventticket und ggf. Kombis testen. Prüfen, dass ein kurzer oder langer Druck auf einen Button nicht den Produkteditor öffnet.
+7. Normale Kassenbons, Kundendisplay, Produktkacheln und Zahlung prüfen. Tablet und Mobilansicht testen.
+
+## Technischer Stand
+
+Die Importpfade, Asset-Bundle, Slot-Integration und native Methoden sind anhand des öffentlichen Odoo-19.0-Quelltexts abgestimmt. Eine Ausführung auf der konkreten GROUNDLIFT-Odoo.sh-Instanz ist nicht Teil dieses Pakets. Vor Produktion auf Staging testen, insbesondere vorhandene Preis- und POS-Anpassungen.
