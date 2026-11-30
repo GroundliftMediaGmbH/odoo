@@ -1,6 +1,14 @@
 # GROUNDLIFT POS – Touch-Mengensteuerung
 
-Odoo 19.0 / Odoo.sh · Version 19.0.1.0.1
+Odoo 19.0 / Odoo.sh · Version 19.0.1.0.2
+
+## Update 19.0.1.0.2 – Mengen-Dialog in fiskalisierten Kassen
+
+Bei aktivem `disallowLineQuantityChange()` ignoriert Odoo den Ziffernblockwert und öffnet einen Dialog. Für normale, noch nicht gespeicherte Verkaufspositionen (lokale ID, savedQuantity=0, keine Vorbereitung oder Stornoreferenz) liefert das Modul jetzt die bereits durch den Touch-Button gewählte Menge an `updateQuantityNumber()`, dieselbe native Methode wie nach Dialogbestätigung. Der Aufruf bleibt innerhalb von `updateSelectedOrderline()`; die Restriktion selbst wird nicht abgeschaltet. Für gespeicherte, gesendete oder spezielle Positionen bleibt der native Dialog erhalten. Es werden keine fiskalischen Daten direkt geändert. Die TSE-Zertifizierung des angepassten Systems wurde nicht geprüft.
+
+Alle drei Buttons setzen explizit den Mengenmodus; Preis und Rabatt können nicht versehentlich über diese Buttons bearbeitet werden. Der Stylefix bleibt unverändert. Normale Ziffernblockeingaben behalten den bisherigen Dialog. Keine Änderungen an der Produktgruppierung oder Preislogik.
+
+Zusätzlicher Abnahmetest: Mit derselben Fiskalisierung wie in Production ein frisches Getränk hinzufügen, Plus/Minus/Mülleimer testen, danach mit gespeicherter Tischbestellung und Storno wiederholen. Prüfen, dass der normale Ziffernblock bei fiskalisierten Kassen weiterhin seinen Dialog öffnet und die TSE-Aufzeichnung korrekt bleibt.
 
 ## Update 19.0.1.0.1 – Stilkompilierung
 
@@ -23,7 +31,7 @@ Bei installiertem Modul: gesamten Ordner im bestehenden GitHub-Pfad überschreib
 - Es ist nicht erforderlich, die Position vorher zu markieren. Die Aktion setzt den normalen Mengenmodus, nicht Preis oder Rabatt.
 - Buttons sind 44 × 44 CSS-Pixel groß. Bei schmalen Kassenansichten können sie auf die nächste Zeile umbrechen.
 - Die Funktionen verwenden den normalen Odoo-Ziffernblock-Einstiegspunkt `OrderSummary.updateSelectedOrderline`; die Odoo-Preisberechnung wird nicht ersetzt. Andere Module können die Bearbeitung weiterhin einschränken.
-- Wenn Odoo die direkte Mengenänderung einschränkt, gilt der native Dialog, statt diese Einschränkung zu umgehen. Bei Eventregistrierungen, Trinkgeld, Prämien-/Rabattzeilen, Retouren und Seriennummern sind Plus/Minus vorsorglich deaktiviert. Kombi-Unterzeilen werden über die Hauptposition bearbeitet. Löschen bleibt der nativen Odoo-Logik überlassen.
+- Wenn Odoo die direkte Mengenänderung einschränkt, wird bei gewöhnlichen, ungespeicherten Positionen der bereits durch den Touch-Button gewählte Wert an die native Mengenfunktion geliefert. Bei gespeicherten oder speziellen Positionen gilt weiterhin der native Dialog. Bei Eventregistrierungen, Trinkgeld, Prämien-/Rabattzeilen, Retouren und Seriennummern sind Plus/Minus vorsorglich deaktiviert. Kombi-Unterzeilen werden über die Hauptposition bearbeitet. Löschen bleibt der nativen Odoo-Logik überlassen.
 - Keine Backend-Felder, keine Änderung an Steuern, Zahlungsarten, Kassenabrechnung oder Produktkarten.
 
 ## Staging-Abnahmetest
