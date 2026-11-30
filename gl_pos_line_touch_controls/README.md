@@ -1,6 +1,12 @@
 # GROUNDLIFT POS – Touch-Mengensteuerung
 
-Odoo 19.0 / Odoo.sh · Version 19.0.1.0.0
+Odoo 19.0 / Odoo.sh · Version 19.0.1.0.1
+
+## Update 19.0.1.0.1 – Stilkompilierung
+
+Das frühere SCSS enthielt `min(8rem, 100%)`, das je nach Sass-Compiler als Sass-Funktion mit inkompatiblen Einheiten ausgewertet werden kann. Die Gestaltung wird jetzt als eigenständige reine CSS-Datei im POS-Asset-Bundle geladen. Die alte SCSS-Datei ist absichtlich leer, damit auch beim Überschreiben des Ordners über GitHub keine alte fehlerhafte Regel übrig bleibt. JavaScript und XML sind unverändert.
+
+Bei installiertem Modul: gesamten Ordner im bestehenden GitHub-Pfad überschreiben, inklusive der neuen CSS-Datei und des Manifests. Nach erfolgreichem Staging-Build das installierte Modul über Apps aktualisieren (nicht deinstallieren). POS neu öffnen und mit Strg+F5 neu laden. Falls alte Assets weiterhin angezeigt werden, im Entwicklermodus die Asset-Bundles neu generieren und den POS erneut öffnen. Keine ungesicherten Offline-Bestellungen durch Löschen von Browserdaten gefährden.
 
 ## Installation
 

@@ -1,0 +1,72 @@
+/* POS line controls: plain CSS; no Sass preprocessing required. */
+.line-details:has(> .gl-pos-line-controls) {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+.line-details:has(> .gl-pos-line-controls) > .product-name {
+    min-width: 0;
+    flex: 1 1 8rem;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+}
+.line-details:has(> .gl-pos-line-controls) > .product-price {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+.gl-pos-line-controls {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: auto;
+    touch-action: manipulation;
+    user-select: none;
+}
+.gl-pos-line-controls .gl-pos-line-button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    flex: 0 0 44px;
+    padding: 0;
+    border: 1px solid;
+    border-radius: 6px;
+    font-size: 17px;
+    line-height: 1;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+.gl-pos-line-controls .gl-pos-line-button:active:not(:disabled) {
+    filter: brightness(0.85);
+}
+.gl-pos-line-controls .gl-pos-line-button:focus-visible {
+    outline: 2px solid #16677a;
+    outline-offset: 2px;
+}
+.gl-pos-line-controls .gl-pos-line-button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+.gl-pos-line-controls .gl-pos-minus {
+    background: #f0f1f3;
+    color: #333b43;
+    border-color: #b7bec4;
+}
+.gl-pos-line-controls .gl-pos-plus {
+    background: #d7efdf;
+    color: #195b36;
+    border-color: #86b89a;
+}
+.gl-pos-line-controls .gl-pos-trash {
+    background: #fce1e1;
+    color: #a4262c;
+    border-color: #e3a2a4;
+}
