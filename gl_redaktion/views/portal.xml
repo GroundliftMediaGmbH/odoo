@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <template id="layout" name="Redaktion – private Oberfläche">
+    <html lang="de">
+      <head>
+        <meta charset="utf-8"/>
+        <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <meta name="robots" content="noindex, nofollow, noarchive, nosnippet"/>
+        <title><t t-out="title"/> | Redaktion</title>
+        <link rel="stylesheet" href="/gl_redaktion/static/src/portal.css"/>
+        <script src="/gl_redaktion/static/src/portal.js" defer="defer"></script>
+      </head>
+      <body>
+        <header class="topbar"><div class="top-inner">
+          <a class="brand" href="/redaktion"><span class="brand-icon">R</span><span>REDAKTION<small>PRODUKTIONSPORTAL</small></span></a>
+          <div t-if="identity" class="identity"><span><t t-out="identity['name']"/><small t-if="not identity['edit']">Nur Lesezugriff</small></span>
+            <a t-if="identity['internal']" href="/odoo" class="button secondary">Odoo</a>
+            <form t-else="" action="/redaktion/logout" method="post"><t t-call="gl_redaktion.csrf"/><button class="button secondary" type="submit">Abmelden</button></form>
+          </div>
+        </div></header>
+        <main class="container"><t t-out="0"/></main>
+        <footer>REDAKTION · Vertraulicher Arbeitsbereich</footer>
+      </body>
+    </html>
+  </template>
+  <template id="csrf"><input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/></template>
+  <template id="archive_icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8 M9 12h6 M12 11v5 m-2-2 2 2 2-2"/></svg></template>
+  <template id="restore_icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v7h16v-7 M4 13h5l2 3h2l2-3h5 M12 12V3 m-4 4 4-4 4 4"/></svg></template>
+  <template id="trash_icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7"/></svg></template>
+  <template id="login_page" name="Redaktion – Anmeldung">
+    <t t-call="gl_redaktion.layout">
+      <div class="login card"><div class="eyebrow">Geschützter Arbeitsbereich</div><h1>Anmelden</h1><p class="muted">Melde dich mit deinem Redaktionskonto an.</p>
+        <div t-if="error" class="alert error" role="alert"><t t-out="error"/></div>
+        <form action="/redaktion/login" method="post" class="stack"><t t-call="gl_redaktion.csrf"/><input type="hidden" name="next" t-att-value="target"/>
+          <label>E-Mail-Adresse<input type="email" name="email" autocomplete="username" required="required" maxlength="254" t-att-value="email"/></label>
+          <label>Passwort<input type="password" name="password" autocomplete="current-password" required="required" maxlength="256"/></label>
+          <button type="submit" class="button primary">Anmelden</button>
+        </form>
+        <p class="muted login-foot">Interner Odoo-Benutzer? <a href="/web/login?redirect=/redaktion">Mit Odoo anmelden</a>.</p>
+      </div>
+    </t>
+  </template>
+  <template id="index_page" name="Redaktion – Homepages">
+    <t t-call="gl_redaktion.layout">
+      <div class="eyebrow">Dein Arbeitsbereich</div><h1>Redaktions-Homepages</h1><p class="muted">Wähle die Produktion, an der du arbeiten möchtest.</p>
+      <div class="site-grid"><a t-foreach="sites" t-as="site" class="card site-card" t-att-href="'/redaktion/'+site.slug"><span class="eyebrow">Produktion</span><h2 t-out="site.name"/><span class="site-link">Folgen öffnen →</span></a></div>
+      <div t-if="not sites" class="card empty">Aktuell sind keine Homepages für dich freigegeben. Bitte wende dich an die Administration.</div>
+    </t>
+  </template>
+  <template id="overview_page" name="Redaktion – Folgenübersicht">
+    <t t-call="gl_redaktion.layout">
+      <a class="back" href="/redaktion">← Alle Homepages</a>
+      <div class="heading"><div><div class="eyebrow">Redaktionsplanung</div><h1 t-out="site.name"/><p class="muted"><t t-out="'Archivierte Folgen' if archived else 'Aktive Folgen'"/> · <t t-out="total"/> Einträge</p></div>
+        <div class="actions"><a t-if="archived" t-att-href="base" class="button secondary">← Aktive Folgen</a><a t-else="" t-att-href="base+'?archiv=1'" class="button secondary"><t t-call="gl_redaktion.archive_icon"/> Archiv</a><a t-if="identity['edit'] and not archived" t-att-href="base+'/neu'" class="button primary">+ Neue Folge</a></div>
+      </div>
+      <div t-if="message" class="alert" role="status" t-out="message"/>
+      <section class="card table-card"><form class="search" method="get" t-att-action="base"><input type="hidden" name="archiv" t-att-value="'1' if archived else '0'"/><input type="search" name="q" placeholder="Folge oder Gast suchen …" aria-label="Folge oder Gast suchen" t-att-value="q" maxlength="200"/><button class="button secondary" type="submit">Suchen</button><a t-if="q" t-att-href="base+('?archiv=1' if archived else '')">Zurücksetzen</a></form>
+        <div class="table-scroll"><table><thead><tr><th>Folge</th><th>Gast</th><th>Ausstrahlung</th><th>Status</th><th t-if="identity['edit']" class="right">Aktionen</th></tr></thead><tbody>
+          <tr t-foreach="episodes" t-as="ep">
+            <td><a class="episode-link" t-att-href="base+'/folge/'+str(ep.id)"><t t-out="ep.name"/></a></td><td t-out="ep.guest_name or '–'"/><td class="date" t-out="ep.air_date.strftime('%d.%m.%Y') if ep.air_date else 'Offen'"/>
+            <td><span class="status" title="Statuslogik noch nicht definiert"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><small>Offen</small></span></td>
+            <td t-if="identity['edit']"><div class="row-actions"><form method="post" t-att-action="base+'/folge/'+str(ep.id)+'/aktion'"><t t-call="gl_redaktion.csrf"/><button type="submit" name="action" t-att-value="'restore' if archived else 'archive'" class="icon-button" t-att-title="'Wiederherstellen' if archived else 'Archivieren'" t-att-aria-label="'Wiederherstellen' if archived else 'Archivieren'"><t t-if="archived" t-call="gl_redaktion.restore_icon"/><t t-else="" t-call="gl_redaktion.archive_icon"/></button></form><form method="post" t-att-action="base+'/folge/'+str(ep.id)+'/aktion'" data-confirm="Folge einschließlich aller Dateien endgültig löschen?"><t t-call="gl_redaktion.csrf"/><button class="icon-button danger" type="submit" name="action" value="delete" title="Endgültig löschen" aria-label="Endgültig löschen"><t t-call="gl_redaktion.trash_icon"/></button></form></div></td>
+          </tr>
+          <tr t-if="not episodes"><td t-att-colspan="5 if identity['edit'] else 4" class="empty">Keine Folgen gefunden.</td></tr>
+        </tbody></table></div>
+        <div t-if="pages &gt; 1" class="pagination"><a t-if="page &gt; 1" t-att-href="prev_url">← Zurück</a><span>Seite <t t-out="page"/> / <t t-out="pages"/></span><a t-if="page &lt; pages" t-att-href="next_url">Weiter →</a></div>
+      </section>
+    </t>
+  </template>
+  <template id="detail_page" name="Redaktion – Folge">
+    <t t-call="gl_redaktion.layout">
+      <a class="back" t-att-href="base+('?archiv=1' if episode and episode.archived else '')">← Folgenübersicht</a>
+      <div class="heading"><div><div class="eyebrow" t-out="site.name"/><h1 t-out="episode.name if episode else 'Neue Folge'"/><p t-if="episode and episode.archived" class="muted">Diese Folge ist archiviert.</p></div><div class="actions" t-if="identity['edit'] and episode"><form method="post" t-att-action="endpoint+'/aktion'"><t t-call="gl_redaktion.csrf"/><button type="submit" class="button secondary" name="action" t-att-value="'restore' if episode.archived else 'archive'"><t t-if="episode.archived" t-call="gl_redaktion.restore_icon"/><t t-else="" t-call="gl_redaktion.archive_icon"/><t t-out="'Wiederherstellen' if episode.archived else 'Archivieren'"/></button></form></div></div>
+      <div t-if="message" t-att-class="'alert error' if 'maximal' in message else 'alert'" role="status" t-out="message"/>
+      <div t-if="error" class="alert error" role="alert" t-out="error"/>
+      <form method="post" t-att-action="endpoint" id="episode-form" class="episode-form" t-att-data-dirty="'1' if identity['edit'] else None">
+        <t t-call="gl_redaktion.csrf"/><input t-if="episode" type="hidden" name="revision" t-att-value="episode.revision"/>
+        <div class="detail-grid">
+          <section class="card detail-card" t-foreach="sections" t-as="section"><h2 t-out="section[0]"/><div class="field-grid">
+            <t t-foreach="section[1]" t-as="entry"><label t-att-class="'wide' if entry[2]=='area' else ''" t-att-for="entry[0]"><span t-out="entry[1]"/><t t-if="entry[0]=='name'"> *</t>
+              <textarea t-if="entry[2]=='area'" t-att-id="entry[0]" t-att-name="entry[0]" rows="4" maxlength="50000" t-att-readonly="'readonly' if not identity['edit'] else None"><t t-out="values.get(entry[0], '')"/></textarea>
+              <input t-else="" t-att-type="entry[2]" t-att-id="entry[0]" t-att-name="entry[0]" t-att-value="values.get(entry[0], '')" t-att-required="'required' if entry[0]=='name' else None" t-att-maxlength="300 if entry[0] in ('name','guest_name') else 50000" t-att-readonly="'readonly' if not identity['edit'] else None"/>
+            </label></t>
+          </div></section>
+        </div>
+        <div t-if="identity['edit']" class="savebar"><span class="muted">Änderungen an Textfeldern speichern</span><a t-if="conflict" t-att-href="endpoint" class="button secondary">Folge neu laden</a><button t-else="" class="button primary" type="submit">Folge speichern</button></div>
+      </form>
+      <div t-if="not episode" class="card muted">Verträge und Pressefotos können nach dem ersten Speichern hochgeladen werden.</div>
+      <div t-if="episode" class="detail-grid files-grid">
+        <section class="card detail-card" t-foreach="file_groups" t-as="group"><h2 t-out="group[1]"/><p class="muted">Dateien herunterladen<t t-if="identity['edit']">, ergänzen, ersetzen oder löschen</t>.</p>
+          <t t-set="files" t-value="[f for f in episode.file_ids if f.kind == group[0]]"/>
+          <div t-if="not files" class="empty small">Noch keine Dateien.</div>
+          <div t-foreach="files" t-as="file" class="file-row">
+            <a class="file-name" t-att-href="endpoint+'/datei/'+str(file.id)" t-out="file.name"/>
+            <div t-if="identity['edit']" class="file-actions"><details><summary>Ersetzen</summary><form method="post" enctype="multipart/form-data" t-att-action="endpoint+'/datei/'+str(file.id)+'/aktion'"><t t-call="gl_redaktion.csrf"/><input type="hidden" name="action" value="replace"/><input type="file" name="files" required="required" aria-label="Ersatzdatei"/><button class="button secondary" type="submit">Ersetzen</button></form></details><form method="post" t-att-action="endpoint+'/datei/'+str(file.id)+'/aktion'" data-confirm="Diese Datei endgültig löschen?"><t t-call="gl_redaktion.csrf"/><button class="icon-button danger" type="submit" name="action" value="delete" title="Datei löschen" aria-label="Datei löschen"><t t-call="gl_redaktion.trash_icon"/></button></form></div>
+          </div>
+          <form t-if="identity['edit']" class="upload" method="post" enctype="multipart/form-data" t-att-action="endpoint+'/upload'"><t t-call="gl_redaktion.csrf"/><input type="hidden" name="kind" t-att-value="group[0]"/><label>Dateien auswählen<input type="file" name="files" multiple="multiple" required="required"/></label><small class="muted">Max. 25 MiB pro Datei, 75 MiB pro Upload</small><button type="submit" class="button secondary">+ Hochladen</button></form>
+        </section>
+      </div>
+    </t>
+  </template>
+  <template id="error_page" name="Redaktion – Zugriff">
+    <t t-call="gl_redaktion.layout"><section class="card empty"><h1 t-out="title"/><p t-out="message"/><a class="button secondary" href="/redaktion">Zur Übersicht</a></section></t>
+  </template>
+</odoo>
