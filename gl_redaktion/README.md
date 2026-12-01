@@ -1,6 +1,6 @@
 # Redaktion – Odoo 19 SH
 
-Version 19.0.1.0.0 · Technischer Modulname `gl_redaktion`.
+Version 19.0.1.1.0 · Technischer Modulname `gl_redaktion`.
 
 ## Installation auf Odoo.sh
 
@@ -9,6 +9,14 @@ Version 19.0.1.0.0 · Technischer Modulname `gl_redaktion`.
 3. In der App unter Homepages eine Produktion anlegen, z. B. „Redaktion Mensch Otto“. Der Portal-Link wird automatisch erstellt. Unter Redakteure Namen, E-Mail, individuelles Passwort (12–256 Zeichen) und Homepages zuweisen. Das Konto ist kein `res.users`-Datensatz.
 4. Portal-Link an die Redakteure geben, Anmeldedaten separat über einen sicheren Kanal übermitteln. Allgemeiner Einstieg: `/redaktion` auf der Odoo-Domain. Auch über das Odoo-Menü „Redaktionsportal öffnen“ erreichbar. Die URL wird anhand `web.base.url` angezeigt; bei abweichender Domain den tatsächlichen Odoo-Host verwenden.
 5. Vor Production die untenstehende Abnahme durchführen. Datenbank- und Filestore-Backup sichern.
+
+## Update von Version 1.0.0 auf 1.1.0
+
+- Bestehenden Ordner `gl_redaktion` im Repository durch diese Version ersetzen, committen und auf Staging pushen. In Apps > Redaktion > Upgrade/Aktualisieren ausführen (falls Odoo.sh das Upgrade bereits automatisch ausgeführt hat, nicht nötig). Nicht deinstallieren.
+- Für Systemadministratoren öffnet das App-Symbol nun zuerst die native Homepages-Liste im Backend. Der Portal-Link steht als eigener Menüpunkt am Ende. Normale interne Benutzer behalten ihren bisherigen Portal-Lesezugang und landen weiterhin im Portal, da sie keine Backend-Modellrechte besitzen. Die bestehenden ACLs bleiben unverändert.
+- Das komplette eigenständige Redaktionsportal (Login, Homepage-Auswahl, Folgen, Archiv, Details, Uploads, Fehlerseiten) verwendet stets ein dunkles Farbschema mit weißer Hauptschrift und hellgrauer Sekundärschrift. Odoo-Backend-Farben und andere Apps bleiben unverändert. Der CSS-Link enthält die Modulversion als Cache-Buster.
+- Falls nach dem Upgrade das alte Menü angezeigt wird: Odoo-Webclient neu laden (Strg+F5), ggf. erneut anmelden. Test: App-Icon als Systemadministrator anklicken, Homepages müssen erscheinen; Portal über den letzten Menüpunkt öffnen.
+- Keine Änderung an Datenmodellen, Konten, Folgen oder Dateispeicherung.
 
 ## Berechtigungen
 

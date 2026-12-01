@@ -19,7 +19,7 @@
   <record id="action_episodes" model="ir.actions.act_window"><field name="name">Folgen</field><field name="res_model">gl.redaction.episode</field><field name="view_mode">list,form</field><field name="context">{'search_default_current': 1}</field></record>
   <record id="action_portal" model="ir.actions.act_url"><field name="name">Redaktionsportal öffnen</field><field name="url">/redaktion</field><field name="target">new</field></record>
   <menuitem id="menu_root" name="Redaktion" sequence="45" groups="base.group_user" web_icon="gl_redaktion,static/description/icon.png"/>
-  <menuitem id="menu_portal" name="Redaktionsportal öffnen" parent="menu_root" action="action_portal" sequence="1" groups="base.group_user"/>
+  <menuitem id="menu_portal" name="Redaktionsportal öffnen" parent="menu_root" action="action_portal" sequence="90" groups="base.group_user"/>
   <menuitem id="menu_sites" name="Homepages" parent="menu_root" action="action_sites" sequence="10" groups="base.group_system"/>
   <menuitem id="menu_editors" name="Redakteure" parent="menu_root" action="action_editors" sequence="20" groups="base.group_system"/>
   <menuitem id="menu_episodes" name="Folgen" parent="menu_root" action="action_episodes" sequence="30" groups="base.group_system"/>

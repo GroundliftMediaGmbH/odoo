@@ -1,7 +1,7 @@
 {
     'name': 'Redaktion',
     'summary': 'Geschütztes Redaktionsportal für TV- und Podcast-Produktionen',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Productivity',
     'author': 'GROUNDLIFT',
     'license': 'LGPL-3',

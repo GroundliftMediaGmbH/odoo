@@ -4,10 +4,12 @@
     <html lang="de">
       <head>
         <meta charset="utf-8"/>
+        <meta name="color-scheme" content="dark"/>
+        <meta name="theme-color" content="#101114"/>
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <meta name="robots" content="noindex, nofollow, noarchive, nosnippet"/>
         <title><t t-out="title"/> | Redaktion</title>
-        <link rel="stylesheet" href="/gl_redaktion/static/src/portal.css"/>
+        <link rel="stylesheet" href="/gl_redaktion/static/src/portal.css?v=19.0.1.1.0"/>
         <script src="/gl_redaktion/static/src/portal.js" defer="defer"></script>
       </head>
       <body>
