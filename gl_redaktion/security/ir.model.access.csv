@@ -4,3 +4,5 @@ access_gl_redaction_editor_admin,redaction.editor.admin,model_gl_redaction_edito
 access_gl_redaction_episode_admin,redaction.episode.admin,model_gl_redaction_episode,base.group_system,1,1,1,1
 access_gl_redaction_file_admin,redaction.file.admin,model_gl_redaction_file,base.group_system,1,1,1,1
 access_gl_redaction_throttle_admin,redaction.throttle.admin,model_gl_redaction_throttle,base.group_system,1,0,0,0
+access_gl_redaction_proposal_admin,redaction.proposal.admin,model_gl_redaction_proposal,base.group_system,1,0,0,0
+access_gl_redaction_vote_admin,redaction.vote.admin,model_gl_redaction_vote,base.group_system,1,0,0,0

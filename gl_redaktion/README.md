@@ -76,3 +76,23 @@ Kontaktdaten und insbesondere Unverträglichkeiten können personenbezogene bzw.
 ## Erweiterungspunkte
 
 Statuslogik in `gl.redaction.episode.status`; gemeinsame Felddefinition `SECTIONS` / `EDIT_FIELDS` in `models/editorial.py`; QWeb-Oberfläche `views/portal.xml`; Styles `static/src/portal.css`. Keine Änderungen an Odoo-Kern oder anderen GROUNDLIFT-Modulen.
+
+## Version 1.4.0 – Gast-Vorschläge
+
+Update über das bestehende Modul `gl_redaktion` (nicht deinstallieren). Neue Modelle und Felder erfordern ein Modul-Upgrade.
+
+Unter **Redaktion → Homepages → jeweilige Show → Gast-Vorschläge und Voting**:
+
+- Freigegebene Redakteure: bestehende Folgenrechte bleiben erhalten; diese aktiven Konten sind automatisch stimmberechtigt.
+- Zusätzliche Gast-Voting-Konten: externe Redaktionskonten (E-Mail/Passwort), ausschließlich für Vorschläge und Voting, solange sie nicht zusätzlich als freigegebene Redakteure eingetragen sind. Für DF1 und Moderation jeweils ein eigenes Konto anlegen. Keinen normalen Homepage-Zugang vergeben.
+- Interne stimmberechtigte Odoo-Benutzer: ausdrücklich auswählen, auch den Administrator, falls er eine Stimme abgeben soll. Unzugeordnete interne Benutzer haben weiterhin den bisherigen Folgen-Lesezugriff; Admins können Vorschläge verwalten, aber nur mit Eintrag abstimmen. Interne Nutzer sind deshalb nicht für reine Voting-Konten geeignet.
+- Der separate Link öffnet `/redaktion/<slug>/gast-vorschlaege`. Externe Konten sehen nach Login nur die freigegebenen Bereiche. Für Tests externer Logins einen separaten/privaten Browser verwenden (eine vorhandene interne Odoo-Sitzung hat wie bisher Vorrang).
+
+Alle Stimmberechtigten dürfen Vorschläge erstellen, abstimmen und ihre eigene Stimme ändern. Kein automatisches Ja für den Ersteller. Pro Konto und Vorschlag genau eine aktuelle Stimme. Grüne Umrandung: alle aktiven Stimmberechtigten Ja; Orange: noch nicht alle abgestimmt und kein Nein (auch bei null Stimmberechtigten); Rot: mindestens ein Nein. Die Zahlen werden ohne personenbezogene Stimmauflistung angezeigt. Der Kreis der aktiven Stimmberechtigten gilt dynamisch pro Show: neue Konten müssen ebenfalls zustimmen, ausgeschiedene zählen nicht mehr; bei Wiederfreigabe eines Kontos zählt dessen frühere Stimme wieder. Archivieren und Wiederherstellen nur für Redakteure mit Folgen-Bearbeitungsrechten bzw. Admins; archivierte Vorschläge sind nicht bewertbar. Einstimmig angenommene aktive Vorschläge können nur von diesen Personen in eine Folge umgewandelt werden. Gastname wird als Folgenname und Gastname übernommen, Beschreibung in Notizen; Termine bleiben offen. Übernommene Vorschläge werden dauerhaft archiviert, mit eingefrorenem Annahmestand, auch wenn die Folge später gelöscht wird. Keine doppelte Übernahme.
+
+### Staging-Abnahme
+1. Zwei externe Redakteure und ein Voting-only-Konto anlegen; optional internen Benutzer ausdrücklich freigeben. Direkte Links zur Folgenübersicht, Folgendetails, Dateien, Vorschau und POST-Aktionen als Voting-only-Konto testen: Zugriff verweigert.
+2. Als Voting-only-Konto Vorschlag anlegen, Ja/Nein wechseln. Als Redakteur restliche Stimmen abgeben und Ränder prüfen. Nicht zugewiesene Show muss gesperrt bleiben.
+3. Archivieren, Wiederherstellen, Umwandlung mit fehlenden Stimmen und Nein ablehnen, vollständiges Ja umwandeln. Doppelklick oder gleichzeitige Übernahme darf keine zweite Folge erzeugen.
+4. Login über direkten Vorschlagslink, mobile Darstellung und Noindex-Header prüfen. Die Seite verwendet den vorhandenen CSRF- und Sitzungsschutz; keine öffentliche Sitemap-Route.
+5. Bestehende Folgen, Sortierung, Autosave und Uploads prüfen. Modelltests in `tests/test_redaktion.py` werden in einer Odoo-Testumgebung ausgeführt; nicht in der statischen Build-Umgebung.

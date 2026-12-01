@@ -158,3 +158,32 @@ button:disabled,input:disabled{opacity:.55;cursor:wait}
 .sort-link.active{background:#303943;color:#ffffff}
 .sort-arrow{font-size:11px;color:var(--muted);flex-shrink:0}
 .sort-link.active .sort-arrow{color:#ffffff}
+
+/* Gast-Vorschläge – independent of the episode layout. */
+.proposal-new{margin:0 0 22px}
+.proposal-fields,.proposal-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:22px;align-items:start}
+.proposal-submit{justify-content:flex-end;margin-top:12px}
+.proposal-legend{display:flex;flex-wrap:wrap;gap:14px 22px;margin:18px 0;color:var(--muted);font-size:13px}
+.proposal-legend span{display:inline-flex;align-items:center;gap:8px}
+.legend-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#c3c6cb}
+.legend-dot.green{background:#45bf80}.legend-dot.orange{background:#e8a342}.legend-dot.red{background:#e96b76}
+.proposal-list{display:grid;gap:14px}
+.proposal-card{border:2px solid;min-width:0}
+.proposal-green{border-color:#45bf80}.proposal-orange{border-color:#e8a342}.proposal-red{border-color:#e96b76}
+.proposal-person h2{margin-bottom:5px;overflow-wrap:anywhere}
+.proposal-description{min-width:0}
+.proposal-description p{white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0 0}
+.vote-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.vote-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid currentColor;border-radius:8px;padding:8px 13px;min-height:44px;background:var(--surface-raised);font-weight:700}
+.vote-yes,.count-yes{color:#75dfa4}.vote-no,.count-no{color:#ff929c}
+.vote-yes.selected,.vote-yes:hover{background:#20533b;color:#b6ffd2}.vote-no.selected,.vote-no:hover{background:#63323a;color:#ffd2d6}
+.vote-button.selected{box-shadow:inset 0 0 0 1px currentColor}
+.proposal-footer{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:20px;padding-top:15px}
+.vote-counts{display:flex;gap:8px 15px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:5px}
+@media(max-width:700px){.proposal-fields,.proposal-content{grid-template-columns:1fr;gap:14px}.proposal-submit{justify-content:stretch}.proposal-submit button{width:100%}.proposal-footer{align-items:flex-start}.proposal-footer .actions{width:100%}}
+
+.proposal-content{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+.proposal-person{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;min-width:0}
+.proposal-name{flex:1 1 155px;min-width:0}
+.proposal-person .vote-actions{margin-top:0;flex:0 0 auto;max-width:100%}
+@media(max-width:700px){.proposal-content{grid-template-columns:1fr}}

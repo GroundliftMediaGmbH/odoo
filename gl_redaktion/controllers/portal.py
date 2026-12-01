@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 from ..credentials import password_digest, verify_digest
 
 from odoo import http
+from odoo.exceptions import ValidationError
 from odoo.http import request, content_disposition
 from ..models.editorial import EDIT_FIELDS, SECTIONS, MAX_FILE
 
@@ -85,14 +86,15 @@ def episode_url(site, episode):
 
 
 def safe_next(value):
-    return value if isinstance(value, str) and re.fullmatch(r'/redaktion/[a-z0-9-]{16,80}', value) else ROOT
+    return value if isinstance(value, str) and re.fullmatch(r'/redaktion/[a-z0-9-]{16,80}(?:/gast-vorschlaege)?', value) else ROOT
 
 
 class RedaktionPortal(http.Controller):
     def _identity(self):
         if request.session.uid and request.env.user.has_group('base.group_user'):
             return {'name': request.env.user.name, 'internal': True,
-                    'edit': request.env.user.has_group('base.group_system'), 'editor': None}
+                    'edit': request.env.user.has_group('base.group_system'), 'editor': None,
+                    'voter_key': 'user:%d' % request.env.user.id}
         session = request.session.get(SESSION_KEY)
         if not isinstance(session, dict):
             return None
@@ -104,7 +106,7 @@ class RedaktionPortal(http.Controller):
         if not editor or not hmac.compare_digest(editor.session_version or '', session.get('version') or ''):
             request.session.pop(SESSION_KEY, None)
             return None
-        return {'name': editor.name, 'internal': False, 'edit': True, 'editor': editor}
+        return {'name': editor.name, 'internal': False, 'edit': True, 'editor': editor, 'voter_key': 'editor:%d' % editor.id}
 
     def _login_redirect(self, target=ROOT):
         return redirect(ROOT + '/login', next=safe_next(target))
@@ -183,9 +185,15 @@ class RedaktionPortal(http.Controller):
             return self._login_redirect()
         domain = [('active', '=', True)]
         if not identity['internal']:
-            domain.append(('editor_ids', 'in', [identity['editor'].id]))
+            eid = identity['editor'].id
+            domain += ['|', ('editor_ids', 'in', [eid]), ('proposal_editor_ids', 'in', [eid])]
         sites = request.env['gl.redaction.site'].sudo().search(domain)
-        return render('index_page', title='Homepages', identity=identity, sites=sites)
+        entries = []
+        for site in sites:
+            rights = self._proposal_rights(identity, site)
+            if rights['episodes'] or rights['view']:
+                entries.append({'site': site, 'episodes': rights['episodes'], 'proposals': rights['view']})
+        return render('index_page', title='Homepages', identity=identity, entries=entries)
 
     @http.route(ROOT + '/<string:slug>', methods=['GET'], **ROUTE)
     def overview(self, slug, archiv='', q='', page='1', msg='', sort='air_date', direction='asc', **kw):
@@ -219,6 +227,7 @@ class RedaktionPortal(http.Controller):
         return render('overview_page', title=site.name, identity=identity, site=site, base=base,
                       episodes=episodes, archived=archived, q=q, total=total, page=page, pages=pages,
                       columns=columns, sort=sort, direction=direction,
+                      can_proposals=self._proposal_rights(identity, site)['view'],
                       archive_url=overview_url(base, not archived, q, sort, direction),
                       reset_url=overview_url(base, archived, '', sort, direction),
                       prev_url=overview_url(base, archived, q, sort, direction, page-1),
@@ -404,3 +413,93 @@ class RedaktionPortal(http.Controller):
             file.write(items[0])
             return self._file_result(site, episode, 'replaced')
         return self._error(403)
+
+
+    def _proposal_rights(self, identity, site, eligible=None):
+        if eligible is None:
+            eligible = site._proposal_voters()
+        internal = identity['internal']
+        full = internal or identity['editor'] in site.editor_ids
+        manage = full and identity['edit']
+        vote = identity['voter_key'] in eligible
+        return {'episodes': full, 'manage': manage, 'vote': vote,
+                'view': manage or vote, 'create': manage or vote}
+
+    def _proposal_site(self, slug):
+        identity = self._identity()
+        if not identity:
+            return None, None, None, self._login_redirect(ROOT + '/' + slug + '/gast-vorschlaege')
+        site = request.env['gl.redaction.site'].sudo().search([('slug', '=', slug), ('active', '=', True)], limit=1)
+        if not site:
+            return None, None, None, self._error()
+        rights = self._proposal_rights(identity, site)
+        if not rights['view']:
+            return None, None, None, self._error()
+        return identity, site, rights, None
+
+    @http.route(ROOT + '/<string:slug>/gast-vorschlaege', methods=['GET', 'POST'], **ROUTE)
+    def guest_proposals(self, slug, archiv='', name='', description='', msg='', **kw):
+        identity, site, rights, error = self._proposal_site(slug)
+        if error is not None:
+            return error
+        base = site_url(site) + '/gast-vorschlaege'
+        Proposal = request.env['gl.redaction.proposal'].sudo()
+        archived = archiv == '1'
+        problem = ''
+        if request.httprequest.method == 'POST':
+            if not rights['create'] or archived:
+                return self._error(403)
+            name = name.strip() if isinstance(name, str) else ''
+            description = description.strip() if isinstance(description, str) else ''
+            if not name or len(name) > 300 or len(description) > 50000:
+                problem = 'Bitte einen gültigen Gastnamen (max. 300 Zeichen) und maximal 50.000 Zeichen Beschreibung eingeben.'
+            else:
+                Proposal.create({'site_id': site.id, 'name': name, 'description': description,
+                                 'author_name': identity['name']})
+                return redirect(base, msg='created')
+        eligible = site._proposal_voters()
+        proposals = Proposal.search([('site_id', '=', site.id), ('archived', '=', archived)])
+        rows = []
+        for proposal in proposals:
+            result = proposal._tally(eligible)
+            own = next((v.choice for v in proposal.vote_ids if v.voter_key == identity['voter_key']), '')
+            rows.append({'proposal': proposal, 'result': result, 'own': own})
+        messages = {'created': 'Gast-Vorschlag angelegt.', 'voted': 'Deine Stimme wurde gespeichert.',
+                    'archived': 'Vorschlag archiviert.', 'restored': 'Vorschlag wiederhergestellt.',
+                    'blocked': 'Diese Aktion ist nicht mehr möglich. Bitte prüfe den aktuellen Abstimmungsstand.'}
+        return render('proposal_page', status=400 if problem else 200, title='Gast-Vorschläge', identity=identity,
+                      site=site, base=base, overview=site_url(site), rights=rights, archived=archived, rows=rows,
+                      message=messages.get(msg, ''), problem=problem, name=name if problem else '',
+                      description=description if problem else '')
+
+    @http.route(ROOT + '/<string:slug>/gast-vorschlaege/<int:proposal_id>/aktion', methods=['POST'], **ROUTE)
+    def guest_proposal_action(self, slug, proposal_id, action='', **kw):
+        identity, site, rights, error = self._proposal_site(slug)
+        if error is not None:
+            return error
+        proposal = request.env['gl.redaction.proposal'].sudo().search([
+            ('id', '=', proposal_id), ('site_id', '=', site.id)], limit=1)
+        if not proposal:
+            return self._error()
+        base = site_url(site) + '/gast-vorschlaege'
+        if action in ('yes', 'no'):
+            if not rights['vote']:
+                return self._error(403)
+        elif action in ('archive', 'restore', 'convert'):
+            if not rights['manage']:
+                return self._error(403)
+        else:
+            return self._error(403)
+        try:
+            with request.env.cr.savepoint():
+                if action in ('yes', 'no'):
+                    proposal._cast_vote(identity['voter_key'], action)
+                elif action in ('archive', 'restore'):
+                    proposal._set_archived(action == 'archive')
+                else:
+                    episode = proposal._convert_episode()
+                    return redirect(episode_url(site, episode), msg='created')
+        except ValidationError:
+            return redirect(base, archiv=int(proposal.archived), msg='blocked')
+        return redirect(base, archiv=int(action == 'restore'),
+                        msg={'yes': 'voted', 'no': 'voted', 'archive': 'archived', 'restore': 'restored'}[action])

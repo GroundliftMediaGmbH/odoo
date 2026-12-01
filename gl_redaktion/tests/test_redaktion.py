@@ -97,3 +97,61 @@ class TestRedaktion(TransactionCase):
                          ('air_date', 'asc', 'air_date asc nulls last, id desc'))
         params = parse_qs(urlsplit(overview_url('/redaktion/test', True, 'A & B', 'recording_date', 'desc', 2)).query)
         self.assertEqual(params, {'archiv': ['1'], 'q': ['A & B'], 'sort': ['recording_date'], 'direction': ['desc'], 'page': ['2']})
+
+    def test_guest_proposal_voting_and_permissions(self):
+        from ..controllers.portal import RedaktionPortal, safe_next
+        partner = self.Editor.create({'name': 'DF1 Test', 'email': 'df1@example.invalid',
+                                      'password': 'Test-Password-12345', 'proposal_site_ids': [(6, 0, self.site.ids)]})
+        self.assertIn(partner, self.site.proposal_editor_ids)
+        self.assertNotIn(partner, self.site.editor_ids)
+        portal = RedaktionPortal()
+        full = {'internal': False, 'edit': True, 'editor': self.editor, 'voter_key': 'editor:%d' % self.editor.id}
+        limited = {'internal': False, 'edit': True, 'editor': partner, 'voter_key': 'editor:%d' % partner.id}
+        self.assertEqual(portal._proposal_rights(full, self.site),
+                         {'episodes': True, 'manage': True, 'vote': True, 'view': True, 'create': True})
+        self.assertEqual(portal._proposal_rights(limited, self.site),
+                         {'episodes': False, 'manage': False, 'vote': True, 'view': True, 'create': True})
+        other = self.Site.create({'name': 'Andere Show'})
+        self.assertFalse(portal._proposal_rights(limited, other)['view'])
+        link = '/redaktion/' + self.site.slug + '/gast-vorschlaege'
+        self.assertEqual(safe_next(link), link)
+        self.assertEqual(safe_next('//evil.invalid'), '/redaktion')
+        prop = self.env['gl.redaction.proposal'].sudo().create({'site_id': self.site.id,
+                        'name': 'Testgast', 'description': 'Recherche', 'author_name': 'Test'})
+        self.assertEqual(prop._tally()['state'], 'orange')
+        with self.assertRaises(ValidationError):
+            with self.env.cr.savepoint():
+                prop._convert_episode()
+        prop._cast_vote(full['voter_key'], 'yes')
+        self.assertEqual(prop._tally()['pending'], 1)
+        prop._cast_vote(limited['voter_key'], 'no')
+        self.assertEqual(prop._tally()['state'], 'red')
+        prop._cast_vote(limited['voter_key'], 'yes')
+        self.assertEqual(len(prop.vote_ids), 2)
+        self.assertEqual(prop._tally()['state'], 'green')
+        prop._set_archived(True)
+        with self.assertRaises(ValidationError):
+            with self.env.cr.savepoint():
+                prop._cast_vote(full['voter_key'], 'no')
+        prop._set_archived(False)
+        episode = prop._convert_episode()
+        self.assertEqual(episode.guest_name, 'Testgast')
+        self.assertEqual(episode.notes, 'Recherche')
+        self.assertEqual(episode.site_id, self.site)
+        self.assertTrue(prop.archived and prop.converted)
+        with self.assertRaises(ValidationError):
+            with self.env.cr.savepoint():
+                prop._convert_episode()
+        episode.unlink()
+        self.assertTrue(prop.converted)
+        self.assertEqual(prop._tally()['state'], 'green')
+        with self.assertRaises(AccessError):
+            prop.with_user(self.env.ref('base.public_user')).read(['name'])
+
+    def test_guest_vote_roster_changes(self):
+        from ..voting import tally
+        self.assertEqual(tally(set(), {})['state'], 'orange')
+        self.assertEqual(tally({'a', 'b'}, {'a': 'yes', 'b': 'no'})['state'], 'red')
+        self.assertEqual(tally({'a', 'b'}, {'a': 'yes'})['state'], 'orange')
+        self.assertEqual(tally({'a'}, {'a': 'yes', 'b': 'no'})['state'], 'green')
+        self.assertEqual(tally({'a', 'c'}, {'a': 'yes', 'b': 'no'})['state'], 'orange')
