@@ -9,8 +9,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1"/>
         <meta name="robots" content="noindex, nofollow, noarchive, nosnippet"/>
         <title><t t-out="title"/> | Redaktion</title>
-        <link rel="stylesheet" href="/gl_redaktion/static/src/portal.css?v=19.0.1.2.0"/>
-        <script src="/gl_redaktion/static/src/portal.js?v=19.0.1.2.0" defer="defer"></script>
+        <link rel="stylesheet" href="/gl_redaktion/static/src/portal.css?v=19.0.1.3.0"/>
+        <script src="/gl_redaktion/static/src/portal.js?v=19.0.1.3.0" defer="defer"></script>
       </head>
       <body>
         <header class="topbar"><div class="top-inner">
@@ -53,17 +53,17 @@
     <t t-call="gl_redaktion.layout">
       <a class="back" href="/redaktion">← Alle Homepages</a>
       <div class="heading"><div><div class="eyebrow">Redaktionsplanung</div><h1 t-out="site.name"/><p class="muted"><t t-out="'Archivierte Folgen' if archived else 'Aktive Folgen'"/> · <t t-out="total"/> Einträge</p></div>
-        <div class="actions"><a t-if="archived" t-att-href="base" class="button secondary">← Aktive Folgen</a><a t-else="" t-att-href="base+'?archiv=1'" class="button secondary"><t t-call="gl_redaktion.archive_icon"/> Archiv</a><a t-if="identity['edit'] and not archived" t-att-href="base+'/neu'" class="button primary">+ Neue Folge</a></div>
+        <div class="actions"><a t-if="archived" t-att-href="archive_url" class="button secondary">← Aktive Folgen</a><a t-else="" t-att-href="archive_url" class="button secondary"><t t-call="gl_redaktion.archive_icon"/> Archiv</a><a t-if="identity['edit'] and not archived" t-att-href="base+'/neu'" class="button primary">+ Neue Folge</a></div>
       </div>
       <div t-if="message" class="alert" role="status" t-out="message"/>
-      <section class="card table-card"><form class="search" method="get" t-att-action="base"><input type="hidden" name="archiv" t-att-value="'1' if archived else '0'"/><input type="search" name="q" placeholder="Folge oder Gast suchen …" aria-label="Folge oder Gast suchen" t-att-value="q" maxlength="200"/><button class="button secondary" type="submit">Suchen</button><a t-if="q" t-att-href="base+('?archiv=1' if archived else '')">Zurücksetzen</a></form>
-        <div class="table-scroll"><table><thead><tr><th>Folge</th><th>Gast</th><th>Ausstrahlung</th><th>Status</th><th t-if="identity['edit']" class="right">Aktionen</th></tr></thead><tbody>
+      <section class="card table-card"><form class="search" method="get" t-att-action="base"><input type="hidden" name="archiv" t-att-value="'1' if archived else '0'"/><input type="hidden" name="sort" t-att-value="sort"/><input type="hidden" name="direction" t-att-value="direction"/><input type="search" name="q" placeholder="Folge oder Gast suchen …" aria-label="Folge oder Gast suchen" t-att-value="q" maxlength="200"/><button class="button secondary" type="submit">Suchen</button><a t-if="q" t-att-href="reset_url">Zurücksetzen</a></form>
+        <div class="table-scroll"><table><thead><tr><th class="sortable-heading" t-foreach="columns" t-as="column" scope="col" t-att-aria-sort="column['aria_sort']"><a t-att-class="'sort-link active' if column['active'] else 'sort-link'" t-att-href="column['url']" t-att-title="column['title']" t-att-aria-label="column['title']"><span t-out="column['label']"/><span class="sort-arrow" aria-hidden="true" t-out="column['arrow']"/></a></th><th t-if="identity['edit']" class="right">Aktionen</th></tr></thead><tbody>
           <tr t-foreach="episodes" t-as="ep">
-            <td><a class="episode-link" t-att-href="base+'/folge/'+str(ep.id)"><t t-out="ep.name"/></a></td><td t-out="ep.guest_name or '–'"/><td class="date" t-out="ep.air_date.strftime('%d.%m.%Y') if ep.air_date else 'Offen'"/>
+            <td><a class="episode-link" t-att-href="base+'/folge/'+str(ep.id)"><t t-out="ep.name"/></a></td><td t-out="ep.guest_name or '–'"/><td class="date" t-out="ep.recording_date.strftime('%d.%m.%Y') if ep.recording_date else 'Offen'"/><td class="date" t-out="ep.air_date.strftime('%d.%m.%Y') if ep.air_date else 'Offen'"/>
             <td><span class="status" title="Statuslogik noch nicht definiert"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><small>Offen</small></span></td>
-            <td t-if="identity['edit']"><div class="row-actions"><form method="post" t-att-action="base+'/folge/'+str(ep.id)+'/aktion'"><t t-call="gl_redaktion.csrf"/><button type="submit" name="action" t-att-value="'restore' if archived else 'archive'" class="icon-button" t-att-title="'Wiederherstellen' if archived else 'Archivieren'" t-att-aria-label="'Wiederherstellen' if archived else 'Archivieren'"><t t-if="archived" t-call="gl_redaktion.restore_icon"/><t t-else="" t-call="gl_redaktion.archive_icon"/></button></form><form method="post" t-att-action="base+'/folge/'+str(ep.id)+'/aktion'" data-confirm="Folge einschließlich aller Dateien endgültig löschen?"><t t-call="gl_redaktion.csrf"/><button class="icon-button danger" type="submit" name="action" value="delete" title="Endgültig löschen" aria-label="Endgültig löschen"><t t-call="gl_redaktion.trash_icon"/></button></form></div></td>
+            <td t-if="identity['edit']"><div class="row-actions"><form method="post" t-att-action="base+'/folge/'+str(ep.id)+'/aktion'"><t t-call="gl_redaktion.csrf"/><input type="hidden" name="sort" t-att-value="sort"/><input type="hidden" name="direction" t-att-value="direction"/><input type="hidden" name="q" t-att-value="q"/><button type="submit" name="action" t-att-value="'restore' if archived else 'archive'" class="icon-button" t-att-title="'Wiederherstellen' if archived else 'Archivieren'" t-att-aria-label="'Wiederherstellen' if archived else 'Archivieren'"><t t-if="archived" t-call="gl_redaktion.restore_icon"/><t t-else="" t-call="gl_redaktion.archive_icon"/></button></form><form method="post" t-att-action="base+'/folge/'+str(ep.id)+'/aktion'" data-confirm="Folge einschließlich aller Dateien endgültig löschen?"><t t-call="gl_redaktion.csrf"/><input type="hidden" name="sort" t-att-value="sort"/><input type="hidden" name="direction" t-att-value="direction"/><input type="hidden" name="q" t-att-value="q"/><button class="icon-button danger" type="submit" name="action" value="delete" title="Endgültig löschen" aria-label="Endgültig löschen"><t t-call="gl_redaktion.trash_icon"/></button></form></div></td>
           </tr>
-          <tr t-if="not episodes"><td t-att-colspan="5 if identity['edit'] else 4" class="empty">Keine Folgen gefunden.</td></tr>
+          <tr t-if="not episodes"><td t-att-colspan="6 if identity['edit'] else 5" class="empty">Keine Folgen gefunden.</td></tr>
         </tbody></table></div>
         <div t-if="pages &gt; 1" class="pagination"><a t-if="page &gt; 1" t-att-href="prev_url">← Zurück</a><span>Seite <t t-out="page"/> / <t t-out="pages"/></span><a t-if="page &lt; pages" t-att-href="next_url">Weiter →</a></div>
       </section>

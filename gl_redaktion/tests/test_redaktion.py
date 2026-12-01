@@ -74,3 +74,26 @@ class TestRedaktion(TransactionCase):
             self.Episode.with_user(public).search([])
         with self.assertRaises(AccessError):
             self.Editor.with_user(public).search([])
+
+    def test_overview_sorting(self):
+        from ..controllers.portal import overview_sort, overview_url
+        from urllib.parse import urlsplit, parse_qs
+        rows = self.Episode.create([
+            {'site_id': self.site.id, 'name': 'Zeta', 'guest_name': 'Anton', 'recording_date': '2027-01-02'},
+            {'site_id': self.site.id, 'name': 'Alpha', 'guest_name': 'Zeno', 'recording_date': '2026-12-30'},
+            {'site_id': self.site.id, 'name': 'Mitte', 'guest_name': 'Mia'},
+        ])
+        domain = [('id', 'in', rows.ids)]
+        for field, direction, expected in (
+            ('recording_date', 'asc', [rows[1].id, rows[0].id, rows[2].id]),
+            ('recording_date', 'desc', [rows[0].id, rows[1].id, rows[2].id]),
+            ('name', 'asc', [rows[1].id, rows[2].id, rows[0].id]),
+            ('guest_name', 'desc', [rows[1].id, rows[2].id, rows[0].id]),
+        ):
+            order = overview_sort(field, direction)[2]
+            self.assertEqual(self.Episode.search(domain, order=order).ids, expected)
+            self.assertEqual(self.Episode.search(domain, order=order, offset=1, limit=1).ids, expected[1:2])
+        self.assertEqual(overview_sort('name; DROP TABLE', 'bad'),
+                         ('air_date', 'asc', 'air_date asc nulls last, id desc'))
+        params = parse_qs(urlsplit(overview_url('/redaktion/test', True, 'A & B', 'recording_date', 'desc', 2)).query)
+        self.assertEqual(params, {'archiv': ['1'], 'q': ['A & B'], 'sort': ['recording_date'], 'direction': ['desc'], 'page': ['2']})

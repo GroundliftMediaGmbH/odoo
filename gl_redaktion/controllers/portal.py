@@ -18,6 +18,25 @@ ROOT = '/redaktion'
 SESSION_KEY = 'gl_redaktion_identity'
 SESSION_TTL = 12 * 60 * 60
 MAX_BATCH = 75 * 1024 * 1024
+# Only fixed ORM field names and directions may reach the order expression.
+SORT_COLUMNS = (
+    ('name', 'Folge'), ('guest_name', 'Gast'),
+    ('recording_date', 'Aufzeichnungsdatum'), ('air_date', 'Ausstrahlungsdatum'),
+    ('status', 'Status'),
+)
+SORT_FIELDS = frozenset(field for field, label in SORT_COLUMNS)
+
+
+def overview_sort(sort, direction):
+    sort = sort if isinstance(sort, str) and sort in SORT_FIELDS else 'air_date'
+    direction = direction if isinstance(direction, str) and direction in ('asc', 'desc') else 'asc'
+    return sort, direction, f'{sort} {direction} nulls last, id desc'
+
+
+def overview_url(base, archived, q, sort, direction, page=1):
+    return base + '?' + urlencode({'archiv': int(archived), 'q': q, 'sort': sort,
+                                  'direction': direction, 'page': page})
+
 # A missing account still incurs one password verification.
 DUMMY_HASH = password_digest('not-a-real-editor-account')
 ROUTE = dict(type='http', auth='public', website=False, sitemap=False, csrf=True)
@@ -169,7 +188,7 @@ class RedaktionPortal(http.Controller):
         return render('index_page', title='Homepages', identity=identity, sites=sites)
 
     @http.route(ROOT + '/<string:slug>', methods=['GET'], **ROUTE)
-    def overview(self, slug, archiv='', q='', page='1', msg='', **kw):
+    def overview(self, slug, archiv='', q='', page='1', msg='', sort='air_date', direction='asc', **kw):
         identity, site, error = self._site(slug)
         if error is not None:
             return error
@@ -185,11 +204,25 @@ class RedaktionPortal(http.Controller):
             page = min(pages, max(1, int(page)))
         except (ValueError, TypeError):
             page = 1
-        episodes = Episode.search(domain, offset=(page - 1) * 50, limit=50)
-        return render('overview_page', title=site.name, identity=identity, site=site, base=site_url(site),
+        sort, direction, order = overview_sort(sort, direction)
+        episodes = Episode.search(domain, offset=(page - 1) * 50, limit=50, order=order)
+        base = site_url(site)
+        columns = []
+        for field, label in SORT_COLUMNS:
+            active = field == sort
+            next_direction = 'desc' if active and direction == 'asc' else 'asc'
+            columns.append({'label': label, 'active': active,
+                            'aria_sort': ('ascending' if direction == 'asc' else 'descending') if active else 'none',
+                            'arrow': ('▲' if direction == 'asc' else '▼') if active else '↕',
+                            'title': label + (' absteigend sortieren' if next_direction == 'desc' else ' aufsteigend sortieren'),
+                            'url': overview_url(base, archived, q, field, next_direction)})
+        return render('overview_page', title=site.name, identity=identity, site=site, base=base,
                       episodes=episodes, archived=archived, q=q, total=total, page=page, pages=pages,
-                      prev_url=site_url(site)+'?'+urlencode({'archiv': int(archived), 'q': q, 'page': page-1}),
-                      next_url=site_url(site)+'?'+urlencode({'archiv': int(archived), 'q': q, 'page': page+1}),
+                      columns=columns, sort=sort, direction=direction,
+                      archive_url=overview_url(base, not archived, q, sort, direction),
+                      reset_url=overview_url(base, archived, '', sort, direction),
+                      prev_url=overview_url(base, archived, q, sort, direction, page-1),
+                      next_url=overview_url(base, archived, q, sort, direction, page+1),
                       message=MESSAGES.get(msg, ''))
 
     def _detail(self, identity, site, episode=None, values=None, error='', message='', status=200, conflict=False):
@@ -271,20 +304,26 @@ class RedaktionPortal(http.Controller):
         return redirect(episode_url(site, episode), msg='saved')
 
     @http.route(ROOT + '/<string:slug>/folge/<int:episode_id>/aktion', methods=['POST'], **ROUTE)
-    def episode_action(self, slug, episode_id, action='', **kw):
+    def episode_action(self, slug, episode_id, action='', sort=None, direction='asc', q='', **kw):
         identity, site, episode, error = self._episode(slug, episode_id, edit=True)
         if error is not None:
             return error
+        # List actions carry the current filters; detail actions keep their original defaults.
+        filters = {}
+        if sort is not None:
+            sort, direction, _ = overview_sort(sort, direction)
+            filters = {'sort': sort, 'direction': direction,
+                       'q': q.strip()[:200] if isinstance(q, str) else ''}
         if action == 'archive':
             episode.action_archive_episode()
-            return redirect(site_url(site), msg='archived')
+            return redirect(site_url(site), msg='archived', **filters)
         if action == 'restore':
             episode.action_restore_episode()
-            return redirect(site_url(site), archiv=1, msg='restored')
+            return redirect(site_url(site), archiv=1, msg='restored', **filters)
         if action == 'delete':
             archived = episode.archived
             episode.unlink()
-            return redirect(site_url(site), archiv=int(archived), msg='deleted')
+            return redirect(site_url(site), archiv=int(archived), msg='deleted', **filters)
         return self._error(403)
 
     def _file_result(self, site, episode, msg):

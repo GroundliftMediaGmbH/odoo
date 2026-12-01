@@ -1,6 +1,6 @@
 # Redaktion – Odoo 19 SH
 
-Version 19.0.1.2.0 · Technischer Modulname `gl_redaktion`.
+Version 19.0.1.3.0 · Technischer Modulname `gl_redaktion`.
 
 ## Installation auf Odoo.sh
 
@@ -9,6 +9,13 @@ Version 19.0.1.2.0 · Technischer Modulname `gl_redaktion`.
 3. In der App unter Homepages eine Produktion anlegen, z. B. „Redaktion Mensch Otto“. Der Portal-Link wird automatisch erstellt. Unter Redakteure Namen, E-Mail, individuelles Passwort (12–256 Zeichen) und Homepages zuweisen. Das Konto ist kein `res.users`-Datensatz.
 4. Portal-Link an die Redakteure geben, Anmeldedaten separat über einen sicheren Kanal übermitteln. Allgemeiner Einstieg: `/redaktion` auf der Odoo-Domain. Auch über das Odoo-Menü „Redaktionsportal öffnen“ erreichbar. Die URL wird anhand `web.base.url` angezeigt; bei abweichender Domain den tatsächlichen Odoo-Host verwenden.
 5. Vor Production die untenstehende Abnahme durchführen. Datenbank- und Filestore-Backup sichern.
+
+## Update auf Version 1.3.0
+
+- Folgenübersicht und Archiv zeigen das vorhandene Aufzeichnungsdatum links vom Ausstrahlungsdatum (TT.MM.JJJJ oder „Offen“).
+- Alle fünf Datenspalten sind anklickbar; erneuter Klick kehrt die Sortierrichtung um. Standard bleibt Ausstrahlungsdatum aufsteigend. Leere Termine bleiben immer am Ende, Gleichstände sind stabil nach ID absteigend. Die Statusampel bleibt deaktiviert; bei gleichem Status ist die Sortierung ohne sichtbaren Effekt.
+- Serverseitige ORM-Sortierung über alle Treffer vor der Paginierung; Suchbegriff, Sortierung und Archivfilter werden beim Blättern berücksichtigt. Sortierwechsel beginnt auf Seite 1. Archivwechsel und Listenaktionen behalten Suche und Sortierung bei.
+- Keine neuen Datenbankfelder. Modul-Upgrade erforderlich, um das geänderte QWeb-Template zu laden. Bestehende Daten bleiben unverändert.
 
 ## Update auf Version 1.2.0
 
@@ -48,7 +55,7 @@ Kontaktdaten und insbesondere Unverträglichkeiten können personenbezogene bzw.
 
 ## Bedienung
 
-- Jede Homepage hat eine eigenständige Folgenliste, Suche nach Folge/Gast, Sortierung nach Ausstrahlungsdatum (offene Termine am Ende) und Archiv. Je 50 Einträge pro Seite.
+- Jede Homepage hat eine eigenständige Folgenliste, Suche nach Folge/Gast, umschaltbare Sortierung nach allen Datenspalten (standardmäßig Ausstrahlungsdatum, offene Termine am Ende) und Archiv. Je 50 Einträge pro Seite.
 - Neue Folge anlegen (automatisch nach gültigem Namen oder manuell speichern), anschließend Verträge und Pressefotos hochladen. Mehrfachupload, Download, Ersatz einzelner Datei und Löschen. Maximal 25 MiB pro Datei, 75 MiB bzw. 20 Dateien pro Upload. Keine Beschränkung auf einzelne Dateiendungen. Hosting-/Proxy-Limits können niedriger sein.
 - Alle angefragten Textfelder sind in vier Themenkarten gruppiert; persönliche und Agenturkontakte getrennt, Hotelname/-adresse/-telefon getrennt.
 - Archiv-Piktogramm verschiebt Folgen; Wiederherstellen-Piktogramm holt sie zurück. Archivierte Folgen bleiben bearbeitbar. Endgültiges Löschen entfernt die Folge und ihre Dateien nach Bestätigungsdialog; keine Wiederherstellung aus dem Portal.
