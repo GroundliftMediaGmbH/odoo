@@ -18,6 +18,7 @@ class GlInventoryBooking(models.TransientModel):
     qty = fields.Float(string='Anzahl / Menge', required=True, digits='Product Unit')
     partner_id = fields.Many2one('res.partner', string='Lieferant')
     reason = fields.Char(string='Grund / Lieferscheinnummer')
+    receipt_token = fields.Char(readonly=True, copy=False)
     applied = fields.Boolean(default=False, readonly=True, copy=False)
 
     @api.onchange('mode')
@@ -71,7 +72,7 @@ class GlInventoryBooking(models.TransientModel):
         if not source or source.usage != 'supplier':
             raise UserError('Es wurde kein gültiger Lieferantenlagerort gefunden.')
         origin = 'GROUNDLIFT Inventar' + (' – ' + self.reason.strip() if self.reason else '')
-        picking = Picking.create({'picking_type_id': picking_type.id, 'company_id': row.company_id.id, 'location_id': source.id, 'location_dest_id': location.id, 'partner_id': self.partner_id.id, 'origin': origin})
+        picking = Picking.create({'picking_type_id': picking_type.id, 'company_id': row.company_id.id, 'location_id': source.id, 'location_dest_id': location.id, 'partner_id': self.partner_id.id, 'origin': origin, 'gl_inventory_receipt_token': self.receipt_token or False})
         move = self.env['stock.move'].with_company(row.company_id).create({
             'picking_id': picking.id, 'picking_type_id': picking_type.id, 'company_id': row.company_id.id,
             'product_id': product.id, 'product_uom': product.uom_id.id, 'product_uom_qty': self.qty,

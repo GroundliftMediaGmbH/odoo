@@ -1,6 +1,10 @@
 # GROUNDLIFT Inventar – Odoo 19 SH
 
-Version 19.0.1.0.0 | Technischer Modulname `gl_inventory_overview`
+Version 19.0.1.1.0 | Technischer Modulname `gl_inventory_overview`
+
+## Update von 19.0.1.0.0
+
+Den vorhandenen Modulordner vollständig durch diese Version ersetzen, auf Staging pushen und das bereits installierte Modul in Apps **aktualisieren** (nicht deinstallieren). Bestehende Inventarpositionen, Anfangsbestände, Bewegungen und Formeln bleiben erhalten. Neue Lieferantenfelder sind zunächst leer, damit keine falschen Zuordnungen entstehen. Bei veralteten Browserassets Strg+F5 drücken.
 
 ## Installation
 
@@ -12,9 +16,12 @@ Version 19.0.1.0.0 | Technischer Modulname `gl_inventory_overview`
 
 ## Oberfläche und Buchungen
 
-- Produkt, Aktuell vorhanden, Frisch geliefert, Anzahl aktualisieren, Verkauft, Differenz, Bestand korrigieren, Einheit, Lagerort. Optionale Spalten über den Spaltenwähler. Suche nach Produkt, Kategorie und Lagerort; Gruppierung nach Kategorie/Lagerort. Aktualisieren lädt die aktuellen Werte. Die Liste liest Bestände und Bewegungen, sie führt keinen parallelen Lagerbestand.
+- Produkt, Aktuell vorhanden, Frisch geliefert, Verkauft, Differenz, Bestand korrigieren, Einheit, Lagerort. Optionale Spalten über den Spaltenwähler. Suche nach Produkt, Lieferant, Kategorie und Lagerort; Gruppierung nach Lieferant/Kategorie/Lagerort. Aktualisieren lädt die aktuellen Werte. Die Liste liest Bestände und Bewegungen, sie führt keinen parallelen Lagerbestand.
 - Aktuell vorhanden = physischer Odoo-Buchbestand (stock.quant.quantity, einschließlich reservierter Mengen), genau am gewählten Lagerort, ohne Unterlager. Keine Live-Websocket-Übertragung; nach externen Verkäufen Liste neu laden.
-- Frisch geliefert = bestätigte Lieferantenzugänge minus Lieferantenretouren seit Auswertungsbeginn, nur am gewählten Lagerort. Die Schaltfläche „Anzahl aktualisieren“ öffnet eine Mengenbuchung für das jeweilige Produkt; Lieferant und Lieferschein/Grund sind optional. Sie erzeugt einen regulären Odoo-Wareneingang ohne Einkaufsbestellung oder Lieferantenrechnung. Für bereits angelegte Bestellungen, abweichende Einkaufspreise und komplexe mehrstufige Wareneingänge ausschließlich den Standard-Wareneingang nutzen, damit Bestand und Bewertung nicht doppelt gebucht werden. Standard-Odoo-Bewertung ohne PO gilt.
+- Frisch geliefert = direktes Eingabefeld für die neu eingetroffene Menge, zunächst 0. Klick auf die Zahl, Menge eintippen und Enter drücken. Nach bestätigter Buchung wird die Zeile neu geladen und die Eingabe auf 0 gesetzt. Dezimalkomma oder Dezimalpunkt erlaubt, keine Tausendertrennzeichen. Nur Enter bucht; Escape verwirft die Eingabe (sofern keine Buchung offen ist). Bei unklarer Netzwerkantwort dieselbe Eingabe mit Enter erneut prüfen; der Buchungsschlüssel verhindert Doppelbuchungen für denselben Vorgang. Falls die Seite nach einem Verbindungsfehler bereits geschlossen oder neu geladen wurde, zuerst den Bewegungsverlauf prüfen und nicht blind erneut buchen.
+- Geliefert gesamt (optionale Spalte) = bestätigte Lieferantenzugänge minus Lieferantenretouren seit Auswertungsbeginn. Die Variable `geliefert` in bestehenden Formeln behält exakt diese Bedeutung.
+- Lieferant: Inventarposition öffnen und Hauptlieferanten aus den vorhandenen Odoo-Kontakten wählen. Alternativ mehrere Zeilen markieren und im Listenkopf „Lieferant zuweisen“ wählen (Lager/Administrator). Die Lieferantenspalte ist sortierbar; über die Suche nach Lieferant gruppieren oder „Ohne Lieferant“ filtern. Die Zuordnung gilt je Inventarposition (Produkt/Lagerort/Firma), unabhängig von den Einkaufspreislisten. Der zugeordnete Kontakt wird automatisch im Wareneingang verwendet. Fehlende Zuordnung verhindert die Buchung nicht.
+- Direktbuchung erzeugt einen regulären Odoo-Wareneingang ohne Einkaufsbestellung oder Lieferantenrechnung. Der bisherige Dialog ist weiterhin in der Detailansicht verfügbar, z.B. für Lieferscheinnummern oder einen abweichenden Lieferanten. Für bereits angelegte Bestellungen, abweichende Einkaufspreise und komplexe mehrstufige Wareneingänge ausschließlich den Standard-Wareneingang nutzen, damit Bestand und Bewertung nicht doppelt gebucht werden. Standard-Odoo-Bewertung ohne PO gilt.
 - Verkauft = bestätigte POS-Lagerabgänge minus bestätigte POS-Rücknahmen (netto); bei Zutaten der Verbrauch in der jeweiligen Produkteinheit, nicht die Anzahl der Cocktailgläser. Die Statistik basiert auf dem Zeitpunkt der Lagerbewegung, nicht dem Zahlungszeitpunkt. Für refundierte Getränke, die physisch nicht zurückkommen, muss der ggf. von Odoo wieder hinzugebuchte Bestand korrigiert werden.
 - Bestand korrigieren: Änderung +/- (z.B. -1 Eigenverbrauch) oder gezählten absoluten Bestand eingeben. Grund erforderlich. Native Inventurbewegung mit Grund im Bewegungsverlauf. Bei offenem Inventurkonflikt, mehreren Quants, Paket-/Eigentümerbeständen oder Chargen/Seriennummern ist die Schnellbuchung gesperrt: Standard-Inventur benutzen. Keine negativen gezählten Bestände.
 - Verlauf öffnet bestätigte Lagerbewegungen für das Produkt am jeweiligen Lagerort.

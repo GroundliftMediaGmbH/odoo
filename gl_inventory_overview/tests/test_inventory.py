@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from odoo.tests import TransactionCase, tagged
 from odoo.exceptions import ValidationError
 from ..models.formula import calculate, validate_formula
@@ -43,3 +45,31 @@ class TestGlInventory(TransactionCase):
                 validate_formula(formula)
         with self.assertRaises(ValidationError):
             self.row.formula = 'unbekannt'
+
+    def test_inline_receipt_and_supplier(self):
+        supplier = self.env['res.partner'].create({'name': 'GL Test Supplier'})
+        assignment = self.env['gl.inventory.supplier.assign'].create({
+            'line_ids': [(6, 0, self.row.ids)], 'supplier_id': supplier.id,
+        })
+        assignment.action_apply()
+        self.assertEqual(self.row.supplier_id, supplier)
+        before = self.row._current_qty()
+        delivered_before = self.row.delivered
+        token = str(uuid4())
+        self.assertTrue(self.row.action_inline_receive(12, token))
+        self.row.invalidate_recordset()
+        self.assertAlmostEqual(self.row.on_hand, before + 12)
+        self.assertAlmostEqual(self.row.delivered, delivered_before + 12)
+        self.assertEqual(self.row.receipt_input, 0)
+        picking = self.env['stock.picking'].search([('gl_inventory_receipt_token', '=', token)])
+        self.assertEqual(len(picking), 1)
+        self.assertEqual(picking.partner_id, supplier)
+        self.assertEqual(picking.state, 'done')
+        self.assertTrue(self.row.action_inline_receive(12, token))
+        self.assertAlmostEqual(self.row._current_qty(), before + 12)
+        self.row.action_inline_receive(4, str(uuid4()))
+        self.assertAlmostEqual(self.row._current_qty(), before + 16)
+        for invalid in (0, -1, True, '12'):
+            with self.assertRaises(ValidationError):
+                self.row.action_inline_receive(invalid, str(uuid4()))
+        self.assertAlmostEqual(self.row._current_qty(), before + 16)

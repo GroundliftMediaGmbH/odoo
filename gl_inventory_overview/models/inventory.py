@@ -1,5 +1,6 @@
 from collections import defaultdict
 import math
+from uuid import UUID
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -21,19 +22,25 @@ class GlInventoryLine(models.Model):
     location_id = fields.Many2one('stock.location', string='Lagerort', required=True, ondelete='restrict', check_company=True, index=True, domain="[('usage', '=', 'internal'), ('company_id', '=', company_id)]", default=lambda self: self._default_location())
     uom_id = fields.Many2one(related='product_id.uom_id', string='Einheit')
     category_id = fields.Many2one(related='product_id.categ_id', string='Kategorie', store=True)
+    supplier_id = fields.Many2one('res.partner', string='Lieferant', index=True, check_company=True, ondelete='restrict', help='Hauptlieferant für diese Inventarposition; wird für direkte Wareneingänge verwendet.')
+    receipt_input = fields.Float(string='Frisch geliefert', compute='_compute_receipt_input', digits='Product Unit', help='Neue Liefermenge eingeben und mit Enter buchen. Kein kumulierter Wert.')
     period_start = fields.Datetime(string='Auswertung seit', required=True, readonly=True, copy=False, default=fields.Datetime.now)
     boundary_move_ids = fields.Many2many('stock.move', 'gl_inventory_boundary_move_rel', 'line_id', 'move_id', readonly=True, copy=False)
     opening_qty = fields.Float(string='Anfangsbestand', readonly=True, copy=False, digits='Product Unit')
     target_qty = fields.Float(string='Sollbestand', digits='Product Unit', default=0)
     formula = fields.Char(string='Differenzformel', required=True, default=DEFAULT_FORMULA)
     on_hand = fields.Float(string='Aktuell vorhanden', compute='_compute_figures', digits='Product Unit')
-    delivered = fields.Float(string='Frisch geliefert', compute='_compute_figures', digits='Product Unit', help='Bestätigte Lieferantenzugänge minus Lieferantenretouren seit Auswertungsbeginn.')
+    delivered = fields.Float(string='Geliefert gesamt', compute='_compute_figures', digits='Product Unit', help='Bestätigte Lieferantenzugänge minus Lieferantenretouren seit Auswertungsbeginn.')
     sold = fields.Float(string='Verkauft', compute='_compute_figures', digits='Product Unit', help='Bestätigte POS-Lagerabgänge minus POS-Rücknahmen. Bei Rezepten werden die Zutaten angezeigt.')
     correction = fields.Float(string='Korrekturen (+/-)', compute='_compute_figures', digits='Product Unit')
     other = fields.Float(string='Sonstige Bewegungen (+/-)', compute='_compute_figures', digits='Product Unit')
     difference = fields.Float(string='Differenz', compute='_compute_figures', digits='Product Unit')
     formula_error = fields.Char(string='Formelfehler', compute='_compute_figures')
     _unique_product_location = models.Constraint('UNIQUE(company_id, product_id, location_id)', 'Dieses Produkt ist an diesem Lagerort bereits erfasst (ggf. archiviert).')
+
+    def _compute_receipt_input(self):
+        for row in self:
+            row.receipt_input = 0.0
 
     @api.model
     def _default_location(self):
@@ -142,7 +149,46 @@ class GlInventoryLine(models.Model):
     def _open_booking(self, mode):
         self.ensure_one()
         self.check_access('read')
-        return {'type': 'ir.actions.act_window', 'name': 'Anzahl aktualisieren' if mode == 'receipt' else 'Bestand korrigieren', 'res_model': 'gl.inventory.booking', 'view_mode': 'form', 'target': 'new', 'context': {'default_line_id': self.id, 'default_mode': mode, 'default_snapshot_qty': self._current_qty()}}
+        return {'type': 'ir.actions.act_window', 'name': 'Anzahl aktualisieren' if mode == 'receipt' else 'Bestand korrigieren', 'res_model': 'gl.inventory.booking', 'view_mode': 'form', 'target': 'new', 'context': {'default_line_id': self.id, 'default_mode': mode, 'default_snapshot_qty': self._current_qty(), 'default_partner_id': self.supplier_id.id}}
+
+    def action_inline_receive(self, qty, token):
+        """Book one receipt in the caller's permissions; a repeated token is harmless."""
+        self.ensure_one()
+        self.check_access('read')
+        if not self.env.user.has_group('stock.group_stock_user') or not self.active or self.company_id not in self.env.companies:
+            raise UserError('Für diese Inventarposition ist keine Warenbuchung erlaubt.')
+        if isinstance(qty, bool) or not isinstance(qty, (int, float)) or not math.isfinite(qty) or not 0 < qty <= 1e12:
+            raise ValidationError('Bitte eine gültige positive Liefermenge eingeben.')
+        try:
+            if not isinstance(token, str) or str(UUID(token)) != token:
+                raise ValueError()
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise ValidationError('Ungültige Buchungskennung.') from exc
+        # Serialize custom receipts for a row; the persistent unique token also protects retries.
+        self.env.cr.execute('SELECT id FROM gl_inventory_line WHERE id = %s FOR UPDATE', [self.id])
+        existing = self.env['stock.picking'].search([('gl_inventory_receipt_token', '=', token)], limit=1)
+        if existing:
+            moves = existing.move_ids
+            if (existing.state != 'done' or existing.company_id != self.company_id
+                    or existing.location_dest_id != self.location_id or len(moves) != 1
+                    or moves.product_id != self.product_id or moves.product_uom_qty != qty):
+                raise UserError('Diese Buchungskennung gehört zu einer anderen Lieferung.')
+            return True
+        wizard = self.env['gl.inventory.booking'].create({
+            'line_id': self.id, 'mode': 'receipt', 'qty': qty,
+            'partner_id': self.supplier_id.id, 'receipt_token': token,
+        })
+        wizard.action_apply()
+        return True
+
+    def action_assign_supplier(self):
+        self._check_manager()
+        self.check_access('write')
+        if not self:
+            raise UserError('Bitte mindestens eine Inventarposition auswählen.')
+        return {'type': 'ir.actions.act_window', 'name': 'Lieferant zuweisen',
+                'res_model': 'gl.inventory.supplier.assign', 'view_mode': 'form',
+                'target': 'new', 'context': {'default_line_ids': [(6, 0, self.ids)]}}
 
     def action_receive(self):
         return self._open_booking('receipt')

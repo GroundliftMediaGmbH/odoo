@@ -6,16 +6,18 @@
             <list string="Inventar" default_order="product_id, location_id" decoration-danger="formula_error or on_hand &lt; 0" decoration-warning="not formula_error and on_hand &gt;= 0 and on_hand &lt; target_qty">
                 <header>
                     <button name="action_reset_period" type="object" string="Neue Auswertung" groups="stock.group_stock_manager" confirm="Für alle ausgewählten Positionen wird der aktuelle Bestand zum Anfangsbestand. Die bisherigen Lagerbewegungen bleiben erhalten. Fortfahren?"/>
+                    <button name="action_assign_supplier" type="object" string="Lieferant zuweisen" groups="stock.group_stock_manager"/>
                     <button name="action_refresh" type="object" string="Aktualisieren" display="always" icon="fa-refresh"/>
                 </header>
                 <field name="active" column_invisible="True"/>
                 <field name="product_id"/>
                 <field name="on_hand"/>
-                <field name="delivered"/>
-                <button name="action_receive" type="object" string="Anzahl aktualisieren" icon="fa-plus" invisible="not active" class="btn-primary"/>
+                <field name="receipt_input" widget="gl_inventory_receipt" readonly="1"/>
+                <field name="delivered" optional="hide"/>
                 <field name="sold"/>
                 <field name="difference" decoration-danger="formula_error"/>
                 <button name="action_correct" type="object" string="Bestand korrigieren" icon="fa-pencil" invisible="not active"/>
+                <field name="supplier_id" optional="show"/>
                 <field name="uom_id" optional="show"/>
                 <field name="location_id" optional="show"/>
                 <field name="target_qty" optional="hide"/>
@@ -52,6 +54,7 @@
                             <field name="location_id" readonly="id" options="{'no_create': True}"/>
                             <field name="uom_id"/>
                             <field name="category_id"/>
+                            <field name="supplier_id" options="{'no_create': True}" domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]"/>
                         </group>
                         <group string="Auswertung">
                             <field name="period_start"/>
@@ -87,8 +90,12 @@
                 <field name="product_id"/>
                 <field name="location_id"/>
                 <field name="category_id"/>
+                <field name="supplier_id"/>
+                <filter name="no_supplier" string="Ohne Lieferant" domain="[('supplier_id', '=', False)]"/>
+                <separator/>
                 <filter name="archived" string="Archiviert" domain="[('active', '=', False)]"/>
                 <group>
+                    <filter name="group_supplier" string="Lieferant" context="{'group_by': 'supplier_id'}"/>
                     <filter name="group_location" string="Lagerort" context="{'group_by': 'location_id'}"/>
                     <filter name="group_category" string="Kategorie" context="{'group_by': 'category_id'}"/>
                 </group>

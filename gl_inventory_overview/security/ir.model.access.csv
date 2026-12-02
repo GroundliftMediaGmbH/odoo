@@ -3,3 +3,4 @@ access_gl_inventory_user,gl.inventory.line.user,model_gl_inventory_line,stock.gr
 access_gl_inventory_manager,gl.inventory.line.manager,model_gl_inventory_line,stock.group_stock_manager,1,1,1,1
 access_gl_inventory_booking,gl.inventory.booking.user,model_gl_inventory_booking,stock.group_stock_user,1,1,1,1
 access_gl_inventory_setup,gl.inventory.setup.manager,model_gl_inventory_setup,stock.group_stock_manager,1,1,1,1
+access_gl_inventory_supplier_assign,gl.inventory.supplier.assign.manager,model_gl_inventory_supplier_assign,stock.group_stock_manager,1,1,1,1
