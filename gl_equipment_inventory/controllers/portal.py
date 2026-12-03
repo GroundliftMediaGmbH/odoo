@@ -87,7 +87,7 @@ def render_shell(csrf, can_edit, can_test, can_manage, can_link_product=False):
   <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
   <meta name="referrer" content="no-referrer">
   <title>GROUNDLIFT | Inventar</title>
-  <link rel="stylesheet" href="/gl_equipment_inventory/static/src/app.css">
+  <link rel="stylesheet" href="/gl_equipment_inventory/static/src/app.css?v=19.0.1.0.5">
 </head>
 <body>
   <div id="app" data-csrf="{token}" data-edit="{edit}" data-test="{test}" data-manage="{manage}" data-link-product="{int(can_link_product)}">
@@ -96,7 +96,7 @@ def render_shell(csrf, can_edit, can_test, can_manage, can_link_product=False):
     <div id="notice" role="status" aria-live="polite"></div>
     <noscript>Bitte JavaScript aktivieren, um das Inventar zu verwenden.</noscript>
   </div>
-  <script src="/gl_equipment_inventory/static/src/app.js?v=19.0.1.0.4" defer></script>
+  <script src="/gl_equipment_inventory/static/src/app.js?v=19.0.1.0.5" defer></script>
 </body>
 </html>'''
 
@@ -181,12 +181,38 @@ class EquipmentPortal(http.Controller):
                 raise AccessError('Nur interne Odoo-Benutzer können Produkte zuordnen.')
             company = rec('item',p['item_id']).company_id if p.get('item_id') else request.env.company
             q = str(p.get('q') or '')[:200].strip()
-            domain = [('is_storable','=',True),('tracking','in',['none','serial']),
-                      ('uom_id','=',request.env.ref('uom.product_uom_unit').id),
-                      ('company_id','in',[company.id,False])]
-            if q:
-                domain += ['|','|',('name','ilike',q),('default_code','ilike',q),('barcode','ilike',q)]
-            return [{'id':r.id,'name':r.display_name} for r in request.env['product.product'].search(domain,limit=60)]
+            # Search the actual product catalogue, not just stock-eligible products.
+            # Keep record rules and the target company's scope; never sudo the search.
+            Product = request.env['product.product'].with_company(company).with_context(
+                allowed_company_ids=[company.id], active_test=True)
+            domain = [('active','=',True), ('company_id','in',[company.id,False])]
+            # Odoo 19's native autocomplete handles names, references and exact barcodes.
+            matches = Product.name_search(name=q, domain=domain, operator='ilike', limit=61)
+            ids = [pid for pid, _label in matches]
+            if q and len(ids) < 61:
+                # Also match partial barcodes and separate words across name/reference/
+                # variant attributes (e.g. "XLR 3m" in "XLR Kabel (3m)").
+                extra_domain = domain + [('id','not in',ids)]
+                for word in q.split()[:12]:
+                    extra_domain += ['|','|','|', ('name','ilike',word),
+                                     ('default_code','ilike',word), ('barcode','ilike',word),
+                                     ('product_template_attribute_value_ids.name','ilike',word)]
+                ids += Product.search(extra_domain, limit=61-len(ids)).ids
+            unit = request.env.ref('uom.product_uom_unit')
+            rows = []
+            for product in Product.browse(ids[:60]):
+                reasons = []
+                if product.type != 'consu':
+                    reasons.append('Produkttyp muss Ware sein.')
+                elif not product.is_storable:
+                    reasons.append('Bestand verfolgen / Lagerbestand verfolgen ist nicht aktiviert.')
+                if product.tracking not in ('none','serial'):
+                    reasons.append('Chargenverfolgung wird nicht unterstützt; Menge oder Seriennummer wählen.')
+                if product.uom_id != unit:
+                    reasons.append('Lagereinheit muss Stück sein (aktuell: %s).' % product.uom_id.display_name)
+                rows.append({'id':product.id,'name':product.display_name,
+                             'eligible':not reasons,'reason':' '.join(reasons)})
+            return {'rows':rows,'more':len(ids)>60}
         if action=='search':
             q=str(p.get('q',''))[:200]
             domain=['|','|',('name','ilike',q),('barcode','ilike',q),('dguv_barcode','ilike',q)] if q else []
@@ -205,7 +231,9 @@ class EquipmentPortal(http.Controller):
             if 'product_id' in p:
                 if not request.env.user.has_group('base.group_user'):
                     raise AccessError('Nur interne Odoo-Benutzer können Produkte zuordnen.')
-                vals['product_id'] = int(p['product_id']) if p['product_id'] else False
+                selected_product = int(p['product_id']) if p['product_id'] else False
+                if not r or selected_product != (r.product_id.id or False):
+                    vals['product_id'] = selected_product
             if p.get('new_location'):
                 lp=p['new_location']; name=str(lp.get('name') or '').strip()
                 if not name: raise UserError('Bitte neuen Standort benennen.')

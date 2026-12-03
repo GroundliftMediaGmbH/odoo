@@ -72,3 +72,11 @@ Odoo-Tests (separate Testdatenbank): `odoo-bin -d TESTDB -i gl_equipment_invento
 - Keine zusätzliche Bestandsbuchung durch die zweite Kennzeichnung. Die Produkt- und Bestandslogik aus 19.0.1.0.3 bleibt unverändert.
 - Upgrade: vollständigen Modulordner ersetzen, Modul aktualisieren (neue Datenbankspalte), Browser neu laden. Nicht deinstallieren.
 - Staging-Test: neuen Gegenstand mit zwei unterschiedlichen Codes scannen und speichern; mit beiden Codes denselben Lagerplatz abrufen; doppelten Code ablehnen lassen; prüfen, dass keine Prüfung erzeugt wird und ein verknüpftes Odoo-Produkt genau eine Einheit zählt. Auf einem zweiten Gerät das nachträgliche Ergänzen eines DGUV-Codes testen.
+
+## Version 19.0.1.0.5 – Produktsuche
+
+- Mobile Produktsuche lädt beim Öffnen und reagiert automatisch auf Eingaben (300 ms Verzögerung); Suchen und Enter bleiben möglich. Ergebnisse können direkt angetippt werden. Eine bestehende Auswahl bleibt bei weiterer Suche erhalten.
+- Native Odoo-19-Produktsuche nach Name, Artikelnummer und Barcode, ergänzt um Teilbarcode und getrennte Suchwörter. Bis zu 60 Ergebnisse; bei weiteren Treffern Suchbegriff eingrenzen.
+- Aktive Produkte der aktuellen Firma (und firmenübergreifend freigegebene Produkte) werden auch dann angezeigt, wenn sie nicht für Bestandsbuchungen geeignet sind. Nicht zuweisbare Treffer zeigen die konkrete Ursache. Die serverseitige Bestandsvalidierung bleibt erhalten; keine automatische Änderung von Produkteinstellungen oder Beständen.
+- Bei Waren ohne Bestandsverfolgung: Odoo → Produkt → Allgemeine Informationen → Bestand verfolgen aktivieren; nach Menge oder eindeutiger Seriennummer; Lagereinheit Stück. Bestehende Lagerdaten vor einer Umstellung prüfen. Dienstleistungen und Chargenprodukte bleiben nicht zuweisbar.
+- Zugriffsrechte, Firmenabgrenzung und Bestandskonfliktschutz bleiben erhalten. Keine Datenmodelländerung. CSS und JS mit neuer Versionskennung. Odoo-HTTP-Regressionstest ergänzt (noch nicht auf Odoo SH ausgeführt).

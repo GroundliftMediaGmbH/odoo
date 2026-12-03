@@ -74,3 +74,31 @@ class TestEquipmentPortal(HttpCase):
             self.assertNotIn('matched_test',found)
         self.assertEqual(call('search',{'q':'GL-HTTP-DGUV'})[0]['id'],item['id'])
         self.assertEqual(call('history',{'id':item['id']}),[])
+
+    def test_product_search_discloses_ineligible_products(self):
+        Product = self.env['product.product']
+        unit = self.env.ref('uom.product_uom_unit')
+        tracked = Product.create({'name':'GLHTTP XLR Kabel 3m', 'type':'consu',
+                                  'is_storable':True, 'tracking':'none', 'uom_id':unit.id,
+                                  'default_code':'GLHTTP-XLR-3M', 'barcode':'GLHTTP-987654321'})
+        untracked = Product.create({'name':'GLHTTP XLR Kabel 5m', 'type':'consu',
+                                    'is_storable':False, 'uom_id':unit.id})
+        service = Product.create({'name':'GLHTTP XLR Service', 'type':'service', 'uom_id':unit.id})
+        archived = Product.create({'name':'GLHTTP XLR Alt', 'type':'consu', 'uom_id':unit.id})
+        archived.active = False
+        self.authenticate('gl_http_admin', 'gl_http_admin')
+        token = html.fromstring(self.url_open('/gl-inventar').text).get_element_by_id('app').get('data-csrf')
+        def search(q):
+            res = self.url_open('/gl-inventar/api', data={'csrf_token':token,
+                'action':'products','payload':json.dumps({'q':q})})
+            self.assertEqual(res.status_code, 200, res.text)
+            self.assertTrue(res.json()['ok'])
+            return {r['id']:r for r in res.json()['data']['rows']}
+        rows = search('GLHTTP XLR')
+        self.assertTrue(rows[tracked.id]['eligible'])
+        self.assertFalse(rows[untracked.id]['eligible'])
+        self.assertIn('aktiviert', rows[untracked.id]['reason'])
+        self.assertFalse(rows[service.id]['eligible'])
+        self.assertNotIn(archived.id, rows)
+        for q in ('GLHTTP-XLR-3M', 'GLHTTP-987654321', '987654', 'XLR 3m GLHTTP'):
+            self.assertIn(tracked.id, search(q))
