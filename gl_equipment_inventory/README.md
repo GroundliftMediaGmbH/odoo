@@ -1,5 +1,5 @@
 # GROUNDLIFT Inventar & DGUV V3
-Odoo 19.0 / Odoo.sh · Version 19.0.1.0.0
+Odoo 19.0 / Odoo.sh · Version 19.0.1.0.1
 
 ## Installation
 1. ZIP entpacken und den gesamten Ordner `gl_equipment_inventory` in das Addons-Verzeichnis eures Odoo.sh-GitHub-Repositories kopieren (nicht das ZIP selbst). Auf Staging committen/pushen.
@@ -11,7 +11,9 @@ Odoo 19.0 / Odoo.sh · Version 19.0.1.0.0
 - Scanner / Lesen: Nur lesender Zugriff auf Gegenstände/Standorte; kein Prüfprotokoll, keine Änderungen. Für Lager-Tablet eigenes Konto, keine Administratorrechte. Die Scanner-Oberfläche zeigt den letzten Prüfstatus, sofern vorhanden.
 - Mitarbeiter / Erfassen: Gegenstände erfassen/ändern, Standorte anlegen, Prüfprotokolle lesen. Keine Änderung bestehender Standortstammdaten.
 - Inventarverwaltung: Backend und zentrale Standortpflege, Mehrfachzuweisung. Prüfabschluss ist nicht automatisch enthalten.
-- Prüfperson: Prüfungen erfassen und abschließen; zusätzlich Mitarbeiterrechte. Unabhängige Berechtigung, nur an fachlich geeignete Benutzer vergeben.
+- Prüfperson: Prüfungen erfassen und abschließen; zusätzlich Mitarbeiterrechte. Unabhängige Berechtigung für normale Benutzer, nur an fachlich geeignete Benutzer vergeben.
+- Odoo-Systemadministratoren (`base.group_system`) erben automatisch Inventarverwaltung und Prüfperson und damit alle vier App-Gruppen. Dies gilt bei Installation und Modulaktualisierung für bestehende und zukünftige Administratoren. Die technische Berechtigung ersetzt keine fachliche Prüfqualifikation. Firmenregeln und unveränderliche abgeschlossene Prüfprotokolle bleiben bestehen.
+- Update von 19.0.1.0.0: Bestehenden Modulordner im Repository ersetzen, Version 19.0.1.0.1 auf Staging deployen und das installierte Modul aktualisieren (nicht deinstallieren). Anschließend die Browserseite neu laden bzw. neu anmelden. Keine manuelle Rollenvergabe für Systemadministratoren erforderlich.
 - Firmenbezogene Datensatzregeln auf Gegenständen, Standorten und Prüfungen. Codes sind datenbankweit eindeutig und case-sensitive, führende Nullen bleiben erhalten; Leerraum außen wird entfernt. Ein Hersteller-EAN auf mehreren gleichen Geräten eignet sich nicht als individueller Inventarcode. QR-Inhalte werden als Text behandelt, nicht als URL aufgerufen.
 
 ## Betrieb

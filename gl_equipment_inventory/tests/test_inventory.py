@@ -48,3 +48,27 @@ class TestEquipment(TransactionCase):
         a=self.item('GL-005',True)
         p=self.Test.with_user(self.inspector).create({'item_id':a.id,'standard':'Testnorm','protection':'I','device':'Meter A','line_ids':[(0,0,{'metric':'RPE'})]})
         with self.assertRaises(ValidationError): p.action_finalize()
+
+    def test_system_admin_inherits_all_equipment_roles(self):
+        Users = self.env['res.users'].with_context(no_reset_password=True)
+        admin = Users.create({
+            'name': 'GL System Admin Test', 'login': 'gl_test_system_admin',
+            'group_ids': [(6, 0, [self.env.ref('base.group_system').id])],
+        })
+        for role in ('kiosk', 'employee', 'manager', 'inspector'):
+            self.assertTrue(admin.has_group('gl_equipment_inventory.group_' + role), role)
+        self.assertIn(self.env.ref('gl_equipment_inventory.menu_root').id,
+                      self.env['ir.ui.menu'].with_user(admin)._visible_menu_ids())
+        location = self.Location.with_user(admin).create({'name': 'Admin Regal', 'kind': 'storage'})
+        location.write({'notes': 'Admin darf Standort bearbeiten'})
+        item = self.Item.with_user(admin).create({'name': 'Admin Gerät', 'barcode': 'GL-ADMIN-001', 'location_id': location.id, 'electrical': True})
+        self.Test.with_user(admin).create({'item_id': item.id, 'standard': 'Testnorm', 'protection': 'I', 'device': 'Testgerät'})
+        ordinary = Users.create({
+            'name': 'GL Ordinary Test', 'login': 'gl_test_ordinary',
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id])],
+        })
+        for role in ('kiosk', 'employee', 'manager', 'inspector'):
+            self.assertFalse(ordinary.has_group('gl_equipment_inventory.group_' + role), role)
+        ordinary.write({'group_ids': [(4, self.env.ref('base.group_system').id)]})
+        for role in ('kiosk', 'employee', 'manager', 'inspector'):
+            self.assertTrue(ordinary.has_group('gl_equipment_inventory.group_' + role), role)
