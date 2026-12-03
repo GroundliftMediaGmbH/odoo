@@ -72,3 +72,37 @@ class TestEquipment(TransactionCase):
         ordinary.write({'group_ids': [(4, self.env.ref('base.group_system').id)]})
         for role in ('kiosk', 'employee', 'manager', 'inspector'):
             self.assertTrue(ordinary.has_group('gl_equipment_inventory.group_' + role), role)
+
+    def test_device_dguv_code_at_creation_and_later(self):
+        item = self.Item.create({'name':'Kabel', 'barcode':'000123', 'dguv_barcode':'  000456  '})
+        self.assertTrue(item.electrical)
+        self.assertEqual(item.dguv_barcode, '000456')
+        self.assertFalse(item.inspection_ids)
+        self.assertEqual(item.inspection_status, 'none')
+        registry = self.env['gl.equipment.identifier'].sudo()
+        for code in ('000123', '000456'):
+            self.assertEqual(registry.search([('code','=',code)]).item_id, item)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            item.write({'dguv_barcode':'different'})
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            item.write({'electrical':False})
+        later = self.item('GL-LATER')
+        later.write({'dguv_barcode':'GL-LATER-DGUV'})
+        self.assertTrue(later.electrical)
+        self.assertEqual(registry.search([('code','=','GL-LATER-DGUV')]).item_id, later)
+        later.write({'dguv_barcode':'GL-LATER-DGUV'})
+        self.assertEqual(registry.search_count([('code','=','GL-LATER-DGUV')]), 1)
+
+    def test_device_dguv_code_collisions(self):
+        item = self.Item.create({'name':'Kabel', 'barcode':'GL-DUAL-A', 'dguv_barcode':'GL-DUAL-B'})
+        for vals in ({'barcode':'GL-DUAL-B'}, {'barcode':'GL-DUAL-C','dguv_barcode':'GL-DUAL-A'},
+                     {'barcode':'GL-DUAL-C','dguv_barcode':'GL-DUAL-C'}):
+            with self.assertRaises((ValidationError, IntegrityError)), self.env.cr.savepoint():
+                self.Item.create(dict(vals,name='Duplikat'))
+        with self.assertRaises((ValidationError, IntegrityError)), self.env.cr.savepoint():
+            self.Test.create({'item_id':item.id, 'barcode':'GL-DUAL-B','standard':'Testnorm','protection':'I','device':'Prüfgerät'})
+        p = self.Test.create({'item_id':item.id,'barcode':'GL-DUAL-P','standard':'Testnorm','protection':'I','device':'Prüfgerät'})
+        later = self.item('GL-DUAL-D')
+        with self.assertRaises((ValidationError, IntegrityError)), self.env.cr.savepoint():
+            later.write({'dguv_barcode':p.barcode})
+        self.assertFalse(later.dguv_barcode)

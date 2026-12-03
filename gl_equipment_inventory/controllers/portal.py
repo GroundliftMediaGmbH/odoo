@@ -59,7 +59,7 @@ def loc_data(r):
 
 
 def item_data(r):
-    return {'id':r.id,'name':r.name,'barcode':r.barcode,'kind':r.kind,'active':r.active,'company_id':r.company_id.id,'electrical':r.electrical,
+    return {'id':r.id,'name':r.name,'barcode':r.barcode,'dguv_barcode':r.dguv_barcode or '', 'kind':r.kind,'active':r.active,'company_id':r.company_id.id,'electrical':r.electrical,
             'location':loc_data(r.location_id) if r.location_id else None,'manufacturer':r.manufacturer or '', 'model_name':r.model_name or '', 'serial':r.serial or '', 'notes':r.notes or '',
             'photos':{f:f'{BASE}/image/item/{r.id}/{f}' for f in ('image','image2','image3') if r[f]},
             'status':r.inspection_status,'next_due':str(r.next_due or ''),
@@ -96,7 +96,7 @@ def render_shell(csrf, can_edit, can_test, can_manage, can_link_product=False):
     <div id="notice" role="status" aria-live="polite"></div>
     <noscript>Bitte JavaScript aktivieren, um das Inventar zu verwenden.</noscript>
   </div>
-  <script src="/gl_equipment_inventory/static/src/app.js" defer></script>
+  <script src="/gl_equipment_inventory/static/src/app.js?v=19.0.1.0.4" defer></script>
 </body>
 </html>'''
 
@@ -165,6 +165,10 @@ class EquipmentPortal(http.Controller):
             if ident.inspection_id and role('employee'):
                 test=model('inspection').search([('id','=',ident.inspection_id.id)],limit=1)
                 if test: data['matched_test']=test.id
+            elif role('employee') and r.dguv_barcode == code:
+                # Device label is not an inspection itself; link to latest completed report only.
+                test = model('inspection').search([('item_id','=',r.id),('state','=','done')], limit=1)
+                if test: data['matched_test']=test.id
             return data
         if action=='item':
             return item_data(rec('item',p['id'],archived=True))
@@ -185,7 +189,7 @@ class EquipmentPortal(http.Controller):
             return [{'id':r.id,'name':r.display_name} for r in request.env['product.product'].search(domain,limit=60)]
         if action=='search':
             q=str(p.get('q',''))[:200]
-            domain=['|',('name','ilike',q),('barcode','ilike',q)] if q else []
+            domain=['|','|',('name','ilike',q),('barcode','ilike',q),('dguv_barcode','ilike',q)] if q else []
             return [item_data(r) for r in model('item').search(domain,limit=100,offset=max(0,int(p.get('offset',0))))]
         if action=='save_item':
             r=rec('item',p['id']) if p.get('id') else None
@@ -196,6 +200,8 @@ class EquipmentPortal(http.Controller):
             if kind not in ('storage','fixed'):
                 raise ValueError()
             vals.update(kind=kind,electrical=bool(p.get('electrical')))
+            if 'dguv_barcode' in p:
+                vals['dguv_barcode'] = clean_code(p['dguv_barcode']) if p['dguv_barcode'] else False
             if 'product_id' in p:
                 if not request.env.user.has_group('base.group_user'):
                     raise AccessError('Nur interne Odoo-Benutzer können Produkte zuordnen.')

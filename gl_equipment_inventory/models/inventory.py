@@ -60,6 +60,8 @@ class Item(models.Model):
     _order = 'name, id'
     name = fields.Char('Bezeichnung', required=True, index=True)
     barcode = fields.Char('QR-/Barcode', required=True, index=True, copy=False)
+    dguv_barcode = fields.Char('DGUV-Gerätekennzeichen (QR-/Barcode)', index=True, copy=False,
+        help='Vorhandene DGUV-Kennzeichnung des Geräts. Kein Nachweis einer abgeschlossenen Prüfung.')
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company, index=True)
     location_id = fields.Many2one('gl.equipment.location', string='Standort', check_company=True, ondelete='restrict', index=True)
     kind = fields.Selection([('storage', 'Lagerplatz'), ('fixed', 'Fest verbaut')], string='Aufbewahrung', required=True, default='storage', index=True)
@@ -96,19 +98,49 @@ class Item(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             vals['barcode'] = clean_code(vals.get('barcode'))
+            vals['dguv_barcode'] = clean_code(vals['dguv_barcode']) if vals.get('dguv_barcode') else False
+            if vals['dguv_barcode']:
+                if vals['dguv_barcode'] == vals['barcode']:
+                    raise ValidationError(_('Inventarcode und DGUV-Code müssen unterschiedlich sein.'))
+                vals['electrical'] = True
             if vals.get('location_id'):
                 vals['kind'] = self.env['gl.equipment.location'].browse(vals['location_id']).kind
         records = super().create(vals_list)
-        self.env['gl.equipment.identifier'].sudo().create([{'code': r.barcode, 'item_id': r.id} for r in records])
+        records._register_device_codes([(r.barcode, r.id) for r in records] +
+                                       [(r.dguv_barcode, r.id) for r in records if r.dguv_barcode])
         return records
 
+    def _register_device_codes(self, pairs):
+        registry = self.env['gl.equipment.identifier'].sudo()
+        if not pairs:
+            return
+        codes = [code for code, _ in pairs]
+        if len(set(codes)) != len(codes) or registry.search_count([('code', 'in', codes)]):
+            raise ValidationError(_('Mindestens ein Inventar- oder DGUV-Code ist bereits vergeben.'))
+        registry.create([{'code': code, 'item_id': rid} for code, rid in pairs])
+
     def write(self, vals):
+        # A device label may be added later; existing assignments remain permanent.
+        if 'dguv_barcode' in vals:
+            self.check_access('write')
+            code = clean_code(vals['dguv_barcode']) if vals['dguv_barcode'] else False
+            vals = dict(vals, dguv_barcode=code)
+            if any(r.dguv_barcode and r.dguv_barcode != code for r in self):
+                raise ValidationError(_('Ein bereits zugewiesener DGUV-Gerätecode ist unveränderlich.'))
+            if code:
+                if any(r.barcode == code for r in self):
+                    raise ValidationError(_('Inventarcode und DGUV-Code müssen unterschiedlich sein.'))
+                vals['electrical'] = True
+        if vals.get('electrical') is False and any(r.dguv_barcode for r in self):
+            raise ValidationError(_('Bei einem DGUV-Gerätecode muss die elektrische Kennzeichnung erhalten bleiben.'))
+        pending = [(vals['dguv_barcode'], r.id) for r in self if not r.dguv_barcode] if vals.get('dguv_barcode') else []
         if 'barcode' in vals and any(r.barcode != vals['barcode'] for r in self):
             raise ValidationError(_('Inventarcodes sind dauerhaft. Bitte einen neuen Gegenstand anlegen, falls der Code falsch ist.'))
         if 'company_id' in vals and any(r.company_id.id != vals['company_id'] for r in self):
             raise ValidationError(_('Die Firma eines Inventargegenstands ist unveränderlich.'))
         if vals.get('electrical') is False and self.sudo().mapped('inspection_ids'):
             raise ValidationError(_('Bei vorhandener Prüfhistorie darf die elektrische Kennzeichnung nicht entfernt werden.'))
+        self._register_device_codes(pending)
         if vals.get('location_id'):
             vals = dict(vals, kind=self.env['gl.equipment.location'].browse(vals['location_id']).kind)
         elif 'kind' in vals and 'location_id' not in vals:

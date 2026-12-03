@@ -1,3 +1,4 @@
+import json
 from lxml import html
 from odoo.tests import HttpCase, tagged
 from ..controllers.portal import render_shell
@@ -51,3 +52,25 @@ class TestEquipmentPortal(HttpCase):
     def test_unauthorized_home(self):
         self.authenticate('gl_http_other', 'gl_http_other')
         self.assertEqual(self.url_open('/gl-inventar').status_code, 403)
+
+    def test_two_codes_mobile_save_and_lookup(self):
+        self.authenticate('gl_http_admin', 'gl_http_admin')
+        root = html.fromstring(self.url_open('/gl-inventar').text).get_element_by_id('app')
+        token = root.get('data-csrf')
+        def call(action, payload):
+            response = self.url_open('/gl-inventar/api', data={
+                'csrf_token':token,'action':action,'payload':json.dumps(payload)})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertTrue(response.json()['ok'])
+            return response.json()['data']
+        item = call('save_item', {'name':'HTTP Kabel','barcode':'GL-HTTP-INV',
+                                 'dguv_barcode':'GL-HTTP-DGUV','kind':'storage'})
+        self.assertTrue(item['electrical'])
+        self.assertEqual(item['status'],'none')
+        self.assertEqual(item['dguv_barcode'],'GL-HTTP-DGUV')
+        for code in ('GL-HTTP-INV','GL-HTTP-DGUV'):
+            found = call('lookup',{'code':code})
+            self.assertEqual(found['id'],item['id'])
+            self.assertNotIn('matched_test',found)
+        self.assertEqual(call('search',{'q':'GL-HTTP-DGUV'})[0]['id'],item['id'])
+        self.assertEqual(call('history',{'id':item['id']}),[])
