@@ -1,0 +1,14 @@
+<odoo>
+  <record id="module_category_equipment" model="ir.module.category"><field name="name">GROUNDLIFT Inventar</field><field name="sequence">35</field></record>
+  <record id="privilege_equipment" model="res.groups.privilege"><field name="name">Inventar</field><field name="category_id" ref="module_category_equipment"/></record>
+  <record id="group_kiosk" model="res.groups"><field name="name">Scanner / Lesen</field><field name="privilege_id" ref="privilege_equipment"/></record>
+  <record id="group_employee" model="res.groups"><field name="name">Mitarbeiter / Erfassen</field><field name="privilege_id" ref="privilege_equipment"/><field name="implied_ids" eval="[(4, ref('group_kiosk'))]"/></record>
+  <record id="privilege_inspection" model="res.groups.privilege"><field name="name">Elektrische Prüfungen</field><field name="category_id" ref="module_category_equipment"/></record>
+  <record id="group_inspector" model="res.groups"><field name="name">Prüfperson</field><field name="privilege_id" ref="privilege_inspection"/><field name="implied_ids" eval="[(4, ref('group_employee'))]"/></record>
+  <record id="group_manager" model="res.groups"><field name="name">Inventarverwaltung</field><field name="privilege_id" ref="privilege_equipment"/><field name="implied_ids" eval="[(4, ref('group_employee')), (4, ref('base.group_user'))]"/></record>
+
+  <record id="rule_item_company" model="ir.rule"><field name="name">Inventar: Firma (item)</field><field name="model_id" ref="model_gl_equipment_item"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
+  <record id="rule_location_company" model="ir.rule"><field name="name">Inventar: Firma (location)</field><field name="model_id" ref="model_gl_equipment_location"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
+  <record id="rule_inspection_company" model="ir.rule"><field name="name">Inventar: Firma (inspection)</field><field name="model_id" ref="model_gl_equipment_inspection"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
+  <record id="rule_measurement_company" model="ir.rule"><field name="name">Inventar: Firma (measurement)</field><field name="model_id" ref="model_gl_equipment_measurement"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
+</odoo>
