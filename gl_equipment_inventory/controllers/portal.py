@@ -62,7 +62,9 @@ def item_data(r):
     return {'id':r.id,'name':r.name,'barcode':r.barcode,'kind':r.kind,'active':r.active,'company_id':r.company_id.id,'electrical':r.electrical,
             'location':loc_data(r.location_id) if r.location_id else None,'manufacturer':r.manufacturer or '', 'model_name':r.model_name or '', 'serial':r.serial or '', 'notes':r.notes or '',
             'photos':{f:f'{BASE}/image/item/{r.id}/{f}' for f in ('image','image2','image3') if r[f]},
-            'status':r.inspection_status,'next_due':str(r.next_due or '')}
+            'status':r.inspection_status,'next_due':str(r.next_due or ''),
+            'product':{'id':r.product_id.id,'name':r.product_id.display_name} if role('employee') and request.env.user.has_group('base.group_user') and r.product_id else None,
+            'can_link_product':role('employee') and request.env.user.has_group('base.group_user')}
 
 
 def inspection_data(r):
@@ -72,7 +74,7 @@ def inspection_data(r):
     return d
 
 
-def render_shell(csrf, can_edit, can_test, can_manage):
+def render_shell(csrf, can_edit, can_test, can_manage, can_link_product=False):
     """Produce the private HTML shell without database views or website layout."""
     token = escape(str(csrf), quote=True)
     edit, test, manage = ('1' if flag else '0' for flag in
@@ -88,7 +90,7 @@ def render_shell(csrf, can_edit, can_test, can_manage):
   <link rel="stylesheet" href="/gl_equipment_inventory/static/src/app.css">
 </head>
 <body>
-  <div id="app" data-csrf="{token}" data-edit="{edit}" data-test="{test}" data-manage="{manage}">
+  <div id="app" data-csrf="{token}" data-edit="{edit}" data-test="{test}" data-manage="{manage}" data-link-product="{int(can_link_product)}">
     <header><a href="/gl-inventar" class="brand">GROUNDLIFT <span>INVENTAR</span></a><a href="/web/session/logout?redirect=/gl-inventar" class="logout">Abmelden</a></header>
     <main id="main"><p>Inventar wird geladen …</p></main>
     <div id="notice" role="status" aria-live="polite"></div>
@@ -106,7 +108,8 @@ class EquipmentPortal(http.Controller):
         # Both the mobile app and kiosk use this minimal standalone shell.
         # Do not invoke website/QWeb rendering for this private application.
         html = render_shell(request.csrf_token(), role('employee'),
-                            role('inspector'), role('manager'))
+                            role('inspector'), role('manager'),
+                            role('employee') and request.env.user.has_group('base.group_user'))
         return request.make_response(html, headers=HEADERS + [
             ('Content-Type', 'text/html; charset=utf-8'),
         ])
@@ -169,6 +172,17 @@ class EquipmentPortal(http.Controller):
         if action=='locations':
             company = rec('item',p['item_id']).company_id if p.get('item_id') else request.env.company
             return [loc_data(r) for r in model('location').search([('company_id','=',company.id)])]
+        if action=='products':
+            if not request.env.user.has_group('base.group_user'):
+                raise AccessError('Nur interne Odoo-Benutzer können Produkte zuordnen.')
+            company = rec('item',p['item_id']).company_id if p.get('item_id') else request.env.company
+            q = str(p.get('q') or '')[:200].strip()
+            domain = [('is_storable','=',True),('tracking','in',['none','serial']),
+                      ('uom_id','=',request.env.ref('uom.product_uom_unit').id),
+                      ('company_id','in',[company.id,False])]
+            if q:
+                domain += ['|','|',('name','ilike',q),('default_code','ilike',q),('barcode','ilike',q)]
+            return [{'id':r.id,'name':r.display_name} for r in request.env['product.product'].search(domain,limit=60)]
         if action=='search':
             q=str(p.get('q',''))[:200]
             domain=['|',('name','ilike',q),('barcode','ilike',q)] if q else []
@@ -182,6 +196,10 @@ class EquipmentPortal(http.Controller):
             if kind not in ('storage','fixed'):
                 raise ValueError()
             vals.update(kind=kind,electrical=bool(p.get('electrical')))
+            if 'product_id' in p:
+                if not request.env.user.has_group('base.group_user'):
+                    raise AccessError('Nur interne Odoo-Benutzer können Produkte zuordnen.')
+                vals['product_id'] = int(p['product_id']) if p['product_id'] else False
             if p.get('new_location'):
                 lp=p['new_location']; name=str(lp.get('name') or '').strip()
                 if not name: raise UserError('Bitte neuen Standort benennen.')

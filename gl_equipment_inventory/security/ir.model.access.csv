@@ -9,3 +9,4 @@ access_measurement_employee,measurement employee,model_gl_equipment_measurement,
 access_inspection_inspector,inspection inspector,model_gl_equipment_inspection,group_inspector,1,1,1,0
 access_measurement_inspector,measurement inspector,model_gl_equipment_measurement,group_inspector,1,1,1,1
 access_bulk_manager,bulk manager,model_gl_equipment_bulk,group_manager,1,1,1,1
+access_bulk_product_manager,bulk product manager,model_gl_equipment_bulk_product,group_manager,1,1,1,1

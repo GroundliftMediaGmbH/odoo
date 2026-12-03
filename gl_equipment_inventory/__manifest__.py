@@ -1,11 +1,11 @@
 {
     'name': 'GROUNDLIFT Inventar & DGUV V3',
-    'version': '19.0.1.0.2',
+    'version': '19.0.1.0.3',
     'category': 'Inventory/Inventory',
     'summary': 'Foto-Inventar, Lagerplatzscanner und elektrische Prüfprotokolle',
     'author': 'GROUNDLIFT',
     'license': 'LGPL-3',
-    'depends': ['base', 'web'],
+    'depends': ['base', 'web', 'stock'],
     'data': ['security/groups.xml', 'security/ir.model.access.csv', 'views/views.xml', 'views/portal.xml'],
     'application': True,
     'installable': True,
