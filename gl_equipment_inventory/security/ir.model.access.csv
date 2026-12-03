@@ -1,0 +1,11 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_item_kiosk,item kiosk,model_gl_equipment_item,group_kiosk,1,0,0,0
+access_location_kiosk,location kiosk,model_gl_equipment_location,group_kiosk,1,0,0,0
+access_item_employee,item employee,model_gl_equipment_item,group_employee,1,1,1,0
+access_location_employee,location employee,model_gl_equipment_location,group_employee,1,0,1,0
+access_location_manager,location manager,model_gl_equipment_location,group_manager,1,1,1,0
+access_inspection_employee,inspection employee,model_gl_equipment_inspection,group_employee,1,0,0,0
+access_measurement_employee,measurement employee,model_gl_equipment_measurement,group_employee,1,0,0,0
+access_inspection_inspector,inspection inspector,model_gl_equipment_inspection,group_inspector,1,1,1,0
+access_measurement_inspector,measurement inspector,model_gl_equipment_measurement,group_inspector,1,1,1,1
+access_bulk_manager,bulk manager,model_gl_equipment_bulk,group_manager,1,1,1,1
