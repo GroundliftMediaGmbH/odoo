@@ -9,6 +9,7 @@ from odoo import http, fields
 from odoo.http import request
 from odoo.exceptions import UserError, AccessError
 from ..models.inventory import MODULE, METRICS, FIXED_METRICS, clean_code
+from ..models.dguv_rules import OPTIONS, PROFILES
 
 HEADERS = [('X-Robots-Tag','noindex, nofollow, noarchive, nosnippet'), ('Cache-Control','private, no-store'), ('Referrer-Policy','no-referrer'), ('X-Content-Type-Options','nosniff'), ('X-Frame-Options','DENY')]
 BASE = '/gl-inventar'
@@ -62,15 +63,18 @@ def item_data(r):
     return {'id':r.id,'name':r.name,'barcode':r.barcode,'dguv_barcode':r.dguv_barcode or '', 'kind':r.kind,'active':r.active,'company_id':r.company_id.id,'electrical':r.electrical,
             'location':loc_data(r.location_id) if r.location_id else None,'manufacturer':r.manufacturer or '', 'model_name':r.model_name or '', 'serial':r.serial or '', 'notes':r.notes or '',
             'photos':{f:f'{BASE}/image/item/{r.id}/{f}' for f in ('image','image2','image3') if r[f]},
-            'status':r.inspection_status,'next_due':str(r.next_due or ''),
+            'last_seen':str(r.last_seen or ''),'status':r.inspection_status,'next_due':str(r.next_due or ''),
             'product':{'id':r.product_id.id,'name':r.product_id.display_name} if role('employee') and request.env.user.has_group('base.group_user') and r.product_id else None,
             'can_link_product':role('employee') and request.env.user.has_group('base.group_user')}
 
 
+def profile_data():
+    return [{"key":k,"label":label,"unit":PROFILES[k][3] if k in PROFILES else "", "limit":PROFILES[k][4]+PROFILES[k][5] if k in PROFILES else "", "metric_key":PROFILES[k][1] if k in PROFILES else "", "classes":list(PROFILES[k][2]) if k in PROFILES else []} for k,label in OPTIONS]
+
 def inspection_data(r):
-    keys = ('barcode','scope','standard','protection','device','calibration','site','visual','functional','result','notes','state','snapshot')
+    keys = ('barcode','scope','standard','protection','device','calibration','site','visual','functional','result','notes','state','snapshot','repeat_reason','repair_notes','repair_filename','change_log')
     d = {k:r[k] or '' for k in keys}
-    d.update(id=r.id,item_id=r.item_id.id,test_date=str(r.test_date or ''),next_due=str(r.next_due or ''),inspector=r.inspector_id.name or '',signed_at=str(r.signed_at or ''),lines=[{k:l[k] or '' for k in ('metric','reading','unit','limit','method','result','notes')} for l in r.line_ids])
+    d.update(id=r.id,item_id=r.item_id.id,test_date=str(r.test_date or ''),next_due=str(r.next_due or ''),inspector=r.inspector_id.name or '',signed_at=str(r.signed_at or ''),repair_url=f'{BASE}/repair/{r.id}' if r.with_context(bin_size=True).repair_file else '',previous_id=r.previous_inspection_id.id or None, coverage_confirmed=r.coverage_confirmed, repeat_required=bool(model('measurement').sudo().search_count([('inspection_id.item_id','=',r.item_id.id),('inspection_id','!=',r.id),('reading','not in',[False,''])],limit=1)), prior_fail=bool(r.state=='draft' and r.item_id.inspection_status=='fail'), profiles=profile_data(), lines=[dict(id=l.id, **{k:l[k] or '' for k in ('metric','reading','unit','limit','method','result','notes','limit_profile','limit_reason','assessment')}) for l in r.line_ids])
     return d
 
 
@@ -87,7 +91,7 @@ def render_shell(csrf, can_edit, can_test, can_manage, can_link_product=False):
   <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
   <meta name="referrer" content="no-referrer">
   <title>GROUNDLIFT | Inventar</title>
-  <link rel="stylesheet" href="/gl_equipment_inventory/static/src/app.css?v=19.0.1.0.5">
+  <link rel="stylesheet" href="/gl_equipment_inventory/static/src/app.css?v=19.0.1.0.6">
 </head>
 <body>
   <div id="app" data-csrf="{token}" data-edit="{edit}" data-test="{test}" data-manage="{manage}" data-link-product="{int(can_link_product)}">
@@ -96,7 +100,7 @@ def render_shell(csrf, can_edit, can_test, can_manage, can_link_product=False):
     <div id="notice" role="status" aria-live="polite"></div>
     <noscript>Bitte JavaScript aktivieren, um das Inventar zu verwenden.</noscript>
   </div>
-  <script src="/gl_equipment_inventory/static/src/app.js?v=19.0.1.0.5" defer></script>
+  <script src="/gl_equipment_inventory/static/src/app.js?v=19.0.1.0.6" defer></script>
 </body>
 </html>'''
 
@@ -131,6 +135,15 @@ class EquipmentPortal(http.Controller):
             raise NotFound()
         return request.make_response(raw, headers=HEADERS+[('Content-Type',mime)])
 
+    @http.route(BASE+'/repair/<int:rid>', type='http', auth='user', methods=['GET'], sitemap=False)
+    def repair_document(self, rid, **kw):
+        require('employee')
+        r = model('inspection').search([('id','=',rid)], limit=1)
+        if not r or not r.with_context(bin_size=True).repair_file:
+            raise NotFound()
+        raw = base64.b64decode(r.with_context(bin_size=False).repair_file)
+        return request.make_response(raw, headers=HEADERS+[('Content-Type','application/pdf'), ('Content-Disposition','attachment; filename=Reparaturprotokoll-%s.pdf' % rid)])
+
     @http.route(BASE+'/api', type='http', auth='user', methods=['POST'], csrf=True, sitemap=False)
     def api(self, action=None, payload='{}', **kw):
         require()
@@ -161,6 +174,7 @@ class EquipmentPortal(http.Controller):
             r=model('item').with_context(active_test=False).search([('id','=',ident.item_id.id)],limit=1)
             if not r:
                 return None
+            r._record_scan()
             data=item_data(r)
             if ident.inspection_id and role('employee'):
                 test=model('inspection').search([('id','=',ident.inspection_id.id)],limit=1)
@@ -252,6 +266,9 @@ class EquipmentPortal(http.Controller):
             else:
                 vals['barcode']=clean_code(p.get('barcode'))
                 r=model('item').create(vals)
+            scanned = p.get('scanned_codes') or []
+            if isinstance(scanned,list) and any(isinstance(c,str) and c.strip() in (r.barcode,r.dguv_barcode) for c in scanned[:2]):
+                r._record_scan()
             return item_data(r)
         if action=='history':
             r=rec('item',p['id'],archived=True)
@@ -262,25 +279,41 @@ class EquipmentPortal(http.Controller):
         if action=='test_defaults':
             r=rec('item',p['id'])
             if not r.electrical: raise UserError('Kein elektrischer Gegenstand.')
-            return {'item_id':r.id,'test_date':str(fields.Date.context_today(r)),'scope':'repeat','standard':'','site':r.location_id.name or '', 'lines':[{'metric':m,'unit':u,'result':'pending'} for m,u in METRICS+(FIXED_METRICS if r.kind=='fixed' else [])]}
+            return {'item_id':r.id,'test_date':str(fields.Date.context_today(r)),'scope':'repair' if r.inspection_status=='fail' else 'repeat','standard':'','site':r.location_id.name or '', 'prior_fail':r.inspection_status=='fail','repeat_required':bool(model('measurement').sudo().search_count([('inspection_id.item_id','=',r.id),('reading','not in',[False,''])],limit=1)), 'profiles':profile_data(), 'lines':[{'metric':m,'unit':u,'result':'pending'} for m,u in METRICS+(FIXED_METRICS if r.kind=='fixed' else [])]}
         if action=='save_test':
             r=rec('inspection',p['id']) if p.get('id') else None
             item=rec('item',p['item_id'])
             if r and r.item_id!=item: raise UserError('Falscher Gegenstand.')
-            keys=('barcode','scope','standard','protection','device','calibration','site','visual','functional','result','notes','test_date','next_due')
+            keys=('barcode','scope','standard','protection','device','calibration','site','visual','functional','result','notes','test_date','next_due','repeat_reason','repair_notes')
             vals={k:str(p.get(k) or '').strip() or False for k in keys}
             if not all(vals[k] for k in ('scope','standard','protection','device','test_date')): raise UserError('Prüfanlass, Norm, Schutzklasse, Messgerät und Datum sind erforderlich.')
+            vals['coverage_confirmed'] = p.get('coverage_confirmed') is True
             lines=p.get('lines',[])
             if len(lines)>200: raise UserError('Maximal 200 Messzeilen je Protokoll.')
-            cmds=[(5,0,0)] if r else []
+            if 'repair_file' in p:
+                vals['repair_file'] = p['repair_file'] or False
+                vals['repair_filename'] = str(p.get('repair_filename') or 'Reparaturprotokoll.pdf')[:200] if vals['repair_file'] else False
+            cmds=[]
+            existing = {l.id:l for l in r.line_ids} if r else {}
+            seen=set()
             for i,l in enumerate(lines):
-                v={k:str(l.get(k) or '').strip() for k in ('metric','reading','unit','limit','method','result','notes')}
+                v={k:str(l.get(k) or '').strip() for k in ('metric','reading','unit','limit','method','result','notes','limit_profile','limit_reason')}
                 if not v['metric']: raise UserError('Messgröße darf nicht leer sein.')
-                v.update(sequence=(i+1)*10,result=v['result'] or 'pending')
-                cmds.append((0,0,v))
-            vals['line_ids']=cmds
+                v.update(sequence=(i+1)*10,result=v['result'] or 'pending',limit_profile=v['limit_profile'] or 'custom')
+                lid=int(l['id']) if l.get('id') else None
+                if lid:
+                    if lid not in existing or lid in seen: raise UserError('Ungültige Messzeilen-ID.')
+                    seen.add(lid)
+                    changed={k:value for k,value in v.items() if (existing[lid][k] or '') != value}
+                    if changed: cmds.append((1,lid,changed))
+                else:
+                    cmds.append((0,0,v))
+            cmds += [(2,lid,0) for lid in existing if lid not in seen]
+            if cmds or not r: vals['line_ids']=cmds
             if r: r.write(vals)
             else: r=model('inspection').create(dict(vals,item_id=item.id))
             if p.get('finalize'): r.action_finalize()
+            if r.barcode and p.get('scanned_code') == r.barcode:
+                item._record_scan()
             return inspection_data(r)
         raise UserError('Unbekannte Aktion.')

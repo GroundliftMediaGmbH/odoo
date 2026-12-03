@@ -35,7 +35,7 @@ class TestEquipment(TransactionCase):
 
     def test_finalize_and_history(self):
         a=self.item('GL-004',True)
-        p=self.Test.with_user(self.inspector).create({'item_id':a.id,'barcode':'TEST-004','standard':'DIN EN 50699','protection':'I','device':'Meter A','calibration':'2026','site':'Regal A','test_date':'2025-01-01','next_due':'2027-01-01','visual':'ok','functional':'ok','result':'ok','line_ids':[(0,0,{'metric':'RPE','reading':'0,1','unit':'Ω','limit':'≤ 0,3','method':'200 mA','result':'ok'})]})
+        p=self.Test.with_user(self.inspector).create({'item_id':a.id,'barcode':'TEST-004','standard':'DIN EN 50699','protection':'I','device':'Meter A','calibration':'2026','site':'Regal A','test_date':'2025-01-01','next_due':'2027-01-01','visual':'ok','functional':'ok','result':'ok','coverage_confirmed':True,'line_ids':[(0,0,{'metric':'RPE','reading':'0,1','unit':'Ω','limit_profile':'rpe_short','limit':'≤ 0,3','method':'200 mA','result':'ok'})]})
         p.action_finalize()
         self.assertEqual(p.state,'done'); self.assertEqual(a.inspection_status,'ok')
         self.assertEqual(p.inspector_id,self.inspector)
@@ -106,3 +106,69 @@ class TestEquipment(TransactionCase):
         with self.assertRaises((ValidationError, IntegrityError)), self.env.cr.savepoint():
             later.write({'dguv_barcode':p.barcode})
         self.assertFalse(later.dguv_barcode)
+
+    def test_last_seen_read_only_and_initial_empty(self):
+        item = self.item('GL-SEEN')
+        self.assertFalse(item.last_seen)
+        with self.assertRaises(AccessError):
+            item.write({'last_seen':'2025-01-01 00:00:00'})
+        item._record_scan()
+        self.assertTrue(item.last_seen)
+        previous = item.last_seen
+        item.write({'notes':'Edited without scan'})
+        self.assertEqual(item.last_seen, previous)
+
+    def _dguv_vals(self, item, reading, **extra):
+        return dict({'item_id':item.id, 'standard':'DIN EN 50699 / applicable test basis',
+                     'protection':'I','device':'Meter A','calibration':'valid','site':'Regal A',
+                     'test_date':'2025-02-01','next_due':'2027-02-01','visual':'ok','functional':'ok',
+                     'result':'ok','coverage_confirmed':True,'notes':'Test documentation',
+                     'line_ids':[(0,0,{'metric':'RPE','reading':reading,'unit':'Ω',
+                                      'limit_profile':'rpe_short','limit':'<=999','method':'200 mA','result':'ok'})]}, **extra)
+
+    def test_fail_cannot_be_overridden_and_repair_retest(self):
+        item = self.item('GL-RETEST', True)
+        Test = self.Test.with_user(self.inspector)
+        first = Test.create(self._dguv_vals(item,'0,31'))
+        first.action_finalize()
+        self.assertEqual(first.result,'fail')
+        self.assertEqual(first.line_ids.result,'fail')
+        self.assertEqual(first.line_ids.limit,'<=0.3')
+        self.assertEqual(item.inspection_status,'fail')
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            Test.create(self._dguv_vals(item,'0,10'))
+        repeat = Test.create(self._dguv_vals(item,'0,10',repeat_reason='Nach Reparatur',scope='repair'))
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            repeat.action_finalize()
+        repeat.write({'repair_notes':'Defekten Schutzleiteranschluss fachgerecht repariert.'})
+        repeat.action_finalize()
+        self.assertEqual(repeat.result,'ok')
+        self.assertEqual(repeat.previous_inspection_id,first)
+        self.assertEqual(first.result,'fail')
+        self.assertEqual(item.inspection_status,'ok')
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            first.write({'repair_notes':'Manipulation'})
+
+    def test_draft_change_requires_reason_and_audit(self):
+        item=self.item('GL-DRAFT-REASON', True)
+        p=self.Test.with_user(self.inspector).create(self._dguv_vals(item,'0.2'))
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            p.line_ids.write({'reading':'0.1'})
+        p.write({'repeat_reason':'Messkontakt korrigiert'})
+        p.line_ids.write({'reading':'0.1'})
+        self.assertIn('0.2', p.change_log)
+        self.assertIn('Messkontakt korrigiert',p.change_log)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            p.write({'repeat_reason':False})
+
+    def test_invalid_and_mismatched_unit_not_finalized(self):
+        item=self.item('GL-INVALID', True)
+        p=self.Test.with_user(self.inspector).create(self._dguv_vals(item,'NaN'))
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            p.action_finalize()
+        p.write({'repeat_reason':'Eingabekorrektur'})
+        p.line_ids.write({'reading':'0.2','unit':'mA'})
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            p.action_finalize()
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            p.write({'repair_file':'bm90IHBkZg=='})

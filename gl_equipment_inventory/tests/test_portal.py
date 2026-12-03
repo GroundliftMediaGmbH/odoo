@@ -68,9 +68,12 @@ class TestEquipmentPortal(HttpCase):
         self.assertTrue(item['electrical'])
         self.assertEqual(item['status'],'none')
         self.assertEqual(item['dguv_barcode'],'GL-HTTP-DGUV')
+        self.assertFalse(item['last_seen'])
+        self.assertFalse(call('item',{'id':item['id']})['last_seen'])
         for code in ('GL-HTTP-INV','GL-HTTP-DGUV'):
             found = call('lookup',{'code':code})
             self.assertEqual(found['id'],item['id'])
+            self.assertTrue(found['last_seen'])
             self.assertNotIn('matched_test',found)
         self.assertEqual(call('search',{'q':'GL-HTTP-DGUV'})[0]['id'],item['id'])
         self.assertEqual(call('history',{'id':item['id']}),[])
@@ -102,3 +105,17 @@ class TestEquipmentPortal(HttpCase):
         self.assertNotIn(archived.id, rows)
         for q in ('GLHTTP-XLR-3M', 'GLHTTP-987654321', '987654', 'XLR 3m GLHTTP'):
             self.assertIn(tracked.id, search(q))
+
+    def test_kiosk_updates_last_seen_without_write_right(self):
+        item=self.env['gl.equipment.item'].create({'name':'Kiosk Last Seen','barcode':'GL-HTTP-SEEN','dguv_barcode':'GL-HTTP-SEEN-DGUV'})
+        self.authenticate('gl_http_kiosk','gl_http_kiosk')
+        token=html.fromstring(self.url_open('/gl-inventar').text).get_element_by_id('app').get('data-csrf')
+        def lookup(code):
+            res=self.url_open('/gl-inventar/api',data={'csrf_token':token,'action':'lookup','payload':json.dumps({'code':code})})
+            self.assertEqual(res.status_code,200,res.text)
+            return res.json()['data']
+        for code in ('GL-HTTP-SEEN','GL-HTTP-SEEN-DGUV'):
+            self.assertTrue(lookup(code)['last_seen'])
+        self.assertIsNone(lookup('GL-HTTP-NONEXISTENT'))
+        denied=self.url_open('/gl-inventar/api',data={'csrf_token':token,'action':'save_item','payload':json.dumps({'id':item.id,'name':'Denied'})})
+        self.assertEqual(denied.status_code,403)
