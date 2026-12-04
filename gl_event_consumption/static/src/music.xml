@@ -1,0 +1,1 @@
+<templates xml:space="preserve"><t t-name="gl_event_consumption.MusicNavigation" t-inherit="gl_background_music.Player" t-inherit-mode="extension"><xpath expr="//div[hasclass('gl-header-actions')]" position="inside"><a class="gl-secondary" href="/gl-consume/internal">Interne Entnahme</a></xpath></t></templates>
