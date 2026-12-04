@@ -13,6 +13,8 @@ from zoneinfo import ZoneInfo
 
 from odoo import _, api, fields, models
 
+from .ical_feed import DEFAULT_VENUE_ADDRESS, render_calendar
+
 _logger = logging.getLogger(__name__)
 
 
@@ -142,6 +144,7 @@ class EventEvent(models.Model):
             "groundlift_public_category",
             "groundlift_public_filter_category",
             "groundlift_public_venue",
+            "address_id",
             "groundlift_export_sequence",
             "website_published",
             "website_url",
@@ -236,6 +239,17 @@ class EventEvent(models.Model):
             self._groundlift_sftp_upload(params["remote_snippet_path"], snippet_html.encode("utf-8"))
             if params["remote_json_path"]:
                 self._groundlift_sftp_upload(params["remote_json_path"], payload_json.encode("utf-8"))
+            # Same recordset and language as the website, no separate query or cron.
+            ics_path = params["remote_ics_path"]
+            if ics_path:
+                if posixpath.normpath(ics_path) in {
+                    posixpath.normpath(path) for path in (
+                        params["remote_snippet_path"], params["remote_json_path"]
+                    ) if path
+                }:
+                    raise ValueError("Groundlift Event Sync: ICS path collides with website export.")
+                ics_payload = render_calendar(event._groundlift_as_calendar_dict() for event in public_events)
+                self._groundlift_sftp_upload(ics_path, ics_payload)
             _logger.info(
                 "Groundlift Event Sync: %s Event(s) exportiert (Sprache: %s).",
                 len(public_events),
@@ -368,6 +382,37 @@ class EventEvent(models.Model):
     # -------------------------------------------------------------------------
     # PUBLIC PAYLOAD + HTML RENDERING
     # -------------------------------------------------------------------------
+
+    def _groundlift_calendar_location(self):
+        """Use a complete explicit event address, otherwise the public venue address."""
+        self.ensure_one()
+        venue = (self.groundlift_public_venue or "GROUNDLIFT").strip() or "GROUNDLIFT"
+        address = self.address_id
+        # Odoo may use the company's registered office as the default event
+        # address. Do not send attendees to the office instead of the venue.
+        company_address = self.company_id.partner_id
+        if address and address != company_address and address.street and address.city and address.zip:
+            street = " ".join(part for part in (address.street, address.street2) if part)
+            city = " ".join(part for part in (address.zip, address.city) if part)
+            parts = [venue, street, city, address.country_id.name]
+            return ", ".join(dict.fromkeys(part for part in parts if part))
+        default_address = self.env["ir.config_parameter"].sudo().get_param(
+            "groundlift_event_sync.calendar_default_address", DEFAULT_VENUE_ADDRESS
+        ) or DEFAULT_VENUE_ADDRESS
+        return ", ".join((venue, default_address))
+
+    def _groundlift_as_calendar_dict(self):
+        self.ensure_one()
+        return {
+            "id": self.id,
+            "title": self.name or "GROUNDLIFT Veranstaltung",
+            "start": self._groundlift_ensure_aware_utc(self.date_begin),
+            "end": self._groundlift_ensure_aware_utc(self.date_end) if self.date_end else None,
+            "modified": self._groundlift_ensure_aware_utc(self.write_date or self.create_date or self.date_begin),
+            "location": self._groundlift_calendar_location(),
+            "description": self._groundlift_public_short_description(),
+            "url": self._groundlift_public_link(),
+        }
 
     def _groundlift_as_public_dict(self):
         self.ensure_one()
@@ -619,19 +664,35 @@ class EventEvent(models.Model):
     @api.model
     def _groundlift_get_params(self):
         icp = self.env["ir.config_parameter"].sudo()
+        json_path = icp.get_param(
+            "groundlift_event_sync.remote_json_path", "/public_html/events-cache.json"
+        )
+        snippet_path = icp.get_param(
+            "groundlift_event_sync.remote_snippet_path", "/public_html/includes/events-public-snippet.html"
+        )
+        # Derive the production target from the existing destination.
+        # Never upload the ICS feed from a known staging/development build.
+        ics_path = (icp.get_param("groundlift_event_sync.remote_ics_path", "") or "").strip()
+        if self._groundlift_odoo_stage() not in ("", "production"):
+            # Even an opted-in staging export must not inherit the live ICS
+            # destination from a copied production database by accident.
+            ics_path = ""
+        elif not ics_path:
+            if json_path:
+                basename = posixpath.basename(json_path)
+                name = "events.ics" if basename == "events-cache.json" else posixpath.splitext(basename)[0] + ".ics"
+                ics_path = posixpath.join(posixpath.dirname(json_path), name)
+            else:
+                ics_path = posixpath.join(posixpath.dirname(snippet_path), "..", "events.ics")
+                ics_path = posixpath.normpath(ics_path)
         return {
             "sftp_host": icp.get_param("groundlift_event_sync.sftp_host", ""),
             "sftp_port": int(icp.get_param("groundlift_event_sync.sftp_port", "22")),
             "sftp_username": icp.get_param("groundlift_event_sync.sftp_username", ""),
             "sftp_password": icp.get_param("groundlift_event_sync.sftp_password", ""),
-            "remote_snippet_path": icp.get_param(
-                "groundlift_event_sync.remote_snippet_path",
-                "/public_html/includes/events-public-snippet.html",
-            ),
-            "remote_json_path": icp.get_param(
-                "groundlift_event_sync.remote_json_path",
-                "/public_html/events-cache.json",
-            ),
+            "remote_snippet_path": snippet_path,
+            "remote_json_path": json_path,
+            "remote_ics_path": ics_path,
         }
 
     @api.model

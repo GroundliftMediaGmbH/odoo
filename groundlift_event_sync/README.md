@@ -87,3 +87,55 @@ den neuen deutschen Titel schreiben und der Fünf-Minuten-Cron anschließend ein
 Alle manuellen und automatischen Exporte verwenden nun konsequent `de_DE`.
 Optional kann die Sprache über den Systemparameter
 `groundlift_event_sync.export_lang` geändert werden.
+
+## Version 19.0.1.0.5 – öffentlicher Veranstaltungskalender (ICS)
+
+Der bestehende Export schreibt zusätzlich `events.ics` per SFTP. Website-HTML,
+JSON und ICS verwenden denselben Recordset aus `_groundlift_collect_public_events()`.
+Keine zusätzliche Abhängigkeit, kein neuer Cron und keine PHP-Datei notwendig.
+
+Bei unverändertem Standardziel `/public_html/events-cache.json` lautet das neue
+Ziel `/public_html/events.ics`, öffentlich erreichbar unter
+`https://groundlift.de/events.ics`, sobald der Export erfolgreich war und der
+Webserver die Datei ausliefert. Bei einem abweichenden JSON-Dateinamen wird dessen
+Basisname mit `.ics` verwendet. Ist kein JSON-Ziel eingerichtet, wird die ICS
+im übergeordneten Verzeichnis des Snippet-Verzeichnisses abgelegt.
+
+Optionale Systemparameter:
+
+- `groundlift_event_sync.remote_ics_path`: expliziter SFTP-Zielpfad, z. B.
+  `/public_html/events.ics`. Darf nicht auf eine vorhandene HTML-/JSON-Exportdatei zeigen.
+- `groundlift_event_sync.calendar_default_address`: öffentliche Ersatzadresse für
+  Events ohne vollständigen eigenen Veranstaltungsort. Standard: Alte Brauerei
+  Stegen, Landsberger Straße 57, 82266 Inning am Ammersee, Deutschland.
+
+Staging/Development-Builds mit gesetztem `ODOO_STAGE` erzeugen keinen ICS-Upload,
+auch wenn `allow_non_production=True` gesetzt ist. Die bisherige Website-Exportlogik
+bleibt davon unberührt. Außerhalb Odoo.sh greift wie bisher `enabled`.
+
+Exportiert werden Titel, Beginn, Ende, Kurzbeschreibung, Ticketlink, öffentlicher
+Veranstaltungsort und Status `CONFIRMED` (Angekündigt). Vollständige explizite
+Odoo-Eventadressen werden verwendet, außer der Firmen-Standardadresse; sonst
+wird der Venue-Text mit der öffentlichen Ersatzadresse kombiniert. Bitte bei
+externen Veranstaltungen die öffentliche Eventadresse im Odoo-Event pflegen.
+Der Kalender enthält außerdem einen Google-Maps-Suchlink. Zeiten sind gemäß
+RFC 5545 in UTC kodiert, Kalender-Zeitzonenhinweis ist `Europe/Berlin` (München).
+Sommer-/Winterzeit und mehrtägige Termine werden damit korrekt abgebildet.
+Die Darstellung erfolgt in der Zeitzone des jeweiligen Kalenderclients.
+Jeder Termin hat eine stabile UID auf Basis der Odoo-Event-ID. Die Datei enthält
+nur aktuell öffentliche Veranstaltungen; zurückgezogene oder abgelaufene
+Veranstaltungen werden entfernt, nicht als separate abgesagte Einträge geführt.
+Ein Ausverkauft-Hinweis im Eventtitel wird übernommen; keine automatische
+Ticketbestandsauswertung. Abonnentenaktualisierung und Entfernung alter Einträge
+hängen vom Kalenderanbieter ab. Ein einmaliger Dateiimport aktualisiert sich nicht.
+
+Nach GitHub-Push Modul `groundlift_event_sync` auf Version 19.0.1.0.5 aktualisieren
+und in einem Event unter Groundlift Website auf „Jetzt exportieren“ klicken oder
+bestehenden Cron abwarten. Die URL danach in einem privaten Browserfenster prüfen.
+Hetzner sollte `.ics` als `text/calendar` ausliefern; falls nötig bei Apache in
+`/public_html/.htaccess` ergänzen: `AddType text/calendar .ics`.
+Bei aggressivem CDN-/Webserver-Caching den Feed davon ausnehmen bzw. kurz cachen.
+
+Google Kalender (Web): Weitere Kalender → Per URL → HTTPS-Feed eintragen.
+Apple Kalender: Neues Kalenderabonnement → HTTPS-Feed oder `webcal://groundlift.de/events.ics`.
+Outlook (Web): Kalender hinzufügen → Aus dem Internet abonnieren → HTTPS-Feed.
