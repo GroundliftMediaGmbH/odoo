@@ -139,3 +139,11 @@ Bei aggressivem CDN-/Webserver-Caching den Feed davon ausnehmen bzw. kurz cachen
 Google Kalender (Web): Weitere Kalender → Per URL → HTTPS-Feed eintragen.
 Apple Kalender: Neues Kalenderabonnement → HTTPS-Feed oder `webcal://groundlift.de/events.ics`.
 Outlook (Web): Kalender hinzufügen → Aus dem Internet abonnieren → HTTPS-Feed.
+
+
+## Version 19.0.1.0.6 – öffentlicher Kalender ohne Status
+
+Die ICS-Datei enthält weder die Eigenschaft `STATUS` noch den zusätzlichen
+Beschreibungstext „Status: Angekündigt“. Die Auswahl der öffentlichen Events
+und die Statuslogik in Odoo bleiben unverändert. Die bisherige UID bleibt
+erhalten. Nach dem Update den Website-Export erneut ausführen.

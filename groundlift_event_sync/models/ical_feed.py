@@ -63,7 +63,7 @@ def render_calendar(events):
         link = public_http_url(event.get("url"))
         location = event["location"]
         description = [part for part in (event.get("description"),
-                       "Status: Angekündigt", "Infos & Tickets: " + link if link else "",
+                       "Infos & Tickets: " + link if link else "",
                        "Navigation: " + maps_url(location)) if part]
         start = utc_stamp(event["start"])
         end = utc_stamp(event["end"]) if event.get("end") else None
@@ -81,7 +81,7 @@ def render_calendar(events):
             "SUMMARY:" + text_value(event["title"]),
             "LOCATION:" + text_value(location),
             "DESCRIPTION:" + text_value("\n\n".join(description)),
-            "STATUS:CONFIRMED", "CLASS:PUBLIC",
+            "CLASS:PUBLIC",
         ])
         if link:
             lines.append("URL:" + link)
