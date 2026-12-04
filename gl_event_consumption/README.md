@@ -1,6 +1,14 @@
 # GROUNDLIFT Strichliste & Eigenverbrauch – Odoo 19 SH
 
-Version 19.0.1.0.0. Neues Add-on `gl_event_consumption`. Keine bestehenden Dateien ersetzen. Grundlage: Archiv `odoo-main-production (4).zip`, 53 Manifeste; Inventar 19.0.1.1.0 und Hintergrundmusik 19.0.1.0.9.
+Version 19.0.1.0.1. Neues Add-on `gl_event_consumption`. Keine bestehenden Dateien ersetzen. Grundlage: Archiv `odoo-main-production (4).zip`, 53 Manifeste; Inventar 19.0.1.1.0 und Hintergrundmusik 19.0.1.0.9.
+
+## Update 19.0.1.0.1 – Backend-Navigation
+
+- Die App öffnet für Lageradministratoren zuerst die native Liste „Veranstaltungen / Historie“. Einrichtung und Auswertung bleiben im normalen Odoo-Menü erreichbar.
+- Die Menüaktionen für Strichliste und interne Entnahme sowie der Projekt-/Veranstaltungsbutton öffnen die Touch-Oberfläche separat (`target=new`), ohne das Backend zu ersetzen.
+- „Backend“ in der Touch-Oberfläche führt Lageradministratoren direkt zur nativen Veranstaltungsübersicht; sonst zur normalen `/odoo`-Oberfläche.
+- Unveränderte ACLs und Buchungslogik. Bereits vorhandene Daten bleiben unverändert. Kein Eingriff in andere Module.
+- Bestehendes Modul auf Staging aktualisieren (nicht deinstallieren), danach Browser neu laden. Mit einem Lageradministrator testen: App öffnen, Einrichtung aufrufen, Touch-Oberfläche öffnen, Backend anklicken. Auch mit einem Lagerbenutzer prüfen, dass keine zusätzlichen Verwaltungsrechte entstanden sind. Ein vollständiger Odoo-Laufzeittest ist nicht erfolgt.
 
 ## Installation (zunächst Staging)
 

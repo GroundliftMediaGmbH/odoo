@@ -237,7 +237,7 @@ class Event(models.Model):
 
     def action_screen(self):
         self._check_operator()
-        return {'type':'ir.actions.act_url','url':'/gl-consume/event/%d'%self.id,'target':'self'}
+        return {'type':'ir.actions.act_url','url':'/gl-consume/event/%d'%self.id,'target':'new'}
 
     def _tap(self, product, delta, token):
         self._check_operator(); token_check(token); self._lock()

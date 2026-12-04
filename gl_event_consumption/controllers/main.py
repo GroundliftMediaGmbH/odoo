@@ -15,7 +15,12 @@ class Consumption(http.Controller):
             event._check_operator()
         try: pos_id=int(pos_id)
         except (ValueError,TypeError): pos_id=0
-        response=request.render('gl_event_consumption.screen',{'mode':mode,'event_id':event_id,'pos_id':pos_id})
+        # Use the canonical Odoo 19 backend URL. Managers return directly to
+        # the native event list, rather than to a potentially remembered URL action.
+        backend_url = '/odoo'
+        if request.env.user.has_group('stock.group_stock_manager'):
+            backend_url = '/odoo/action-%d' % request.env.ref('gl_event_consumption.action_events').id
+        response=request.render('gl_event_consumption.screen',{'mode':mode,'event_id':event_id,'pos_id':pos_id,'backend_url':backend_url})
         response.headers['Cache-Control']='no-store'
         return response
 
