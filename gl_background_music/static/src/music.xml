@@ -6,6 +6,7 @@
       <header class="gl-music-header">
         <div><div class="gl-kicker">GROUNDLIFT · AUDIO</div><h1>Hintergrundmusik</h1><div class="gl-subtitle">Die Musik läuft auf dem festgelegten Windows-PC, nicht in diesem Browser.</div></div>
         <div class="gl-header-actions">
+          <button type="button" class="gl-primary gl-preparation-link" t-on-click="openPreparation" t-att-disabled="state.fadeMode || state.busy" t-att-title="state.fadeMode ? 'Bitte laufenden Fade abwarten' : 'Zum Sudhaus-Zubereitungsdisplay wechseln'">▤ Zubereitungsdisplay · Sudhaus</button>
           <button class="gl-secondary" t-on-click="() => this.refresh()">↻ Status</button>
           <button class="gl-primary" t-on-click="openTablet">▣ Tablet-Ansicht ↗</button>
           <button t-if="state.is_admin" class="gl-secondary" t-on-click="openSettings">⚙ Einrichtung</button>

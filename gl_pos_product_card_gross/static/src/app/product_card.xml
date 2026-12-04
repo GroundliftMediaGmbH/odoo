@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="gl_pos_product_card_gross.ProductScreen" t-inherit="point_of_sale.ProductScreen" t-inherit-mode="extension">
+        <xpath expr="//ProductCard[@product='product']" position="attributes">
+            <attribute name="glGrossCard">glGrossCardData(product)</attribute>
+        </xpath>
+    </t>
+    <t t-name="gl_pos_product_card_gross.ProductCard" t-inherit="point_of_sale.ProductCard" t-inherit-mode="extension">
+        <xpath expr="//article" position="attributes">
+            <attribute name="t-att-data-gl-gross-card">props.glGrossCard ? (props.glGrossCard.ticket ? 'ticket' : 'product') : undefined</attribute>
+            <attribute name="t-att-title">props.glGrossCard ? props.name : undefined</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('product-name')]" position="after">
+            <div t-if="props.glGrossCard" class="gl-gross-card-price" t-esc="props.glGrossCard.label"/>
+        </xpath>
+    </t>
+</templates>

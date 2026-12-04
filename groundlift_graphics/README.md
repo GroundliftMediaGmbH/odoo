@@ -76,3 +76,12 @@ Logo, Rahmen und Original-Störer werden vor dem Zeichnen automatisch auf ihren 
 
 
 - Veranstaltungsart unter der Uhrzeit: bevorzugt aus dem Event-Feld `Kategorie (Label)` (Groundlift Website), sonst Eventtyp/Tag
+
+
+## Upgrade 19.0.1.9.0
+
+Modulordner `groundlift_graphics` ersetzen und Modul aktualisieren. Bestehende Datensätze, JSON-Werte und `ir.config_parameter`-Standards bleiben erhalten. Ein bisher nicht gespeicherter Wert kann nicht rekonstruiert werden; ältere Standards mit einer früher falsch gespeicherten globalen Bildposition bitte einmal kontrollieren und bei Bedarf neu speichern. Bestehende manuelle/preislich ältere Grafiken bleiben unverändert, bis der Bruttopreis explizit übernommen wird. Bei reinem Öffnen einer bestehenden Grafik werden ihre JPGs nicht wegen einer bloßen internen Normalisierung neu erzeugt. Eine tatsächliche Änderung löst die Aktualisierung aus.
+
+Der automatische Speichervorgang rendert bei einer bearbeiteten Grafik alle Formate; bei hoher Auflösung kann dies spürbar länger dauern. Bei Netzwerk- oder Renderfehlern bleibt der Editor geöffnet. Das Schließen des Browser-Tabs kann nur durch eine Browserwarnung abgesichert werden, nicht durch eine garantierte asynchrone Übertragung großer JPG-Dateien.
+
+Standalone-Logiktests: `node tests/editor_regression.cjs`. Die zusätzlichen Odoo-TransactionCase-Tests müssen in einer Odoo-Testdatenbank ausgeführt werden.
