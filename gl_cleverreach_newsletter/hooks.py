@@ -70,3 +70,5 @@ def install_spontaneous_unique_index(env):
 def post_init_hook(env):
     reset_delivery_safety(env)
     install_spontaneous_unique_index(env)
+    for config in env['gl.cleverreach.newsletter.config'].sudo().with_context(active_test=False).search([]):
+        config._maintain_newsletter_schedule()

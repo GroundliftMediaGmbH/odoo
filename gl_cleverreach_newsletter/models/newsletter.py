@@ -33,6 +33,8 @@ NEW_EVENT_HEADING = "Ganz neu in unserem Eventkalender"
 WEEKLY_HEADING = "Diese Woche bei Groundlift"
 BIWEEKLY_HEADING = "UNSERE KOMMENDEN VERANSTALTUNGEN"
 PLANNING_HORIZON_MONTHS = 2
+PERIODIC_TYPES = ("biweekly", "weekly_this_week")
+AUTOMATIC_TYPES = (*PERIODIC_TYPES, "new_events")
 UNSUBSCRIBE_URL = "https://seu2.cleverreach.com/f/244084-240054/wwu/"
 
 WEEKDAY_SELECTION = [
@@ -872,8 +874,11 @@ class CleverReachNewsletterConfig(models.Model):
             due_date = self._next_weekday_date(today, weekday)
         # Never create a backlog of missed newsletters after quiet weeks or a paused
         # Odoo.sh deployment. A stale due date is advanced to the next valid cycle.
-        while due_date < today:
-            due_date += timedelta(days=self._cycle_days(interval_days))
+        due_date = self._next_weekday_date(due_date, weekday)
+        if due_date < today:
+            cycle = self._cycle_days(interval_days)
+            elapsed = (today - due_date).days
+            due_date += timedelta(days=((elapsed + cycle - 1) // cycle) * cycle)
         return due_date
 
     def _is_due_now(self, due_date, hour, minute):
@@ -1260,9 +1265,12 @@ class CleverReachNewsletterConfig(models.Model):
     @api.model
     def _cron_biweekly_newsletters(self):
         config = self._canonical_config()
-        if config and config.active and config.biweekly_enabled:
+        if config:
             try:
-                config._run_biweekly_newsletter_cron()
+                with self.env.cr.savepoint():
+                    config._lock_spontaneous_queue()
+                    config._purge_expired_periodic_newsletters()
+                    config._run_biweekly_newsletter_cron()
             except Exception:
                 _logger.exception("CleverReach biweekly newsletter cron failed for config %s", config.id)
         return True
@@ -1270,9 +1278,12 @@ class CleverReachNewsletterConfig(models.Model):
     @api.model
     def _cron_weekly_newsletters(self):
         config = self._canonical_config()
-        if config and config.active and config.weekly_enabled:
+        if config:
             try:
-                config._run_weekly_newsletter_cron()
+                with self.env.cr.savepoint():
+                    config._lock_spontaneous_queue()
+                    config._purge_expired_periodic_newsletters()
+                    config._run_weekly_newsletter_cron()
             except Exception:
                 _logger.exception("CleverReach weekly newsletter cron failed for config %s", config.id)
         return True
@@ -1307,22 +1318,22 @@ class CleverReachNewsletterConfig(models.Model):
         keeps the planned datetime and calls CleverReach only when the datetime
         is due.
         """
-        now = fields.Datetime.now()
         Job = self.env["gl.cleverreach.newsletter.job"].sudo()
         config = self._canonical_config()
         if not config:
             return True
-        config._purge_spontaneous_newsletters()
+        config._maintain_newsletter_schedule()
         if not config.active:
             return True
         if config._is_non_production_environment():
             _logger.info("CleverReach send cron skipped on non-production database %s", self.env.cr.dbname)
             return True
+        now = config._utc_now()
         jobs = Job.search([
             ("config_id", "=", config.id),
             ("state", "in", ["ready", "scheduled"]),
-            ("newsletter_type", "!=", "single_event"),
-            ("scheduled_datetime", "!=", False),
+            ("newsletter_type", "in", AUTOMATIC_TYPES),
+            ("scheduled_datetime", ">=", config._scheduled_utc_naive(config._local_today(), 0, 0)),
             ("scheduled_datetime", "<=", now),
         ], order="scheduled_datetime asc, id asc")
         for job in jobs:
@@ -1644,6 +1655,14 @@ class CleverReachNewsletterConfig(models.Model):
         else:
             hour, minute = self.spontaneous_send_hour, self.spontaneous_send_minute
         scheduled_dt = self._scheduled_utc_naive(local_date, hour, minute)
+        sent = Job.search([
+            ("config_id", "=", self.id), ("newsletter_type", "=", newsletter_type),
+            ("state", "=", "sent"), "|", ("planning_key", "=", planning_key),
+            "&", ("scheduled_datetime", ">=", self._scheduled_utc_naive(local_date, 0, 0)),
+            ("scheduled_datetime", "<", self._scheduled_utc_naive(local_date + timedelta(days=1), 0, 0)),
+        ], limit=1)
+        if sent:
+            return sent
         matching_jobs = Job.search([
             ("config_id", "=", self.id),
             ("planning_key", "=", planning_key),
@@ -1668,13 +1687,15 @@ class CleverReachNewsletterConfig(models.Model):
                     except Exception:
                         _logger.exception("Could not remove duplicate CleverReach calendar event for job %s", duplicate.id)
             duplicate_jobs.with_context(**silent_ctx).unlink()
-        # Legacy versions used a content-driven/pending spontaneous key. Reuse an
-        # existing unsent job with identical content so upgrades do not duplicate it.
+        # Reuse a legacy content-based row only for the same local send day.
+        # Never move an expired or retired job into the future.
         if not job and content_key and events:
             job = Job.search([
                 ("config_id", "=", self.id),
                 ("newsletter_type", "=", newsletter_type),
                 ("content_key", "=", content_key),
+                ("scheduled_datetime", ">=", self._scheduled_utc_naive(local_date, 0, 0)),
+                ("scheduled_datetime", "<", self._scheduled_utc_naive(local_date + timedelta(days=1), 0, 0)),
                 ("state", "in", ["draft", "ready", "scheduled", "error", "blocked"]),
             ], order="scheduled_datetime desc, id desc", limit=1)
         vals = self._planned_job_values(
@@ -1726,7 +1747,7 @@ class CleverReachNewsletterConfig(models.Model):
         switch and the respective newsletter type are enabled.
         """
         self.ensure_one()
-        self._ensure_schedule_defaults()
+        self._maintain_newsletter_schedule()
         created_or_updated = self.env["gl.cleverreach.newsletter.job"].sudo().browse([])
 
         for local_date in self._iter_planning_dates(
@@ -1771,6 +1792,55 @@ class CleverReachNewsletterConfig(models.Model):
         self.env.cr.execute("SELECT id FROM gl_cleverreach_newsletter_config WHERE id = %s FOR UPDATE", (self.id,))
         self.invalidate_recordset()
 
+    def _purge_expired_periodic_newsletters(self):
+        """Delete unsent periodic jobs after their local send day ends.
+
+        Unscheduled legacy drafts expire after their creation day; retired
+        schedule slots have no valid send date and can be removed immediately.
+        The configuration lock serializes cleanup, planning and release.
+        """
+        self.ensure_one()
+        self._lock_spontaneous_queue()
+        Job = self.env["gl.cleverreach.newsletter.job"].sudo()
+        midnight = self._scheduled_utc_naive(self._local_today(), 0, 0)
+        jobs = Job.search([
+            ("config_id", "=", self.id), ("newsletter_type", "in", PERIODIC_TYPES),
+            ("state", "!=", "sent"), "|", "&",
+            ("scheduled_datetime", "!=", False), ("scheduled_datetime", "<", midnight),
+            "&", ("scheduled_datetime", "=", False),
+            "|", ("create_date", "<", midnight), ("planning_key", "=like", "obsolete-schedule:%"),
+        ])
+        silent = dict(tracking_disable=True, mail_notrack=True, mail_create_nosubscribe=True,
+                      mail_create_nolog=True, mail_notify_force_send=False,
+                      no_mail_to_attendees=True, dont_notify=True)
+        calendars = jobs.mapped("calendar_event_id").exists()
+        if calendars:
+            calendars.sudo().with_context(**silent).unlink()
+        jobs.with_context(**silent).unlink()
+        return True
+
+    def _maintain_newsletter_schedule(self):
+        """Run regardless of global/type switches; never call CleverReach here."""
+        self.ensure_one()
+        self._lock_spontaneous_queue()
+        self._ensure_schedule_defaults()
+        self._purge_expired_periodic_newsletters()
+        self._purge_spontaneous_newsletters()
+        for runner in (self._run_biweekly_newsletter_cron, self._run_weekly_newsletter_cron):
+            try:
+                with self.env.cr.savepoint():
+                    runner()
+            except Exception:
+                # A failed local render must not undo the expiry cleanup or
+                # stop the other newsletter type. Retry its current slot later.
+                _logger.exception("CleverReach periodic planning maintenance failed for config %s", self.id)
+        due = self._advance_due_date(self.spontaneous_next_due_date, self.spontaneous_interval_days,
+                                     self.spontaneous_weekday, self.spontaneous_send_hour, self.spontaneous_send_minute)
+        if self._is_due_now(due, self.spontaneous_send_hour, self.spontaneous_send_minute):
+            due += timedelta(days=self._cycle_days(self.spontaneous_interval_days))
+        self._store_due_date("spontaneous", due)
+        return True
+
     def _spontaneous_cutoff(self):
         return self._utc_now() - timedelta(days=7)
 
@@ -1791,7 +1861,7 @@ class CleverReachNewsletterConfig(models.Model):
             calendars.sudo().with_context(**silent).unlink()
         jobs.with_context(**silent).unlink()
 
-    def _purge_spontaneous_newsletters(self, reset=False):
+    def _purge_spontaneous_newsletters(self, reset=False, purge_missed=False):
         """Remove expired batches and their source entries, even when disabled.
 
         The original create_date is never reset by refresh or rescheduling.
@@ -1809,7 +1879,11 @@ class CleverReachNewsletterConfig(models.Model):
             expired = pending | jobs.mapped("queue_ids").filtered(lambda q: not q.newsletter_id or q.newsletter_id.state != "sent")
             expired |= Queue.search([("config_id", "=", self.id), ("newsletter_id", "in", jobs.ids)])
         else:
-            doomed = jobs.filtered(lambda j: j.create_date and j.create_date <= cutoff)
+            doomed = jobs.filtered(lambda j: not j.create_date or j.create_date <= cutoff)
+            if purge_missed:
+                # Upgrade-only cleanup of historical missed send dates, even
+                # if a legacy record is less than seven days old.
+                doomed |= jobs.filtered(lambda j: j.scheduled_datetime and self._local_date_from_utc(j.scheduled_datetime) < self._local_today())
             expired = pending.filtered(lambda q: q.announced_at <= cutoff)
             if doomed:
                 # All pending sources are part of the one open batch. Do not
@@ -1821,6 +1895,13 @@ class CleverReachNewsletterConfig(models.Model):
             doomed |= jobs
         if doomed:
             self._delete_spontaneous_jobs(doomed)
+        if not reset:
+            for job in (jobs - doomed).filtered(lambda j: j.scheduled_datetime and self._local_date_from_utc(j.scheduled_datetime) < self._local_today()):
+                if job.state != "blocked" or not (job.error_message or "").startswith("[GL_CR_EXPIRED_DAY]"):
+                    job.with_context(tracking_disable=True, mail_notrack=True).write({
+                        "state": "blocked", "cleverreach_mailing_id": False, "cleverreach_response": False,
+                        "error_message": "[GL_CR_EXPIRED_DAY] " + _("Versandtag abgelaufen; automatische Löschung nach sieben Tagen."),
+                    })
         return True
 
     def _refresh_spontaneous_newsletter(self):
@@ -1843,7 +1924,12 @@ class CleverReachNewsletterConfig(models.Model):
         hour, minute = self.spontaneous_send_hour, self.spontaneous_send_minute
         interval = self._cycle_days(self.spontaneous_interval_days)
         due = self._advance_due_date(self.spontaneous_next_due_date, interval, self.spontaneous_weekday, hour, minute)
-        if job and events and job.scheduled_datetime and not self.env.context.get("gl_cr_reschedule_spontaneous"):
+        if job and events and job.scheduled_datetime and (not self.env.context.get("gl_cr_reschedule_spontaneous") or self._local_date_from_utc(job.scheduled_datetime) < now.date()):
+            if self._local_date_from_utc(job.scheduled_datetime) < now.date():
+                # Missed batches cannot be moved to a new day automatically.
+                # Keep the one batch until its original seven-day expiry.
+                self._store_due_date("spontaneous", due + timedelta(days=interval) if self._is_due_now(due, hour, minute) else due)
+                return job
             due = self._local_date_from_utc(job.scheduled_datetime)
             scheduled = job.scheduled_datetime
         else:
@@ -1941,33 +2027,50 @@ class CleverReachNewsletterConfig(models.Model):
             return False
         return self._refresh_planning_overview()
 
-    def _run_biweekly_newsletter_cron(self):
+    def _run_periodic_newsletter_cron(self, prefix, newsletter_type, interval):
         self.ensure_one()
+        self._lock_spontaneous_queue()
         self._ensure_schedule_defaults()
-        if not self.biweekly_enabled:
+        hour, minute = self[prefix + "_send_hour"], self[prefix + "_send_minute"]
+        due = self._advance_due_date(self[prefix + "_next_due_date"], interval,
+                                     self[prefix + "_weekday"], hour, minute)
+        if not self._is_due_now(due, hour, minute):
+            self._store_due_date(prefix, due)
             return False
-        due = self._advance_due_date(self.biweekly_next_due_date, 14, self.biweekly_weekday, self.biweekly_send_hour, self.biweekly_send_minute)
-        if not self._is_due_now(due, self.biweekly_send_hour, self.biweekly_send_minute):
-            self._store_due_date("biweekly", due)
-            return False
-        scheduled_dt = self._scheduled_utc_naive(due, self.biweekly_send_hour, self.biweekly_send_minute)
-        job = self._create_biweekly_newsletter(force=False, scheduled_dt=scheduled_dt, due_date=due)
-        self._store_due_date("biweekly", due + timedelta(days=14))
+        job = False
+        if self._newsletter_type_enabled(newsletter_type):
+            Job = self.env["gl.cleverreach.newsletter.job"].sudo()
+            job = Job.search([
+                ("config_id", "=", self.id), ("newsletter_type", "=", newsletter_type),
+                ("scheduled_datetime", ">=", self._scheduled_utc_naive(due, 0, 0)),
+                ("scheduled_datetime", "<", self._scheduled_utc_naive(due + timedelta(days=1), 0, 0)),
+            ], order="id asc", limit=1)
+            # Keep existing ready/manual/sent mailings intact. A placeholder
+            # may now have events; refresh it once at the planned time.
+            if not job or job.state == "placeholder":
+                if newsletter_type == "biweekly":
+                    events, note = self._select_upcoming_events_for_biweekly(
+                        reference_date=due, exclude_event_ids=self._weekly_events_to_exclude_for_biweekly(due))
+                    period = due.strftime("%Y-%m-%d")
+                    name = _("2-wöchiger Newsletter %s") % due.strftime("%d.%m.%Y")
+                    subject, heading = _("Unsere kommenden Veranstaltungen"), _(BIWEEKLY_HEADING)
+                else:
+                    events, period, _start, _end = self._select_events_for_this_week(reference_date=due)
+                    name = _("Diese Woche bei Groundlift %s") % period
+                    subject = heading = _(WEEKLY_HEADING)
+                    note = False
+                job = self._upsert_planned_newsletter(newsletter_type, due, name, subject, heading, events,
+                    note=note, content_key=self._content_key(newsletter_type, events, period_key=period) if events else False,
+                    planning_suffix=period)
+        # Also advance when global/type switch is off or there are no events.
+        self._store_due_date(prefix, due + timedelta(days=interval))
         return job
 
+    def _run_biweekly_newsletter_cron(self):
+        return self._run_periodic_newsletter_cron("biweekly", "biweekly", 14)
+
     def _run_weekly_newsletter_cron(self):
-        self.ensure_one()
-        self._ensure_schedule_defaults()
-        if not self.weekly_enabled:
-            return False
-        due = self._advance_due_date(self.weekly_next_due_date, 7, self.weekly_weekday, self.weekly_send_hour, self.weekly_send_minute)
-        if not self._is_due_now(due, self.weekly_send_hour, self.weekly_send_minute):
-            self._store_due_date("weekly", due)
-            return False
-        scheduled_dt = self._scheduled_utc_naive(due, self.weekly_send_hour, self.weekly_send_minute)
-        job = self._create_weekly_newsletter(force=False, scheduled_dt=scheduled_dt, due_date=due)
-        self._store_due_date("weekly", due + timedelta(days=7))
-        return job
+        return self._run_periodic_newsletter_cron("weekly", "weekly_this_week", 7)
 
     def _create_biweekly_newsletter(self, force=False, scheduled_dt=False, due_date=False):
         self.ensure_one()
@@ -2122,6 +2225,9 @@ class CleverReachNewsletterConfig(models.Model):
 
     def _run_watchdog(self):
         self.ensure_one()
+        self._lock_spontaneous_queue()
+        self._purge_expired_periodic_newsletters()
+        self._purge_spontaneous_newsletters()
         self.last_watchdog_run = fields.Datetime.now()
         jobs = self.env["gl.cleverreach.newsletter.job"].search([
             ("config_id", "=", self.id),
@@ -2679,6 +2785,12 @@ class CleverReachNewsletterJob(models.Model):
 
     def write(self, vals):
         vals = dict(vals or {})
+        if vals.get("scheduled_datetime"):
+            for job in self:
+                if job.state != "sent" and job.newsletter_type in AUTOMATIC_TYPES:
+                    reference = job.scheduled_datetime or job.create_date
+                    if (job.planning_key or "").startswith("obsolete-schedule:") or (reference and job.config_id._local_date_from_utc(reference) < job.config_id._local_today()):
+                        raise UserError(_("Ein abgelaufener Newsletter kann nicht auf einen neuen Versandtag verschoben werden."))
         if any(key in vals for key in ("group_id", "config_id", "newsletter_type")):
             # Only invalidate on an actual change; the planner routinely rewrites identical IDs.
             if any(job.state != "sent" and any(key in vals and vals[key] != (job[key].id if key != "newsletter_type" else job[key]) for key in ("group_id", "config_id", "newsletter_type")) for job in self):
@@ -2720,6 +2832,7 @@ class CleverReachNewsletterJob(models.Model):
     def action_render_and_schedule(self):
         for job in self:
             config = job.config_id
+            job._assert_automatic_fresh()
             config._assert_newsletter_type_enabled(job.newsletter_type)
             group = config._resolve_send_group(job.newsletter_type, job.group_id)
             if job.newsletter_type == "single_event" and job.html_body:
@@ -2752,6 +2865,7 @@ class CleverReachNewsletterJob(models.Model):
         scheduled-release endpoint/scope and keeps the planned send time in Odoo.
         """
         for job in self:
+            job._assert_automatic_fresh()
             job.config_id._assert_newsletter_type_enabled(job.newsletter_type)
             job.config_id._assert_production_send_allowed()
             try:
@@ -2778,8 +2892,10 @@ class CleverReachNewsletterJob(models.Model):
 
     def action_send_due(self):
         """Called by the Odoo cron when scheduled_datetime is due."""
-        for job in self:
-            if job.state == "sent" or not job.config_id._newsletter_type_enabled(job.newsletter_type):
+        for job in self.exists():
+            if job.state not in ("ready", "scheduled") or not job.config_id._newsletter_type_enabled(job.newsletter_type):
+                continue
+            if not job.scheduled_datetime or job.scheduled_datetime > fields.Datetime.now():
                 continue
             try:
                 job._send_to_cleverreach_now(update_planned_datetime=False)
@@ -2824,7 +2940,7 @@ class CleverReachNewsletterJob(models.Model):
 
     def _ensure_cleverreach_mailing(self):
         self.ensure_one()
-        self._assert_spontaneous_fresh()
+        self._assert_automatic_fresh()
         self.config_id._assert_newsletter_type_enabled(self.newsletter_type)
         group = self.config_id._resolve_send_group(self.newsletter_type, self.group_id)
         if self.group_id != group:
@@ -2934,6 +3050,24 @@ class CleverReachNewsletterJob(models.Model):
             })
         return True
 
+    def _assert_automatic_fresh(self):
+        """Last line of defence before preparing or releasing automatic mailings."""
+        self.ensure_one()
+        if self.newsletter_type not in AUTOMATIC_TYPES:
+            return True
+        config = self.config_id
+        config._lock_spontaneous_queue()
+        self.invalidate_recordset()
+        if not self.exists() or self.state == "sent":
+            raise UserError(_("Dieser Newsletter wurde gelöscht oder bereits versendet."))
+        if (self.planning_key or "").startswith("obsolete-schedule:") or (self.error_message or "").startswith("[GL_CR_EXPIRED_DAY]"):
+            raise UserError(_("Dieser Versandtermin ist abgelaufen oder wurde ersetzt."))
+        reference = self.scheduled_datetime or self.create_date
+        if not reference or config._local_date_from_utc(reference) < config._local_today():
+            raise UserError(_("Der Versandtag dieses Newsletters ist abgelaufen. Kein nachträglicher Versand."))
+        self._assert_spontaneous_fresh()
+        return True
+
     def _assert_spontaneous_fresh(self):
         self.ensure_one()
         if self.newsletter_type == "new_events":
@@ -2944,7 +3078,7 @@ class CleverReachNewsletterJob(models.Model):
 
     def _send_to_cleverreach_now(self, update_planned_datetime=False):
         self.ensure_one()
-        self._assert_spontaneous_fresh()
+        self._assert_automatic_fresh()
         self.config_id._assert_production_send_allowed()
         self.config_id._assert_newsletter_type_enabled(self.newsletter_type)
         if self.state == "placeholder" or not self.event_ids:
@@ -3002,6 +3136,7 @@ class CleverReachNewsletterJob(models.Model):
 
     def _cleverreach_create_mailing(self):
         self.ensure_one()
+        self._assert_automatic_fresh()
         config = self.config_id
         config._assert_newsletter_type_enabled(self.newsletter_type)
         group = config._resolve_send_group(self.newsletter_type, self.group_id)
@@ -3095,7 +3230,7 @@ class CleverReachNewsletterJob(models.Model):
         an integer Unix timestamp, even for immediate release.
         """
         self.ensure_one()
-        self._assert_spontaneous_fresh()
+        self._assert_automatic_fresh()
         self.config_id._assert_production_send_allowed()
         self.config_id._assert_newsletter_type_enabled(self.newsletter_type)
         group = self.config_id._resolve_send_group(self.newsletter_type, self.group_id)
@@ -3125,6 +3260,7 @@ class CleverReachNewsletterJob(models.Model):
             {"payload": {}, "params": None, "mode": "empty_json_body"},
         )
         for attempt in attempts:
+            self._assert_automatic_fresh()
             try:
                 data = self.config_id._api(
                     "POST",
