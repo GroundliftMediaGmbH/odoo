@@ -3,7 +3,7 @@
 
     const root = document.getElementById("gl-editor-root");
     const posterId = parseInt(root?.dataset?.posterId || "0", 10);
-    const APP_VERSION = "19.0.1.9.0";
+    const APP_VERSION = "19.0.1.9.1";
 
     const state = {
         loading: true,
@@ -28,6 +28,9 @@
         odooTemplateDefaults: {},
         autosaveTimer: null,
         lastSavedSnapshot: "",
+        lastRenderedSnapshot: "",
+        activityRevision: 0,
+        persistedImages: {},
         saveChain: Promise.resolve(true),
         queuedSaves: 0,
         pendingTasks: new Set(),
@@ -698,11 +701,11 @@
         state.templateCache.delete(key);
     }
 
-    async function ensureTemplateAssets(template) {
+    async function ensureTemplateAssets(template, assertCurrent = null) {
         if (!template) return null;
         if (state.templateCache.has(template.key)) {
             const cached = state.templateCache.get(template.key);
-            if (!state.strictRendering || !cached.assetErrors) return cached;
+            if (!assertCurrent || !cached.assetErrors) return cached;
         }
         const assetVersion = state.assetVersions.get(template.key) || 0;
         let assetErrors = false;
@@ -712,10 +715,12 @@
         const regions = {};
         const staticOverlays = [];
         for (const asset of template.assets || []) {
+            if (assertCurrent) { await yieldToBrowser(); assertCurrent(); }
             // Reference image and gradient reference do not participate in painting.
             if (["example", "gradient"].includes(asset.role)) continue;
             try {
                 const image = await loadImage(overrideAssetSrc(template.key, asset));
+                if (assertCurrent) assertCurrent();
                 if (!image) throw new Error(`Grafikdatei fehlt: ${asset.filename || asset.role}`);
                 if (!imagesByRole[asset.role]) imagesByRole[asset.role] = image;
                 if (asset.role.startsWith("static_")) staticOverlays.push({ role: asset.role, image });
@@ -726,8 +731,9 @@
                     regions[asset.role] = groupedAlphaRegions(image);
                 }
             } catch (error) {
+                if (error instanceof RenderSuperseded) throw error;
                 assetErrors = true;
-                if (state.strictRendering) throw error;
+                if (assertCurrent) throw error;
                 console.warn("Template asset konnte nicht geladen werden", asset, error);
             }
         }
@@ -742,7 +748,7 @@
             geometries.image_mask = { bbox: fullCanvasBox, corners: null };
         }
         const info = { template, imagesByRole, bboxes, geometries, regions, staticOverlays, assetErrors };
-        if (assetVersion !== (state.assetVersions.get(template.key) || 0)) return ensureTemplateAssets(template);
+        if (assetVersion !== (state.assetVersions.get(template.key) || 0)) return ensureTemplateAssets(template, assertCurrent);
         state.templateCache.set(template.key, info);
         return info;
     }
@@ -1121,15 +1127,20 @@
                 if (typeof node[prop] === "function") node[prop] = trackEdit(node[prop]);
             }
         }
-        root.addEventListener("input", () => { state.lastActivity = Date.now(); });
-        root.addEventListener("change", () => { state.lastActivity = Date.now(); });
+        root.addEventListener("input", () => { noteActivity(); });
+        root.addEventListener("change", () => { noteActivity(); });
         syncColorInputs();
+    }
+
+    function noteActivity() {
+        state.lastActivity = Date.now();
+        state.activityRevision += 1;
     }
 
     function trackEdit(fn) {
         return function (...args) {
-            if (state.loading || state.saving || state.leaving) return;
-            state.lastActivity = Date.now();
+            if (state.loading || state.leaving) return;
+            noteActivity();
             let task;
             try { task = Promise.resolve(fn.apply(this, args)); }
             catch (error) { task = Promise.reject(error); }
@@ -1200,14 +1211,32 @@
         return JSON.stringify(values || buildSaveValues());
     }
 
+    function canAutoRender() {
+        return state.hasRenderedOutputs || Boolean(state.sourceImageBase64);
+    }
+
+    function outputsNeedRender(snapshot = saveSnapshot()) {
+        return canAutoRender() && snapshot !== state.lastRenderedSnapshot;
+    }
+
     function hasUnsavedChanges() {
-        return !state.loading && (state.pendingTasks.size > 0 || state.saving || state.queuedSaves > 0 || saveSnapshot() !== state.lastSavedSnapshot);
+        if (state.loading) return false;
+        if (state.pendingTasks.size || state.saving || state.queuedSaves) return true;
+        const snapshot = saveSnapshot();
+        return snapshot !== state.lastSavedSnapshot || outputsNeedRender(snapshot);
     }
 
     async function autosaveEditorState() {
         if (state.loading || state.saving || state.leaving || state.queuedSaves || state.pendingTasks.size) return;
-        if (Date.now() - state.lastActivity < 1500 || !hasUnsavedChanges()) return;
-        await saveAll(false, false, true);
+        const idle = Date.now() - state.lastActivity;
+        if (idle < 1500) return;
+        const snapshot = saveSnapshot();
+        // Persist editor changes first. JPG export is a separate idle job.
+        if (snapshot !== state.lastSavedSnapshot) {
+            await saveAll(false, false, true, true);
+        } else if (idle >= 8000 && outputsNeedRender(snapshot)) {
+            await saveAll(false, false, true);
+        }
     }
 
     function startAutosave() {
@@ -1226,12 +1255,17 @@
     async function flushBeforeLeave() {
         if (state.loading) return true;
         state.leaving = true;
+        const workspace = root.querySelector(".gl-workspace");
+        // Lock only during an explicit navigation, never during autosave.
+        if (workspace) workspace.inert = true;
         try {
             await state.saveChain;
+            if (hasUnsavedChanges() && !(await saveAll(false, false, true, true))) return false;
             if (hasUnsavedChanges()) return await saveAll(false, false, true);
             return true;
         } finally {
             state.leaving = false;
+            if (workspace) workspace.inert = false;
         }
     }
 
@@ -1567,7 +1601,7 @@
             if (ticketLinkBox) {
                 await safeLayer("Ticketlink", () => drawSingleLine(ctx, state.fields.ticket_link_text, ticketLinkBox, "300 28px GroundliftRubik, Rubik, Arial, sans-serif", "center", template, "ticket_link_text"));
             }
-            if (qrImg && qrBox) safeLayer("QR-Code zeichnen", () => drawImageBox(ctx, qrImg, applyBoxVariant(qrBox, variant.qr)));
+            if (qrImg && qrBox) await safeLayer("QR-Code zeichnen", () => drawImageBox(ctx, qrImg, applyBoxVariant(qrBox, variant.qr)));
             await safeLayer("Externes Logo", () => drawExternalLogo(ctx, img, box, variant, template));
         };
 
@@ -2631,7 +2665,7 @@
     }
 
     function onPointerDown(ev) {
-        if (state.loading || state.saving || state.leaving) return;
+        if (state.loading || state.leaving) return;
         const gestureTemplateKey = state.selectedTemplateKey;
         const canvas = document.getElementById("posterCanvas");
         const template = currentTemplate();
@@ -2658,8 +2692,8 @@
         const startAngle = Math.atan2(startPoint.y - center.y, startPoint.x - center.x);
 
         const move = async (moveEv) => {
-            if (state.saving || state.leaving || state.selectedTemplateKey !== gestureTemplateKey) return;
-            state.lastActivity = Date.now();
+            if (state.leaving || state.selectedTemplateKey !== gestureTemplateKey) return;
+            noteActivity();
             const point = toCanvas(moveEv);
             const dx = point.x - startPoint.x;
             const dy = point.y - startPoint.y;
@@ -2696,35 +2730,86 @@
         window.addEventListener("pointerup", up);
     }
 
-    function saveAll(downloadMode, manualSave = false, autoSave = false) {
+    class RenderSuperseded extends Error {}
+
+    function yieldToBrowser() {
+        return new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    function canvasJpegDataUrl(canvas) {
+        return new Promise((resolve, reject) => {
+            canvas.toBlob(blob => {
+                if (!blob) { reject(new Error("JPG konnte nicht erzeugt werden.")); return; }
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.onerror = () => reject(new Error("JPG konnte nicht gelesen werden."));
+                reader.readAsDataURL(blob);
+            }, "image/jpeg", 0.96);
+        });
+    }
+
+    const SOURCE_BINARY_FIELDS = ["source_image", "external_logo_image", ...Object.values(DESIGN_IMAGE_FIELDS).map(([field]) => field)];
+
+    function sourceBinaries(values) {
+        return Object.fromEntries(SOURCE_BINARY_FIELDS.map(field => [field, values[field]]));
+    }
+
+    async function writeSnapshot(snapshot, outputsPending, current = false, renderedOutputs = false) {
+        const values = JSON.parse(snapshot);
+        const images = sourceBinaries(values);
+        for (const field of SOURCE_BINARY_FIELDS) {
+            if (Object.hasOwn(state.persistedImages, field) && images[field] === state.persistedImages[field]) delete values[field];
+        }
+        values.editor_state.outputsPending = outputsPending;
+        if (await rpc("gl.graphics.poster", "save_editor_data", [[posterId], values, current, renderedOutputs]) !== true) throw new Error("Odoo hat die Speicherung nicht bestätigt.");
+        state.persistedImages = images;
+        state.lastSavedSnapshot = snapshot;
+    }
+
+    function saveAll(downloadMode, manualSave = false, autoSave = false, parametersOnly = false) {
         if (state.loading) return Promise.resolve(false);
         state.queuedSaves += 1;
         const job = state.saveChain.then(async () => {
             state.queuedSaves -= 1;
             state.saving = true;
-            const workspace = root.querySelector(".gl-workspace");
-            if (workspace) workspace.inert = true;
             try {
-                // Await file uploads, palette calculation and QR edits already in progress.
                 await Promise.allSettled([...state.pendingTasks]);
-                if (autoSave && saveSnapshot() === state.lastSavedSnapshot) return true;
-                setStatus(autoSave ? "Automatisch speichern und JPGs aktualisieren…" : "Speichere und rendere alle Formate…");
-                if (autoSave && !state.hasRenderedOutputs && !state.sourceImageBase64) {
-                    const values = deepClone(buildSaveValues());
-                    if (await rpc("gl.graphics.poster", "save_editor_data", [[posterId], values, false, false]) !== true) throw new Error("Odoo hat die Speicherung nicht bestätigt.");
-                    state.lastSavedSnapshot = saveSnapshot(values);
-                    setStatus("Automatisch gespeichert – JPGs folgen nach dem Veranstaltungsbild.");
+                const snapshot = saveSnapshot();
+                const needsOutput = outputsNeedRender(snapshot);
+                if (autoSave && snapshot === state.lastSavedSnapshot && (parametersOnly || !needsOutput)) return true;
+                if (parametersOnly || (autoSave && !canAutoRender())) {
+                    // The marker survives closing/reopening before JPG rendering finishes.
+                    setStatus("Layout wird automatisch gespeichert…");
+                    await writeSnapshot(snapshot, needsOutput);
+                    setStatus(saveSnapshot() !== snapshot ? "Layout gespeichert – neuere Änderungen folgen." : needsOutput ? "Layout gespeichert – JPG-Aktualisierung folgt bei Ruhe." : "Layout automatisch gespeichert.");
                     return true;
                 }
+                // No UI lock: cancel any batch that overlaps a newer edit. No mixed JPGs
+                // can be uploaded. After submission, newer edits remain dirty.
+                const revision = state.activityRevision;
+                const assertCurrent = () => {
+                    if (revision !== state.activityRevision || state.pendingTasks.size) throw new RenderSuperseded();
+                };
+                setStatus(autoSave ? "JPGs werden automatisch aktualisiert…" : "Speichere und rendere alle Formate…");
                 await refreshQr();
+                assertCurrent();
                 state.strictRendering = true;
-                const renderedOutputs = await renderAllOutputs();
+                const renderedOutputs = await renderAllOutputs(assertCurrent);
+                assertCurrent();
+                if (saveSnapshot() !== snapshot) throw new RenderSuperseded();
                 const current = renderedOutputs[state.selectedTemplateKey];
                 if (current?.filename) state.fields.output_filename = current.filename;
-                const values = deepClone(buildSaveValues(current?.filename));
-                if (await rpc("gl.graphics.poster", "save_editor_data", [[posterId], values, current?.data || false, renderedOutputs]) !== true) throw new Error("Odoo hat die Speicherung nicht bestätigt.");
-                state.lastSavedSnapshot = saveSnapshot(values);
+                const savedSnapshot = saveSnapshot();
+                state.strictRendering = false;
+                await writeSnapshot(savedSnapshot, false, current?.data || false, renderedOutputs);
+                state.lastRenderedSnapshot = savedSnapshot;
                 state.hasRenderedOutputs = true;
+                const newerEdits = saveSnapshot() !== savedSnapshot || state.pendingTasks.size > 0;
+                if (newerEdits) {
+                    setStatus("Gespeichert – neuere Änderungen werden separat gespeichert.");
+                    // A download must never be presented as the newly edited version.
+                    return !downloadMode;
+                }
                 setStatus(autoSave ? "Automatisch gespeichert – alle JPGs aktuell." : "Manuell gespeichert – alle JPGs aktuell.");
                 if (downloadMode === "current") {
                     window.location.href = `/web/content?model=gl.graphics.poster&id=${posterId}&field=output_image&filename_field=output_filename&download=true`;
@@ -2733,32 +2818,44 @@
                 } else if (manualSave) showManualSaveConfirmation();
                 return true;
             } catch (error) {
+                if (error instanceof RenderSuperseded) {
+                    setStatus(autoSave ? "JPG-Aktualisierung verschoben – neue Bearbeitung erkannt." : "Neue Bearbeitung erkannt – bitte erneut speichern bzw. herunterladen.");
+                    return false;
+                }
                 console.error(error);
                 setStatus(`Speicherfehler: ${error.message}`, true);
                 return false;
             } finally {
                 state.strictRendering = false;
                 state.saving = false;
-                if (workspace) workspace.inert = false;
             }
         });
         state.saveChain = job;
         return job;
     }
 
-    async function renderAllOutputs() {
+    async function renderAllOutputs(assertCurrent = () => {}) {
         const result = {};
         for (const template of state.data.templates) {
-            const info = await ensureTemplateAssets(template);
+            // Give browser input/paint events a chance between full-size formats.
+            await yieldToBrowser();
+            assertCurrent();
+            const info = await ensureTemplateAssets(template, assertCurrent);
+            assertCurrent();
             const canvas = document.createElement("canvas");
             canvas.width = template.canvas_width;
             canvas.height = template.canvas_height;
-            await paintTemplate(canvas.getContext("2d"), info, ensureVariant(template.key), false);
-            result[template.key] = {
-                data: canvas.toDataURL("image/jpeg", 0.96),
-                filename: currentFilename(template.output_suffix),
-                template_name: template.name,
-            };
+            try {
+                await paintTemplate(canvas.getContext("2d"), info, ensureVariant(template.key), false);
+                assertCurrent();
+                const data = await canvasJpegDataUrl(canvas);
+                assertCurrent();
+                result[template.key] = { data, filename: currentFilename(template.output_suffix), template_name: template.name };
+            } finally {
+                // Release the backing store immediately, including cancelled batches.
+                canvas.width = 0;
+                canvas.height = 0;
+            }
         }
         return result;
     }
@@ -2788,7 +2885,9 @@
             state.externalLogoBase64 = p.external_logo_image;
             state.externalLogoFilename = p.external_logo_filename;
             state.qrImageBase64 = data.qr_image || "";
-            state.editorState = p.editor_state || {};
+            state.editorState = { ...(p.editor_state || {}) };
+            const outputsPending = Boolean(state.editorState.outputsPending);
+            delete state.editorState.outputsPending;
             state.selectedTemplateKey = data.templates.some(t => t.key === state.editorState.selectedTemplateKey)
                 ? state.editorState.selectedTemplateKey : (data.templates[0]?.key || "");
             state.activeTextField = TEXT_FIELD_LABELS[state.editorState.activeTextField] ? state.editorState.activeTextField : "event_title";
@@ -2830,11 +2929,13 @@
             if (workspace) workspace.inert = true;
             // Establish the original baseline before palette work; existing saved
             // renders are not rebuilt merely because they were opened.
+            state.persistedImages = sourceBinaries(buildSaveValues());
             const beforePalette = saveSnapshot();
             const paletteChanged = await applyPaletteFromSourceImage({ preserveExisting: legacyEdited });
             // Upgrading metadata alone must not replace the previously rendered JPGs.
             state.lastSavedSnapshot = p.needs_layout_snapshot || !p.has_previous_render ? ""
                 : paletteChanged ? beforePalette : saveSnapshot();
+            state.lastRenderedSnapshot = p.has_previous_render && !outputsPending && !paletteChanged ? saveSnapshot() : "";
             await renderCanvas();
             state.loading = false;
             if (workspace) workspace.inert = false;

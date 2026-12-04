@@ -9,8 +9,7 @@ class GroundliftGraphicsEditorPage(http.Controller):
     @http.route("/groundlift_graphics/editor/<int:poster_id>", type="http", auth="user")
     def graphics_editor_page(self, poster_id, **kwargs):
         poster = request.env["gl.graphics.poster"].browse(poster_id)
-        poster.check_access_rights("read")
-        poster.check_access_rule("read")
+        poster.check_access("read")
         if not poster.exists():
             return request.not_found()
 
@@ -75,7 +74,7 @@ class GroundliftGraphicsEditorPage(http.Controller):
 </head>
 <body>
     <div id="gl-editor-root" data-poster-id="__POSTER_ID__"></div>
-    <script src="/groundlift_graphics/static/src/js/graphics_editor_standalone.js?v=19.0.1.9.0"></script>
+    <script src="/groundlift_graphics/static/src/js/graphics_editor_standalone.js?v=19.0.1.9.1"></script>
 </body>
 </html>"""
         html = html.replace("__POSTER_ID__", str(poster_id))

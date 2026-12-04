@@ -5,12 +5,13 @@ const vm = require('node:vm');
 const path = require('node:path');
 const script = path.join(__dirname, '../static/src/js/graphics_editor_standalone.js');
 const pixels = new Uint8ClampedArray([40, 100, 210, 255, 40, 100, 210, 255, 190, 65, 20, 255, 40, 100, 210, 255]);
-const root = { dataset: {posterId: '23'}, querySelectorAll: () => [], querySelector: () => ({ inert: false }) };
+const workspace = { inert: false };
+const root = { dataset: {posterId: '23'}, querySelectorAll: () => [], querySelector: () => workspace };
 function makeVM(filename, original = false) {
     const document = { getElementById: id => id === 'gl-editor-root' ? root : null, createElement: () => ({ getContext: () => ({drawImage(){}, getImageData(){return { data: pixels };}}) }) };
     const env = {document, window: { location: {} }, console, setTimeout, clearTimeout, fetch: async () => { throw Error('unexpected network call'); }};
     const source = fs.readFileSync(filename, 'utf8');
-    const exports = original ? 'extractDominantPaletteFromImage, normalizeGradientColor' : `state, normalizeVariant, freezeLayoutSnapshot, ensureVariant, ensureGlobalImageTransform, getImageTransform, setImageTransform, syncImageEditMode, saveCurrentTemplateDefaultsToOdoo, loadCurrentTemplateDefaultsFromOdoo, sourceImageSignature, legacySourceImageSignature, applyPaletteFromSourceImage, extractDominantPaletteFromImage, normalizeGradientColor, rgbToHsl, drawTitleSubtitleStack, drawParagraph, saveAll, flushBeforeLeave, saveSnapshot, hasUnsavedChanges, currentFilename, setTextStyle, getTextStyle, setMocks: (m) => { if (m.renderAllOutputs) renderAllOutputs=m.renderAllOutputs; if (m.loadImageCached) loadImageCached=m.loadImageCached; if (m.drawFitText) drawFitText=m.drawFitText; }`;
+    const exports = original ? 'extractDominantPaletteFromImage, normalizeGradientColor' : `state, normalizeVariant, freezeLayoutSnapshot, ensureVariant, ensureGlobalImageTransform, getImageTransform, setImageTransform, syncImageEditMode, saveCurrentTemplateDefaultsToOdoo, loadCurrentTemplateDefaultsFromOdoo, sourceImageSignature, legacySourceImageSignature, applyPaletteFromSourceImage, extractDominantPaletteFromImage, normalizeGradientColor, rgbToHsl, drawTitleSubtitleStack, drawParagraph, saveAll, flushBeforeLeave, saveSnapshot, hasUnsavedChanges, autosaveEditorState, outputsNeedRender, trackEdit, currentFilename, setTextStyle, getTextStyle, setMocks: (m) => { if (m.renderAllOutputs) renderAllOutputs=m.renderAllOutputs; if (m.loadImageCached) loadImageCached=m.loadImageCached; if (m.drawFitText) drawFitText=m.drawFitText; }`;
     vm.runInNewContext(source.replace(/\binit\(\);\s*\}\)\(\);\s*$/, `globalThis.test = {${exports}}; })();`), env);
     assert.ok(env.test, 'test injection failed');
     return env;
@@ -92,5 +93,48 @@ env.fetch=async (url, opts) => { captured=JSON.parse(opts.body); return {ok:true
     s.hasRenderedOutputs=false;s.sourceImageBase64='';s.lastSavedSnapshot='';writes=[];
     env.fetch=async(url,opts)=>{writes.push(JSON.parse(opts.body).params.args);return {ok:true,json:async()=>({result:true})};};
     assert.equal(await t.saveAll(false,false,true),true);assert.equal(writes[0][2],false);assert.equal(writes[0][3],false);
-    console.log('PASS: layout, defaults, global/local, filenames, original palette/contrast, manual colors, theater/summary styles, save queue, leave failure, blank output guard');
+    // Hotfix: layout-only autosave, an idle JPG pass, unlocked UI during slow RPC,
+    // cancellation on edit mid-render, and no loss of edits during network upload.
+    s.sourceImageBase64='abcXYZ';s.hasRenderedOutputs=true;s.lastRenderedSnapshot='';s.lastSavedSnapshot='';s.lastActivity=0;writes=[];renders=0;
+    env.fetch=async (url,opts)=>{const {params}=JSON.parse(opts.body);if(params.method==='save_editor_data')writes.push(params.args);return{ok:true,json:async()=>({result:params.method==='generate_qr_base64'?'':true})};};
+    await t.autosaveEditorState();
+    assert.equal(renders,0);assert.equal(writes.length,1);assert.equal(writes[0][3],false);
+    assert.equal(writes[0][1].editor_state.outputsPending,true);assert.equal(t.outputsNeedRender(),true);
+    assert.equal(workspace.inert,false);
+    await t.autosaveEditorState();
+    assert.equal(renders,1);assert.equal(writes.length,2);assert.equal(writes[1][1].editor_state.outputsPending,false);
+    assert.equal(Object.hasOwn(writes[1][1],'source_image'),false,'unchanged source binary must not be sent again');
+    assert.equal(t.hasUnsavedChanges(),false);
+    // Simulate an edit while the server is still processing the layout save.
+    let release, started;
+    const savingStarted=new Promise(resolve=>started=resolve);
+    env.fetch=async (url,opts)=>{const args=JSON.parse(opts.body).params.args;writes.push(args);started();await new Promise(resolve=>release=resolve);return{ok:true,json:async()=>({result:true})};};
+    s.fields.event_title='Before RPC';s.lastActivity=0;
+    const slow=t.autosaveEditorState();await savingStarted;
+    assert.equal(s.saving,true);assert.equal(workspace.inert,false);
+    const edit=t.trackEdit(()=>{s.fields.event_title='Edited during RPC';s.selectedTemplateKey='social_post';});
+    await edit();release();await slow;
+    assert.equal(s.selectedTemplateKey,'social_post');assert.equal(s.fields.event_title,'Edited during RPC');
+    assert.equal(t.hasUnsavedChanges(),true);assert.equal(JSON.parse(s.lastSavedSnapshot).event_title,'Before RPC');
+    // Save newer parameters, then begin an output pass. A format change while rendering
+    // must cancel the entire JPG batch, with no RPC containing mixed versions.
+    env.fetch=async (url,opts)=>{const {params}=JSON.parse(opts.body);if(params.method==='save_editor_data')writes.push(params.args);return{ok:true,json:async()=>({result:params.method==='generate_qr_base64'?'':true})};};
+    s.lastActivity=0;await t.autosaveEditorState();
+    let entered, resume;
+    const renderingStarted=new Promise(resolve=>entered=resolve);
+    t.setMocks({renderAllOutputs:async(check)=>{entered();await new Promise(resolve=>resume=resolve);check();return {kino:{filename:'test_Kino.jpg',data:'data:image/jpeg;base64,xxx'}};}});
+    const beforeWrites=writes.length;
+    const exporting=t.autosaveEditorState();await renderingStarted;
+    assert.equal(workspace.inert,false);assert.equal(s.saving,true);
+    await t.trackEdit(()=>{s.selectedTemplateKey='kino';s.fields.event_title='Edited during rendering';})();
+    resume();await exporting;
+    assert.equal(writes.length,beforeWrites,'cancelled batch must not upload');
+    assert.equal(t.hasUnsavedChanges(),true);assert.equal(s.saving,false);assert.equal(workspace.inert,false);
+    t.setMocks({renderAllOutputs:async(check)=>{check();return {kino:{filename:'test_Kino.jpg',data:'data:image/jpeg;base64,xxx'}};}});
+    s.lastActivity=0;await t.autosaveEditorState();await t.autosaveEditorState();
+    assert.equal(writes.at(-1)[1].event_title,'Edited during rendering');assert.equal(writes.at(-1)[1].editor_state.outputsPending,false);assert.equal(t.hasUnsavedChanges(),false);
+    // Simulate reopening a saved layout with the durable JPG pending marker.
+    s.lastRenderedSnapshot='';s.lastActivity=0;assert.equal(t.outputsNeedRender(),true);
+    await t.autosaveEditorState();assert.equal(t.hasUnsavedChanges(),false);
+    console.log('PASS: original regression suite + two-stage autosave, interactive UI during slow RPC/render, stale batch cancellation, dirty-state retention, pending JPG recovery, unchanged binary omission');
 })().catch(err=>{console.error(err);process.exitCode=1;});

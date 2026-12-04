@@ -686,8 +686,7 @@ class GraphicsPoster(models.Model):
 
     def get_editor_data(self):
         self.ensure_one()
-        self.check_access_rights("read")
-        self.check_access_rule("read")
+        self.check_access("read")
         template = self.template_id
         qr_base64 = self.generate_qr_base64(self.qr_url or self.ticket_url or "")
         output_filename = self.output_filename or ""
@@ -771,14 +770,12 @@ class GraphicsPoster(models.Model):
 
     def get_gross_ticket_price_text(self):
         self.ensure_one()
-        self.check_access_rights("read")
-        self.check_access_rule("read")
+        self.check_access("read")
         return self._lowest_positive_ticket_price_text(self.event_id)
 
     def save_editor_data(self, values, rendered_image=False, rendered_outputs=None):
         self.ensure_one()
-        self.check_access_rights("write")
-        self.check_access_rule("write")
+        self.check_access("write")
         allowed = {
             "source_image", "source_image_filename",
             "design_element_square_image", "design_element_square_filename",
