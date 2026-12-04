@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='UTF-8'?>
 <odoo>
     <record id="view_gl_cr_config_list" model="ir.ui.view">
         <field name="name">gl.cleverreach.newsletter.config.list</field>
@@ -16,243 +16,226 @@
             </list>
         </field>
     </record>
-
     <record id="view_gl_cr_config_form" model="ir.ui.view">
         <field name="name">gl.cleverreach.newsletter.config.form.settings</field>
         <field name="model">gl.cleverreach.newsletter.config</field>
         <field name="arch" type="xml">
-            <form string="CleverReach Einstellungen">
+            <form string="CleverReach – Zentrale Einstellungen" create="0" delete="0" duplicate="0">
                 <sheet>
-                    <group string="Grunddaten">
+                    <h1>CleverReach – Einstellungen</h1>
+                    <div class="alert alert-danger" role="alert" invisible="active">VERSAND GESPERRT – Der Hauptschalter ist aus. Kein automatischer oder manueller Newsletter kann versendet werden.</div>
+                    <div class="alert alert-warning" role="alert" invisible="not active">CleverReach ist freigegeben. Nur einzeln aktivierte Newsletter-Arten dürfen versenden.</div>
+                    <field name="test_group_available" invisible="1"/>
+                    <div class="alert alert-info" role="alert" invisible="not test_recipient_only or not test_group_available">TESTMODUS – Alle Newsletter gehen ausschließlich an Julius_Test. Individuelle Empfängerlisten werden ignoriert.</div>
+                    <div class="alert alert-danger" role="alert" invisible="not test_recipient_only or test_group_available">TESTMODUS – Julius_Test fehlt oder ist nicht eindeutig. Der Versand bleibt gesperrt. Bitte Listen importieren.</div>
+                    <group string="Globale Freigabe und Grunddaten">
                         <group>
+                            <field name="active" string="CleverReach insgesamt aktiv" widget="boolean_toggle"/>
+                            <field name="test_recipient_only" widget="boolean_toggle"/>
+                            <field name="recipient_group_id" domain="[('config_id', '=', id)]" options="{'no_create': True, 'no_open': True}" readonly="test_recipient_only"/>
                             <field name="name"/>
-                            <field name="active"/>
                             <field name="timezone_name"/>
                         </group>
                         <group>
-                            <field name="recipient_group_id" domain="[('config_id', '=', id)]"/>
                             <field name="newsletter_template_id"/>
                             <field name="auto_push_to_cleverreach"/>
+                            <field name="sender_name"/>
+                            <field name="sender_email"/>
+                            <field name="reply_to"/>
                         </group>
                     </group>
-
-                    <separator string="Newsletter-Arten: Aktivierung und Empfänger"/>
-                    <div class="text-muted">Ohne eigene Empfängerliste wird die globale CleverReach-Empfängerliste verwendet. Die Schalter stoppen auch bereits geplante automatische Newsletter dieser Art.</div>
-                    <group>
-                        <group string="2-wöchiger Newsletter">
-                            <field name="biweekly_enabled" readonly="1" widget="boolean_toggle"/>
-                            <button name="action_disable_biweekly" type="object" string="Deaktivieren" class="btn-secondary" invisible="biweekly_enabled == False" context="{'gl_cr_return_view': 'view_gl_cr_config_form'}"/><button name="action_enable_biweekly" type="object" string="Aktivieren" class="btn-secondary" invisible="biweekly_enabled == True" context="{'gl_cr_return_view': 'view_gl_cr_config_form'}"/><field name="biweekly_recipient_group_id" domain="[('config_id', '=', id)]"/>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button name="action_sync_groups" type="object" string="Listen importieren" class="btn-primary"/>
+                        <button name="action_test_connection" type="object" string="Verbindung testen" class="btn-secondary"/>
+                        <button name="action_open_oauth_authorization" type="object" string="CleverReach autorisieren" class="btn-secondary"/>
+                        <button name="action_open_planning_overview" type="object" string="Planungsübersicht öffnen" class="btn-secondary"/>
+                    </div>
+                    <field name="last_group_sync" readonly="1"/>
+                    <separator string="Newsletter-Arten – Freigabe, Empfänger und Sendeplan"/>
+                    <div class="text-muted">Jeder Newsletter hat einen eigenen Schalter. Leere Listenfelder erben die globale Liste. Im Testmodus gilt ausschließlich Julius_Test. Änderungen mit Speichern übernehmen.</div>
+                    <group string="2-wöchiger Newsletter">
+                        <group string="Freigabe / Grunddaten">
+                            <field name="biweekly_enabled" widget="boolean_toggle" string="Newsletter aktiv"/>
+                            <field name="biweekly_recipient_group_id" domain="[('config_id', '=', id)]" options="{'no_create': True, 'no_open': True}" readonly="test_recipient_only"/>
+                            <field name="max_upcoming_events"/>
                         </group>
-                        <group string="Diese Woche bei Groundlift">
-                            <field name="weekly_enabled" readonly="1" widget="boolean_toggle"/>
-                            <button name="action_disable_weekly" type="object" string="Deaktivieren" class="btn-secondary" invisible="weekly_enabled == False" context="{'gl_cr_return_view': 'view_gl_cr_config_form'}"/><button name="action_enable_weekly" type="object" string="Aktivieren" class="btn-secondary" invisible="weekly_enabled == True" context="{'gl_cr_return_view': 'view_gl_cr_config_form'}"/><field name="weekly_recipient_group_id" domain="[('config_id', '=', id)]"/>
-                        </group>
-                        <group string="Spontane Newsletter">
-                            <field name="spontaneous_enabled" readonly="1" widget="boolean_toggle"/>
-                            <button name="action_disable_spontaneous" type="object" string="Deaktivieren" class="btn-secondary" invisible="spontaneous_enabled == False" context="{'gl_cr_return_view': 'view_gl_cr_config_form'}"/><button name="action_enable_spontaneous" type="object" string="Aktivieren" class="btn-secondary" invisible="spontaneous_enabled == True" context="{'gl_cr_return_view': 'view_gl_cr_config_form'}"/><field name="spontaneous_recipient_group_id" domain="[('config_id', '=', id)]"/>
-                        </group>
-                    </group>
-
-                    <group string="Sendepläne">
-                        <group string="2-wöchig">
+                        <group string="Sendeplan · Ortszeit">
                             <field name="biweekly_weekday"/>
                             <field name="biweekly_send_hour"/>
                             <field name="biweekly_send_minute"/>
                             <field name="biweekly_next_due_date"/>
+                            <div class="text-muted">Intervall: 14 Tage</div>
                         </group>
-                        <group string="Diese Woche">
+                    </group>
+                    <group string="Diese Woche bei Groundlift">
+                        <group string="Freigabe / Grunddaten">
+                            <field name="weekly_enabled" widget="boolean_toggle" string="Newsletter aktiv"/>
+                            <field name="weekly_recipient_group_id" domain="[('config_id', '=', id)]" options="{'no_create': True, 'no_open': True}" readonly="test_recipient_only"/>
+                        </group>
+                        <group string="Sendeplan · Ortszeit">
                             <field name="weekly_weekday"/>
                             <field name="weekly_send_hour"/>
                             <field name="weekly_send_minute"/>
                             <field name="weekly_next_due_date"/>
+                            <div class="text-muted">Intervall: 7 Tage</div>
                         </group>
-                        <group string="Spontan / neue Events">
+                    </group>
+                    <group string="Spontane Newsletter / neue Events">
+                        <group string="Freigabe / Grunddaten">
+                            <field name="spontaneous_enabled" widget="boolean_toggle" string="Newsletter aktiv"/>
+                            <field name="spontaneous_recipient_group_id" domain="[('config_id', '=', id)]" options="{'no_create': True, 'no_open': True}" readonly="test_recipient_only"/>
+                            <field name="announced_stage_name"/>
+                            <field name="create_time_hour"/>
+                        </group>
+                        <group string="Sendeplan · Ortszeit">
                             <field name="spontaneous_weekday"/>
-                            <field name="spontaneous_interval_days"/>
                             <field name="spontaneous_send_hour"/>
                             <field name="spontaneous_send_minute"/>
                             <field name="spontaneous_next_due_date"/>
+                            <field name="spontaneous_interval_days"/>
                         </group>
                     </group>
-
-                    <div class="alert alert-warning" role="alert">
-                        <strong>Sicherheit:</strong> Auf Odoo.sh Staging-, Development-, Test- und neutralisierten Datenbanken ist der tatsächliche CleverReach-Versand technisch gesperrt. Planung und Vorschau funktionieren weiterhin.
-                    </div>
-
-                    <group string="Aktionen">
-                        <button name="action_test_connection" type="object" string="Verbindung testen" class="btn-secondary"/>
-                        <button name="action_open_oauth_authorization" type="object" string="CleverReach-Benutzer autorisieren" class="btn-primary"/>
-                        <button name="action_sync_groups" type="object" string="Listen importieren" class="btn-secondary"/>
-                        <button name="action_open_planning_overview" type="object" string="Planungsübersicht öffnen" class="btn-primary"/>
-                    </group>
-
-                    <group string="CleverReach API">
-                        <group>
-                            <field name="client_id"/>
-                            <field name="client_secret" password="True"/>
-                            <field name="api_base_url"/>
-                            <field name="oauth_token_url"/>
-                            <field name="oauth_authorize_url"/>
-                            <field name="oauth_redirect_uri"/>
-                            <field name="oauth_authorization_code" password="True"/>
-                            <button name="action_exchange_oauth_code" type="object" string="OAuth-Code einlösen" class="btn-secondary"/>
+                    <group string="Manueller Konzert-Newsletter">
+                        <group string="Freigabe">
+                            <field name="single_event_enabled" widget="boolean_toggle" string="Newsletter aktiv"/>
                         </group>
-                        <group>
-                            <field name="token_valid_until" readonly="1"/>
-                            <field name="oauth_refresh_token" readonly="1" password="True"/>
-                            <field name="oauth_scope" readonly="1"/>
-                            <field name="last_api_message" readonly="1" nolabel="1"/>
+                        <group string="Empfänger / Sendeplan">
+                            <div class="text-muted">Manueller Sofortversand, kein automatischer Sendeplan. Standard: globale Empfängerliste. Im Testmodus ausschließlich Julius_Test.</div>
                         </group>
                     </group>
-
-                    <group string="ChatGPT API">
-                        <group>
-                            <field name="openai_api_key" password="True"/>
-                            <field name="openai_model"/>
-                            <field name="openai_api_url"/>
-                        </group>
-                    </group>
-
-                    <group string="Event-Felder">
-                        <group>
-                            <field name="public_base_url"/>
-                            <field name="image_field_name"/>
-                            <field name="short_description_field_names"/>
-                            <field name="ticket_url_field_names"/>
-                        </group>
-                        <group string="Absender / Watchdog">
-                            <field name="sender_name"/>
-                            <field name="sender_email"/>
-                            <field name="reply_to"/>
-                            <field name="remote_watchdog_active"/>
-                            <field name="min_days_between_any_newsletters"/>
-                            <field name="last_watchdog_run" readonly="1"/>
-                        </group>
-                    </group>
-
-                    <separator string="Importierte CleverReach-Listen"/>
-                    <field name="group_ids">
-                        <list editable="bottom">
-                            <field name="name"/>
-                            <field name="external_id"/>
-                            <field name="receiver_count"/>
-                            <field name="active"/>
-                            <field name="last_sync"/>
-                        </list>
-                    </field>
+                    <div class="alert alert-warning" role="alert">Staging-, Development-, Test- und neutralisierte Datenbanken bleiben für den tatsächlichen Versand gesperrt.</div>
+                    <notebook>
+                        <page string="CleverReach API">
+                            <group string="CleverReach API">
+                                <group>
+                                    <field name="client_id"/>
+                                    <field name="client_secret" password="True"/>
+                                    <field name="api_base_url"/>
+                                    <field name="oauth_token_url"/>
+                                    <field name="oauth_authorize_url"/>
+                                    <field name="oauth_redirect_uri"/>
+                                    <field name="oauth_authorization_code" password="True"/>
+                                    <button name="action_exchange_oauth_code" type="object" string="OAuth-Code einlösen" class="btn-secondary"/>
+                                </group>
+                                <group>
+                                    <field name="token_valid_until" readonly="1"/>
+                                    <field name="oauth_refresh_token" readonly="1" password="True"/>
+                                    <field name="oauth_scope" readonly="1"/>
+                                    <field name="last_api_message" readonly="1" nolabel="1"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="ChatGPT API">
+                            <group string="ChatGPT API">
+                                <group>
+                                    <field name="openai_api_key" password="True"/>
+                                    <field name="openai_model"/>
+                                    <field name="openai_api_url"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Event-Felder &amp; Watchdog">
+                            <group string="Event-Felder">
+                                <group>
+                                    <field name="public_base_url"/>
+                                    <field name="image_field_name"/>
+                                    <field name="short_description_field_names"/>
+                                    <field name="ticket_url_field_names"/>
+                                </group>
+                                <group string="Watchdog / weitere Optionen">
+                                    <field name="remote_watchdog_active"/>
+                                    <field name="min_days_between_any_newsletters"/>
+                                    <field name="last_watchdog_run" readonly="1"/>
+                                    <field name="min_days_between_new_event_newsletters"/>
+                                    <field name="default_send_hour"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Importierte Empfängerlisten">
+                            <field name="group_ids" readonly="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="name"/>
+                                    <field name="external_id"/>
+                                    <field name="receiver_count"/>
+                                    <field name="active"/>
+                                    <field name="last_sync"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
     </record>
-
     <record id="view_gl_cr_config_biweekly_form" model="ir.ui.view">
         <field name="name">gl.cleverreach.newsletter.config.form.biweekly</field>
         <field name="model">gl.cleverreach.newsletter.config</field>
         <field name="arch" type="xml">
-            <form string="2-wöchiger Newsletter">
+            <form string="2-wöchiger Newsletter" create="0" edit="0" delete="0" duplicate="0">
                 <sheet>
-                    <group string="Grunddaten">
-                        <group>
-                            <field name="name"/>
-                            <field name="active" string="CleverReach insgesamt aktiv"/>
-                            <field name="biweekly_enabled" readonly="1" widget="boolean_toggle"/>
-                            <button name="action_disable_biweekly" type="object" string="Deaktivieren" class="btn-secondary" invisible="biweekly_enabled == False" context="{'gl_cr_return_view': 'view_gl_cr_config_biweekly_form'}"/><button name="action_enable_biweekly" type="object" string="Aktivieren" class="btn-secondary" invisible="biweekly_enabled == True" context="{'gl_cr_return_view': 'view_gl_cr_config_biweekly_form'}"/><field name="biweekly_recipient_group_id" domain="[('config_id', '=', id)]"/>
-                            <div class="text-muted">Leer = globale CleverReach-Empfängerliste</div>
-                            <field name="recipient_group_id" domain="[('config_id', '=', id)]"/>
-                            <field name="newsletter_template_id"/>
-                        </group>
-                    </group>
-                    <group>
-                        <group string="Sendeplan">
-                            <field name="biweekly_weekday"/>
-                            <field name="biweekly_send_hour"/>
-                            <field name="biweekly_send_minute"/>
-                            <field name="biweekly_next_due_date"/>
-                            <field name="max_upcoming_events"/>
-                        </group>
-                        <group string="Aktionen">
-                            <button name="action_run_biweekly_now" type="object" string="Newsletter jetzt erzeugen" class="btn-primary"/>
-                            <button name="action_refresh_previews" type="object" string="Voransicht aktualisieren" class="btn-secondary"/>
-                        </group>
-                    </group>
+                    <h1>2-wöchiger Newsletter</h1>
+                    <field name="active" invisible="1"/>
+                    <field name="biweekly_enabled" invisible="1"/>
+                    <field name="test_recipient_only" invisible="1"/>
+                    <field name="test_group_available" invisible="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="active and biweekly_enabled">Versand für diese Newsletter-Art ist deaktiviert. Vorschau und Planung bleiben verfügbar.</div>
+                    <div class="alert alert-info" role="alert" invisible="not test_recipient_only or not test_group_available">Testmodus: ausschließlich Julius_Test.</div>
+                    <div class="alert alert-danger" role="alert" invisible="not test_recipient_only or test_group_available">Julius_Test fehlt – Versand gesperrt.</div>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button name="action_open_global_settings" type="object" string="Zu den zentralen Einstellungen" class="btn-secondary"/>
+                        <button name="action_refresh_previews" type="object" string="Voransicht aktualisieren" class="btn-secondary"/>
+                        <button name="action_run_biweekly_now" type="object" string="Newsletter jetzt erzeugen" class="btn-primary" invisible="not active or not biweekly_enabled or (test_recipient_only and not test_group_available)"/>
+                    </div>
                     <separator string="Voransicht"/>
                     <field name="biweekly_preview_html" nolabel="1" readonly="1" widget="html"/>
                 </sheet>
             </form>
         </field>
     </record>
-
     <record id="view_gl_cr_config_weekly_form" model="ir.ui.view">
         <field name="name">gl.cleverreach.newsletter.config.form.weekly</field>
         <field name="model">gl.cleverreach.newsletter.config</field>
         <field name="arch" type="xml">
-            <form string="Diese Woche bei Groundlift">
+            <form string="Diese Woche bei Groundlift" create="0" edit="0" delete="0" duplicate="0">
                 <sheet>
-                    <group string="Grunddaten">
-                        <group>
-                            <field name="name"/>
-                            <field name="active" string="CleverReach insgesamt aktiv"/>
-                            <field name="weekly_enabled" readonly="1" widget="boolean_toggle"/>
-                            <button name="action_disable_weekly" type="object" string="Deaktivieren" class="btn-secondary" invisible="weekly_enabled == False" context="{'gl_cr_return_view': 'view_gl_cr_config_weekly_form'}"/><button name="action_enable_weekly" type="object" string="Aktivieren" class="btn-secondary" invisible="weekly_enabled == True" context="{'gl_cr_return_view': 'view_gl_cr_config_weekly_form'}"/><field name="weekly_recipient_group_id" domain="[('config_id', '=', id)]"/>
-                            <div class="text-muted">Leer = globale CleverReach-Empfängerliste</div>
-                            <field name="recipient_group_id" domain="[('config_id', '=', id)]"/>
-                            <field name="newsletter_template_id"/>
-                        </group>
-                    </group>
-                    <group>
-                        <group string="Sendeplan">
-                            <field name="weekly_weekday"/>
-                            <field name="weekly_send_hour"/>
-                            <field name="weekly_send_minute"/>
-                            <field name="weekly_next_due_date"/>
-                        </group>
-                        <group string="Aktionen">
-                            <button name="action_run_weekly_now" type="object" string="Newsletter jetzt erzeugen" class="btn-primary"/>
-                            <button name="action_refresh_previews" type="object" string="Voransicht aktualisieren" class="btn-secondary"/>
-                        </group>
-                    </group>
+                    <h1>Diese Woche bei Groundlift</h1>
+                    <field name="active" invisible="1"/>
+                    <field name="weekly_enabled" invisible="1"/>
+                    <field name="test_recipient_only" invisible="1"/>
+                    <field name="test_group_available" invisible="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="active and weekly_enabled">Versand für diese Newsletter-Art ist deaktiviert. Vorschau und Planung bleiben verfügbar.</div>
+                    <div class="alert alert-info" role="alert" invisible="not test_recipient_only or not test_group_available">Testmodus: ausschließlich Julius_Test.</div>
+                    <div class="alert alert-danger" role="alert" invisible="not test_recipient_only or test_group_available">Julius_Test fehlt – Versand gesperrt.</div>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button name="action_open_global_settings" type="object" string="Zu den zentralen Einstellungen" class="btn-secondary"/>
+                        <button name="action_refresh_previews" type="object" string="Voransicht aktualisieren" class="btn-secondary"/>
+                        <button name="action_run_weekly_now" type="object" string="Newsletter jetzt erzeugen" class="btn-primary" invisible="not active or not weekly_enabled or (test_recipient_only and not test_group_available)"/>
+                    </div>
                     <separator string="Voransicht"/>
                     <field name="weekly_preview_html" nolabel="1" readonly="1" widget="html"/>
                 </sheet>
             </form>
         </field>
     </record>
-
     <record id="view_gl_cr_config_spontaneous_form" model="ir.ui.view">
         <field name="name">gl.cleverreach.newsletter.config.form.spontaneous</field>
         <field name="model">gl.cleverreach.newsletter.config</field>
         <field name="arch" type="xml">
-            <form string="Spontane Newsletter">
+            <form string="Spontane Newsletter" create="0" edit="0" delete="0" duplicate="0">
                 <sheet>
-                    <group string="Grunddaten">
-                        <group>
-                            <field name="name"/>
-                            <field name="active" string="CleverReach insgesamt aktiv"/>
-                            <field name="spontaneous_enabled" readonly="1" widget="boolean_toggle"/>
-                            <button name="action_disable_spontaneous" type="object" string="Deaktivieren" class="btn-secondary" invisible="spontaneous_enabled == False" context="{'gl_cr_return_view': 'view_gl_cr_config_spontaneous_form'}"/><button name="action_enable_spontaneous" type="object" string="Aktivieren" class="btn-secondary" invisible="spontaneous_enabled == True" context="{'gl_cr_return_view': 'view_gl_cr_config_spontaneous_form'}"/><field name="spontaneous_recipient_group_id" domain="[('config_id', '=', id)]"/>
-                            <div class="text-muted">Leer = globale CleverReach-Empfängerliste</div>
-                            <field name="recipient_group_id" domain="[('config_id', '=', id)]"/>
-                            <field name="newsletter_template_id"/>
-                        </group>
-                    </group>
-                    <group>
-                        <group string="Fester Sendeplan">
-                            <field name="spontaneous_weekday"/>
-                            <field name="spontaneous_interval_days"/>
-                            <field name="spontaneous_send_hour"/>
-                            <field name="spontaneous_send_minute"/>
-                            <field name="spontaneous_next_due_date"/>
-                            <div class="text-muted">Beispiel: Sonntag + 14 Tage = jeden zweiten Sonntag. Neue angekündigte Events werden bis zum Versand in den nächsten Termin aufgenommen.</div>
-                        </group>
-                        <group string="Event-Erkennung">
-                            <field name="announced_stage_name"/>
-                            <field name="create_time_hour"/>
-                        </group>
-                        <group string="Aktionen">
-                            <button name="action_run_announced_now" type="object" string="Neue Events jetzt prüfen" class="btn-primary"/>
-                            <button name="action_refresh_previews" type="object" string="Voransicht aktualisieren" class="btn-secondary"/>
-                        </group>
-                    </group>
+                    <h1>Spontane Newsletter</h1>
+                    <field name="active" invisible="1"/>
+                    <field name="spontaneous_enabled" invisible="1"/>
+                    <field name="test_recipient_only" invisible="1"/>
+                    <field name="test_group_available" invisible="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="active and spontaneous_enabled">Versand für diese Newsletter-Art ist deaktiviert. Vorschau und Planung bleiben verfügbar.</div>
+                    <div class="alert alert-info" role="alert" invisible="not test_recipient_only or not test_group_available">Testmodus: ausschließlich Julius_Test.</div>
+                    <div class="alert alert-danger" role="alert" invisible="not test_recipient_only or test_group_available">Julius_Test fehlt – Versand gesperrt.</div>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button name="action_open_global_settings" type="object" string="Zu den zentralen Einstellungen" class="btn-secondary"/>
+                        <button name="action_refresh_previews" type="object" string="Voransicht aktualisieren" class="btn-secondary"/>
+                        <button name="action_run_announced_now" type="object" string="Neue Events jetzt prüfen" class="btn-primary" invisible="not active or not spontaneous_enabled or (test_recipient_only and not test_group_available)"/>
+                    </div>
                     <separator string="Voransicht"/>
                     <field name="spontaneous_preview_html" nolabel="1" readonly="1" widget="html"/>
                     <separator string="Warteschlange"/>
@@ -262,20 +245,18 @@
                             <field name="event_id"/>
                             <field name="state"/>
                             <field name="newsletter_id"/>
-                            <button name="action_send_now" type="object" string="Sofort senden" class="btn-primary"/>
+                            <button name="action_send_now" type="object" string="Sofort senden" class="btn-primary" column_invisible="not parent.active or not parent.spontaneous_enabled or (parent.test_recipient_only and not parent.test_group_available)" confirm="Diesen Event-Newsletter sofort versenden?"/>
                         </list>
                     </field>
                 </sheet>
             </form>
         </field>
     </record>
-
     <record id="action_gl_cr_config" model="ir.actions.act_window">
         <field name="name">CleverReach Einstellungen</field>
         <field name="res_model">gl.cleverreach.newsletter.config</field>
         <field name="view_mode">list,form</field>
     </record>
-
     <record id="view_gl_cr_template_list" model="ir.ui.view">
         <field name="name">gl.cleverreach.newsletter.template.list</field>
         <field name="model">gl.cleverreach.newsletter.template</field>
@@ -287,7 +268,6 @@
             </list>
         </field>
     </record>
-
     <record id="view_gl_cr_template_form" model="ir.ui.view">
         <field name="name">gl.cleverreach.newsletter.template.form</field>
         <field name="model">gl.cleverreach.newsletter.template</field>
@@ -307,13 +287,11 @@
             </form>
         </field>
     </record>
-
     <record id="action_gl_cr_template" model="ir.actions.act_window">
         <field name="name">Newsletter-Vorlagen</field>
         <field name="res_model">gl.cleverreach.newsletter.template</field>
         <field name="view_mode">list,form</field>
     </record>
-
     <record id="view_gl_cr_queue_list" model="ir.ui.view">
         <field name="name">gl.cleverreach.event.queue.list</field>
         <field name="model">gl.cleverreach.event.queue</field>
@@ -328,7 +306,6 @@
             </list>
         </field>
     </record>
-
     <record id="view_gl_cr_queue_form" model="ir.ui.view">
         <field name="name">gl.cleverreach.event.queue.form</field>
         <field name="model">gl.cleverreach.event.queue</field>
@@ -352,13 +329,11 @@
             </form>
         </field>
     </record>
-
     <record id="action_gl_cr_queue" model="ir.actions.act_window">
         <field name="name">Spontane Newsletter</field>
         <field name="res_model">gl.cleverreach.event.queue</field>
         <field name="view_mode">list,form</field>
     </record>
-
     <record id="view_gl_cr_job_list" model="ir.ui.view">
         <field name="name">gl.cleverreach.newsletter.job.list</field>
         <field name="model">gl.cleverreach.newsletter.job</field>
@@ -371,11 +346,11 @@
                 <field name="html_manually_edited" optional="hide"/>
                 <button name="action_preview" type="object" string="Voransicht" class="btn-secondary" invisible="state == 'placeholder'"/>
                 <button name="action_open_html_editor" type="object" string="HTML editieren" class="btn-secondary" invisible="state == 'placeholder'"/>
-                <button name="action_send_now" type="object" string="Sofort senden" class="btn-primary" invisible="state in ['sent', 'placeholder', 'blocked']"/>
+                <button name="action_send_now" type="object" string="Sofort senden" class="btn-primary" invisible="not send_allowed or (state in ['sent', 'placeholder', 'blocked'])"/>
+                <field name="send_allowed" column_invisible="1"/>
             </list>
         </field>
     </record>
-
     <record id="view_gl_cr_job_form" model="ir.ui.view">
         <field name="name">gl.cleverreach.newsletter.job.form</field>
         <field name="model">gl.cleverreach.newsletter.job</field>
@@ -383,10 +358,10 @@
             <form string="Newsletter-Auftrag">
                 <header>
                     <button name="action_preview" type="object" string="Voransicht" class="btn-secondary" invisible="state == 'placeholder'"/>
-                    <button name="action_render_and_schedule" type="object" string="Neu rendern &amp; planen" class="btn-secondary" invisible="state == 'placeholder'"/>
+                    <button name="action_render_and_schedule" type="object" string="Neu rendern &amp; planen" class="btn-secondary" invisible="not send_allowed or (state == 'placeholder')"/>
                     <button name="action_reset_manual_html" type="object" string="Manuelle HTML-Änderung verwerfen" class="btn-secondary" invisible="not html_manually_edited"/>
-                    <button name="action_push_to_cleverreach" type="object" string="An CleverReach vorbereiten" class="btn-secondary" invisible="state in ['placeholder', 'blocked']"/>
-                    <button name="action_send_now" type="object" string="Sofort versenden" class="btn-primary" invisible="state in ['sent', 'placeholder', 'blocked']"/>
+                    <button name="action_push_to_cleverreach" type="object" string="An CleverReach vorbereiten" class="btn-secondary" invisible="not send_allowed or (state in ['placeholder', 'blocked'])"/>
+                    <button name="action_send_now" type="object" string="Sofort versenden" class="btn-primary" invisible="not send_allowed or (state in ['sent', 'placeholder', 'blocked'])"/>
                     <button name="action_open_calendar_event" type="object" string="Kalendereintrag öffnen" class="btn-secondary"/>
                     <field name="state" widget="statusbar" statusbar_visible="placeholder,draft,ready,scheduled,blocked,sent,error"/>
                 </header>
@@ -405,7 +380,7 @@
                         <group>
                             <field name="scheduled_datetime"/>
                             <field name="sent_datetime" readonly="1"/>
-                            <field name="group_id"/>
+                            <field name="group_id" readonly="test_recipient_only"/>
                             <field name="cleverreach_mailing_id" readonly="1"/>
                             <field name="calendar_event_id" readonly="1"/>
                         </group>
@@ -426,25 +401,24 @@
                             <field name="cleverreach_response" nolabel="1" readonly="1" widget="text"/>
                         </page>
                     </notebook>
+                    <field name="send_allowed" invisible="1"/>
+                    <field name="test_recipient_only" invisible="1"/>
                 </sheet>
             </form>
         </field>
     </record>
-
     <record id="action_gl_cr_job" model="ir.actions.act_window">
         <field name="name">Planungsübersicht</field>
         <field name="res_model">gl.cleverreach.newsletter.job</field>
         <field name="view_mode">list,form</field>
         <field name="domain">[("planning_visible", "=", True)]</field>
     </record>
-
     <record id="action_gl_cr_job_refresh" model="ir.actions.server">
         <field name="name">Planungsübersicht</field>
         <field name="model_id" ref="model_gl_cleverreach_newsletter_config"/>
         <field name="state">code</field>
         <field name="code">action = model.action_open_global_planning_overview()</field>
     </record>
-
     <record id="view_gl_cr_single_event_wizard_form" model="ir.ui.view">
         <field name="name">gl.cleverreach.single.event.wizard.form</field>
         <field name="model">gl.cleverreach.single.event.wizard</field>
@@ -452,14 +426,15 @@
             <form string="Manueller Konzert-Newsletter">
                 <header>
                     <button name="action_generate_preview" type="object" string="Vorschau erzeugen" class="btn-secondary"/>
-                    <button name="action_send_newsletter" type="object" string="Abschicken" class="btn-primary" confirm="Diesen Newsletter jetzt sofort über CleverReach abschicken?"/>
+                    <button name="action_send_newsletter" type="object" string="Abschicken" class="btn-primary" confirm="Diesen Newsletter jetzt sofort über CleverReach abschicken?" invisible="not send_allowed"/>
                 </header>
                 <sheet>
+                    <div class="alert alert-warning" role="alert" invisible="send_allowed">Versand gesperrt. Vorschau ist weiterhin möglich. Freigabe in den zentralen Einstellungen.</div>
                     <group>
                         <group>
-                            <field name="config_id"/>
+                            <field name="config_id" readonly="1" options="{'no_open': True, 'no_create': True}"/>
                             <field name="event_id"/>
-                            <field name="recipient_group_id" domain="[('config_id', '=', config_id)]"/>
+                            <field name="recipient_group_id" domain="[('config_id', '=', config_id)]" readonly="test_recipient_only" options="{'no_create': True, 'no_open': True}"/>
                             <field name="generated_with_ai" readonly="1"/>
                         </group>
                         <group>
@@ -477,47 +452,42 @@
                             <field name="error_message" nolabel="1" readonly="1"/>
                         </page>
                     </notebook>
+                    <field name="send_allowed" invisible="1"/>
+                    <field name="test_recipient_only" invisible="1"/>
                 </sheet>
             </form>
         </field>
     </record>
-
     <record id="action_gl_cr_single_event_wizard" model="ir.actions.act_window">
         <field name="name">Manueller Konzert-Newsletter</field>
         <field name="res_model">gl.cleverreach.single.event.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
     </record>
-
-
     <record id="action_gl_cr_config_biweekly_menu" model="ir.actions.server">
         <field name="name">2-wöchiger Newsletter</field>
         <field name="model_id" ref="model_gl_cleverreach_newsletter_config"/>
         <field name="state">code</field>
         <field name="code">action = model.action_open_global_biweekly_settings()</field>
     </record>
-
     <record id="action_gl_cr_config_weekly_menu" model="ir.actions.server">
         <field name="name">Diese Woche bei Groundlift</field>
         <field name="model_id" ref="model_gl_cleverreach_newsletter_config"/>
         <field name="state">code</field>
         <field name="code">action = model.action_open_global_weekly_settings()</field>
     </record>
-
     <record id="action_gl_cr_config_spontaneous_menu" model="ir.actions.server">
         <field name="name">Spontane Newsletter</field>
         <field name="model_id" ref="model_gl_cleverreach_newsletter_config"/>
         <field name="state">code</field>
         <field name="code">action = model.action_open_global_spontaneous_settings()</field>
     </record>
-
     <record id="action_gl_cr_config_settings_menu" model="ir.actions.server">
         <field name="name">Einstellungen</field>
         <field name="model_id" ref="model_gl_cleverreach_newsletter_config"/>
         <field name="state">code</field>
         <field name="code">action = model.action_open_global_settings()</field>
     </record>
-
     <menuitem id="menu_gl_cr_root" name="CleverReach Newsletter" sequence="60" groups="base.group_system"/>
     <menuitem id="menu_gl_cr_biweekly" name="2-wöchiger Newsletter" parent="menu_gl_cr_root" action="action_gl_cr_config_biweekly_menu" sequence="10" groups="base.group_system"/>
     <menuitem id="menu_gl_cr_weekly" name="Diese Woche bei Groundlift" parent="menu_gl_cr_root" action="action_gl_cr_config_weekly_menu" sequence="20" groups="base.group_system"/>
