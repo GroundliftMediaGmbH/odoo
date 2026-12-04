@@ -93,6 +93,7 @@
                             <field name="spontaneous_send_minute"/>
                             <field name="spontaneous_next_due_date"/>
                             <field name="spontaneous_interval_days"/>
+                            <div class="text-muted">Maximal ein offener Newsletter. Nicht versendete Newsletter und ihre Warteschlange verfallen nach 7 Tagen.</div>
                         </group>
                     </group>
                     <group string="Manueller Konzert-Newsletter">
@@ -239,13 +240,14 @@
                     <separator string="Voransicht"/>
                     <field name="spontaneous_preview_html" nolabel="1" readonly="1" widget="html"/>
                     <separator string="Warteschlange"/>
+                    <div class="text-muted">Neue Veranstaltungen werden in einem einzigen offenen Newsletter gesammelt. Nach 7 Tagen ohne Versand wird dieser automatisch gelöscht.</div>
                     <field name="queue_ids" nolabel="1" readonly="1">
                         <list string="Spontane Event-Warteschlange" create="0" edit="0" delete="0">
                             <field name="announced_date"/>
                             <field name="event_id"/>
                             <field name="state"/>
                             <field name="newsletter_id"/>
-                            <button name="action_send_now" type="object" string="Sofort senden" class="btn-primary" column_invisible="not parent.active or not parent.spontaneous_enabled or (parent.test_recipient_only and not parent.test_group_available)" confirm="Diesen Event-Newsletter sofort versenden?"/>
+                            <button name="action_send_now" type="object" string="Sofort senden" class="btn-primary" column_invisible="not parent.active or not parent.spontaneous_enabled or (parent.test_recipient_only and not parent.test_group_available)" invisible="state != 'pending'" confirm="Diesen Event-Newsletter sofort versenden?"/>
                         </list>
                     </field>
                 </sheet>

@@ -58,5 +58,15 @@ def reset_delivery_safety(env):
     params.set_param(RELEASE_PARAMETER, RELEASE_REVISION)
 
 
+def install_spontaneous_unique_index(env):
+    # The migration deletes legacy rows before creating this partial index.
+    # Sent history is intentionally excluded from the one-open-job rule.
+    env.flush_all()
+    env.cr.execute("""CREATE UNIQUE INDEX IF NOT EXISTS gl_cr_one_open_spontaneous
+                      ON gl_cleverreach_newsletter_job (config_id)
+                      WHERE newsletter_type = 'new_events' AND state != 'sent'""")
+
+
 def post_init_hook(env):
     reset_delivery_safety(env)
+    install_spontaneous_unique_index(env)
