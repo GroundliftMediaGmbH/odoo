@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_config_user,consume config user,model_gl_consume_config,stock.group_stock_user,1,0,0,0
+access_config_manager,consume config manager,model_gl_consume_config,stock.group_stock_manager,1,1,1,0
+access_event_user,consume event user,model_gl_consume_event,stock.group_stock_user,1,0,0,0
+access_event_manager,consume event manager,model_gl_consume_event,stock.group_stock_manager,1,1,1,0
+access_line_user,consume line user,model_gl_consume_line,stock.group_stock_user,1,0,0,0
+access_log_user,consume log user,model_gl_consume_log,stock.group_stock_user,1,0,0,0
