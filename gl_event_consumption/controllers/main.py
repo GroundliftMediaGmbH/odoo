@@ -1,7 +1,21 @@
+import logging
 from odoo import http
 from odoo.http import request
-from odoo.exceptions import UserError, AccessError
+from odoo.exceptions import UserError, AccessError, ValidationError
 from ..models.consumption import require_operator
+
+_logger = logging.getLogger(__name__)
+
+
+def _positive_id(value, label):
+    """Reject missing, non-numeric and non-positive required record IDs."""
+    try:
+        result = int(value)
+        if result <= 0 or result > 2147483647:
+            raise ValueError()
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise UserError('%s fehlt oder ist ungültig. Bitte die Seite neu öffnen.' % label) from exc
+    return result
 
 
 class Consumption(http.Controller):
@@ -13,8 +27,8 @@ class Consumption(http.Controller):
             event=request.env['gl.consume.event'].browse(event_id).exists()
             if not event: return request.not_found()
             event._check_operator()
-        try: pos_id=int(pos_id)
-        except (ValueError,TypeError): pos_id=0
+        try: pos_id=_positive_id(pos_id, 'Kasse')
+        except UserError: pos_id=0
         # Use the canonical Odoo 19 backend URL. Managers return directly to
         # the native event list, rather than to a potentially remembered URL action.
         backend_url = '/odoo'
@@ -30,14 +44,14 @@ class Consumption(http.Controller):
 
     @staticmethod
     def _event(event_id):
-        e=request.env['gl.consume.event'].browse(int(event_id)).exists()
+        e=request.env['gl.consume.event'].browse(_positive_id(event_id, 'Strichliste')).exists()
         if not e: raise UserError('Strichliste nicht gefunden.')
         e._check_operator()
         return e
 
     @staticmethod
     def _config(config_id):
-        config=request.env['gl.consume.config'].browse(int(config_id)).exists()
+        config=request.env['gl.consume.config'].browse(_positive_id(config_id, 'Kassenkonfiguration')).exists()
         if not config or config not in Consumption._configs(): raise AccessError('Kasse nicht freigegeben.')
         return config
 
@@ -61,15 +75,20 @@ class Consumption(http.Controller):
                         events.append({'id':e.id,'name':e.name,'state':e.state,'config':e.config_id.id})
                     data={'configs':[{'id':c.id,'name':c.name,'pos':c.pos_id.id} for c in configs],'events':events,'currency':env.company.currency_id.name}
                 elif op in ('catalog','status','tap','finish'):
-                    e=self._event(kw['event']) if kw.get('event') and kw['event']!='0' else False
-                    if op in ('status','tap','finish') and not e: raise UserError('Strichliste fehlt.')
+                    # Legacy clients sent NaN for the absent event on the internal catalog.
+                    # Only the read-only catalog accepts that optional sentinel.
+                    event_arg = kw.get('event')
+                    if op == 'catalog' and event_arg in (None, '', '0', 'NaN'):
+                        e = False
+                    else:
+                        e = self._event(event_arg)
                     if op=='tap':
-                        product=env['product.product'].browse(int(kw['product'])).exists()
+                        product=env['product.product'].browse(_positive_id(kw.get('product'), 'Produkt')).exists()
                         if not product: raise UserError('Produkt nicht gefunden.')
                         e._tap(product,int(kw['delta']),kw['token'])
                     if op=='finish': e.action_close()
                     if op=='catalog':
-                        c=e.config_id if e else self._config(kw['config'])
+                        c=e.config_id if e else self._config(kw.get('config'))
                         products=[]
                         if not e or e.state=='open':
                             allowed=c._products()
@@ -81,10 +100,13 @@ class Consumption(http.Controller):
                         data={'products':products,'categories':[{'id':cat.id,'name':cat.name,'color':cat.color if 'color' in cat._fields else 0} for cat in cats], 'event':self._event_data(e) if e else None,'pos':c.pos_id.id}
                     else: data={'event':self._event_data(e)}
                 elif op=='take':
-                    c=self._config(kw['config']); p=env['product.product'].browse(int(kw['product'])).exists()
+                    c=self._config(kw.get('config')); p=env['product.product'].browse(_positive_id(kw.get('product'), 'Produkt')).exists()
                     if not p: raise UserError('Produkt nicht gefunden.')
                     log=c._take(p,kw['token']); data={'message':'1 %s aus Bestand entfernt'%log.product_id.display_name}
                 else: raise UserError('Unbekannte Aktion.')
             return request.make_json_response({'ok':True,**data},headers=[('Cache-Control','no-store')])
-        except (UserError,AccessError,ValueError,KeyError) as exc:
+        except (UserError, AccessError, ValidationError) as exc:
             return request.make_json_response({'ok':False,'error':str(exc)},headers=[('Cache-Control','no-store')])
+        except (ValueError, KeyError, TypeError):
+            _logger.exception('Ungültige Strichlisten-Anfrage: %s', op)
+            return request.make_json_response({'ok':False,'error':'Die Eingabe konnte nicht verarbeitet werden. Es wurde nichts gebucht. Bitte die Seite neu laden und die Auswahl prüfen.'},headers=[('Cache-Control','no-store')])

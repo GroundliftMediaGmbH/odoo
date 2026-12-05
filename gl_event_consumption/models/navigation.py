@@ -4,8 +4,8 @@ from odoo import models
 from odoo.http import request
 
 _logger=logging.getLogger(__name__)
-_ASSET=b'<script defer="defer" src="/gl_event_consumption/static/src/navigation.js?v=1"></script>'
-_STYLE=b'<link rel="stylesheet" href="/gl_event_consumption/static/src/navigation.css?v=1"/>'
+_ASSET=b'<script defer="defer" src="/gl_event_consumption/static/src/navigation.js?v=3"></script>'
+_STYLE=b'<link rel="stylesheet" href="/gl_event_consumption/static/src/navigation.css?v=3"/>'
 
 class IrHttp(models.AbstractModel):
     _inherit='ir.http'

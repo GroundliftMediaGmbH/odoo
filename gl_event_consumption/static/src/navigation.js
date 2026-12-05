@@ -12,7 +12,46 @@
         // New same-origin tab preserves the current POS order, PIN state and local data.
         if (pos) { a.target = 'gl-consume-pos-' + pos[1]; a.rel = 'opener'; }
         document.body.append(a);
-        if (prep) { a.classList.add('gl-consume-prep'); return; }
+        if (prep) {
+            // Keep the OWL root untouched; position the controls in a measured
+            // free header gap instead of hard-coding x=300px. On narrow screens
+            // both shortcuts share a compact dock, not two overlapping overlays.
+            a.classList.add('gl-consume-prep');
+            const dock = document.createElement('nav');
+            dock.id = 'gl-consume-prep-dock';
+            dock.setAttribute('aria-label', 'Sudhaus Navigation');
+            dock.append(a); document.body.append(dock);
+            let scheduled = false;
+            const stageText = /^(to prepare|completed|zuzubereiten|in vorbereitung|vorzubereiten|fertig|abgeschlossen|erledigt|in bearbeitung)(?:\s*\d+)?$/i;
+            function layout() {
+                scheduled = false;
+                const music = document.getElementById('gl-sudhaus-music-navigation');
+                // The old music module also appends its own link outside OWL.
+                // Keep its ID, link, and event handlers; coordinate both controls.
+                if (music && music.parentElement !== dock) dock.prepend(music);
+                const candidates = [...document.querySelectorAll('button,a,[role=button],span,div')].filter(el => {
+                    if (dock.contains(el) || el.contains(dock) || el.children.length > 4) return false;
+                    const r = el.getBoundingClientRect();
+                    return r.width > 0 && r.height > 0 && r.top >= 0 && r.top < 90 && r.bottom <= 120 && stageText.test(el.textContent.trim().replace(/\s+/g,' '));
+                });
+                const tabs = candidates.map(el => el.closest('button,a,[role=button]') || el).map(el=>el.getBoundingClientRect());
+                const first = tabs.sort((x,y)=>x.left-y.left)[0];
+                // Determine the right edge of the sidebar toggle from real controls.
+                const leftControls = [...document.querySelectorAll('button,a,[role=button]')].filter(el=>!dock.contains(el)).map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0&&r.left<100&&r.top>=0&&r.top<75&&r.bottom<=120&&r.right<180);
+                const left = Math.max(12,...leftControls.map(r=>r.right+12),96);
+                const width = dock.scrollWidth;
+                const fits = first && first.left-left >= width+12 && first.height>=20;
+                dock.classList.toggle('gl-prep-in-header',Boolean(fits));
+                if(fits){
+                    dock.style.left=`${left}px`;
+                    dock.style.top=`${Math.max(4,first.top+(first.height-dock.offsetHeight)/2)}px`;
+                }else{dock.style.removeProperty('left');dock.style.removeProperty('top');}
+                dock.hidden = Boolean(document.querySelector('.modal.show, .o_dialog:not(.d-none)'));
+            }
+            function schedulePrep(){if(!scheduled){scheduled=true;requestAnimationFrame(layout);}}
+            new MutationObserver(records=>{if(records.some(r=>!dock.contains(r.target)))schedulePrep();}).observe(document.body,{childList:true,subtree:true,characterData:true});
+            addEventListener('resize',schedulePrep);schedulePrep();return;
+        }
         let pending = false;
         function place() {
             pending = false;

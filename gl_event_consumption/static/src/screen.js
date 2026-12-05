@@ -2,7 +2,8 @@
  'use strict';
  const root=document.getElementById('gl-consume'); if(!root)return;
  const $=id=>document.getElementById(id);
- const mode=root.dataset.mode, eventId=Number(root.dataset.event), posFromUrl=Number(root.dataset.pos);
+ const positiveId=value=>{const n=Number(value);return Number.isSafeInteger(n)&&n>0?n:0;};
+ const mode=root.dataset.mode, eventId=mode==='event'?positiveId(root.dataset.event):0, posFromUrl=positiveId(root.dataset.pos);
  let config=0,pos=posFromUrl,products=[],categories=[],event=null,category=0,currency='EUR',busy=false,toastTimer, pending=null;
  const money=v=>new Intl.NumberFormat('de-DE',{style:'currency',currency}).format(v||0);
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -41,8 +42,8 @@
   }
   $('config').disabled=busy||!!pending||mode==='event';
  }
- async function catalog(){const d=await api('catalog',{event:eventId,config});products=d.products;categories=d.categories;event=d.event;pos=d.pos;render();}
- async function change(product,delta){if(busy||pending)return;pending={op:mode==='internal'?'take':'tap',args:{config,event:eventId,product,delta,token:nonce()}};savePending();await commit();}
+ async function catalog(){const d=await api('catalog',mode==='event'?{event:eventId}:{config});products=d.products;categories=d.categories;event=d.event;pos=d.pos;render();}
+ async function change(product,delta){if(busy||pending)return;pending={op:mode==='internal'?'take':'tap',args:mode==='internal'?{config,product,token:nonce()}:{event:eventId,product,delta,token:nonce()}};savePending();await commit();}
  async function commit(){
   if(busy||!pending)return;busy=true;render();status('Buchung läuft …');
   const current=pending;
@@ -51,13 +52,13 @@
   finally{busy=false;render();}
  }
  $('search').addEventListener('input',render);
- $('config').addEventListener('change',async()=>{if(busy||pending)return;config=Number($('config').value);category=0;busy=true;render();try{await catalog();status('');}catch(e){status(e.message,true);products=[];}finally{busy=false;render();}});
+ $('config').addEventListener('change',async()=>{if(busy||pending)return;config=positiveId($('config').value);category=0;busy=true;render();try{await catalog();status('');}catch(e){status(e.message,true);products=[];}finally{busy=false;render();}});
  $('finish').addEventListener('click',async()=>{if(busy||pending||!event||!confirm('Veranstaltung verbindlich abschließen und Lagerabgang buchen?'))return;busy=true;render();try{const d=await api('finish',{event:eventId});event=d.event;status('Abgeschlossen. Rechnungsübernahme im Projekt möglich.');}catch(e){status(e.message,true);}finally{busy=false;render();}});
  $('cash').addEventListener('click',()=>{if(pending||busy){status('Bitte Buchung zuerst abschließen.',true);return;}try{if(window.opener&&!window.opener.closed&&window.opener.location.origin===location.origin&&/^\/pos\/ui\//.test(window.opener.location.pathname)){window.opener.focus();window.close();return;}}catch(e){}const target=posFromUrl||pos;if(target)location.assign('/pos/ui/'+target);else status('Bitte zuerst eine Kassenkonfiguration auswählen.',true);});
  addEventListener('beforeunload',e=>{if(pending||busy){e.preventDefault();e.returnValue='';}});
  // Status only: no re-render on every poll unless the actual quantities/state changed.
  setInterval(async()=>{if(mode!=='event'||busy||pending||!event||event.state!=='open'||document.hidden)return;try{const snapshot=event;const d=await api('status',{event:eventId});if(!busy&&!pending&&event===snapshot&&JSON.stringify(d.event)!==JSON.stringify(event)){event=d.event;render();}}catch(e){status('Synchronisation: '+e.message,true);}},4000);
- async function start(){try{const d=await api('init');currency=d.currency;const selected=d.configs.find(c=>c.pos===posFromUrl)||d.configs[0];pos=selected?.pos||posFromUrl;config=selected?.id||0;
+ async function start(){try{if(mode==='event'&&!eventId)throw new Error('Strichliste fehlt. Bitte über die Veranstaltungsübersicht öffnen.');const d=await api('init');currency=d.currency;const selected=d.configs.find(c=>c.pos===posFromUrl)||d.configs[0];pos=selected?.pos||posFromUrl;config=selected?.id||0;
   if(mode==='choose'){$('choose').hidden=false;$('choose').append(node('h1','Digitale Strichlisten'),node('p','Im Projekt aktivierte Veranstaltungen'));for(const e of d.events){const a=node('a',e.name+' · '+(e.state==='open'?'Laufend':'Abgeschlossen'),'event-card');a.href='/gl-consume/event/'+e.id+(posFromUrl?'?pos_id='+posFromUrl:'');$('choose').append(a);}if(!d.events.length)$('choose').append(node('p','Noch keine aktive Strichliste. Im Odoo-Projekt eine Strichliste einrichten.'));return;}
   if(!config&&mode==='internal'){status('Noch keine Kassenkonfiguration eingerichtet.',true);return;}
   for(const c of d.configs){const o=node('option',c.name);o.value=c.id;$('config').append(o);}

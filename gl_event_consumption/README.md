@@ -1,6 +1,12 @@
 # GROUNDLIFT Strichliste & Eigenverbrauch – Odoo 19 SH
 
-Version 19.0.1.0.1. Neues Add-on `gl_event_consumption`. Keine bestehenden Dateien ersetzen. Grundlage: Archiv `odoo-main-production (4).zip`, 53 Manifeste; Inventar 19.0.1.1.0 und Hintergrundmusik 19.0.1.0.9.
+Version 19.0.1.0.2. Neues Add-on `gl_event_consumption`. Keine bestehenden Dateien ersetzen. Grundlage: Archiv `odoo-main-production (4).zip`, 53 Manifeste; Inventar 19.0.1.1.0 und Hintergrundmusik 19.0.1.0.9.
+
+## Update 19.0.1.0.2 – Produktliste / NaN
+
+- Fehlende optionale IDs werden im QWeb und JavaScript als 0 dargestellt. Bei interner Entnahme wird keine Veranstaltungs-ID gesendet; bei Veranstaltung ist eine positive ID zwingend.
+- Der lesende Katalog toleriert den alten optionalen Wert `NaN`; schreibende Veranstaltungsaktionen akzeptieren ihn nicht. Kassen- und Produkt-IDs werden validiert.
+- Cache-Version des JavaScript erhöht. Modul aktualisieren, Browser neu laden und interne Entnahme ohne URL-Parameter sowie Veranstaltungsansicht testen. Keine Änderung der Lager-, Rechnungs- oder Rechte-Logik.
 
 ## Update 19.0.1.0.1 – Backend-Navigation
 
@@ -33,7 +39,7 @@ Jede Mengenänderung wird sofort serverseitig gespeichert, mit Datum, Benutzer u
 - Brutto: gerundete Brutto-Einzelpreise × Menge; USt ist darin enthalten. Für einfachen steuerexklusiven Prozentsteuersatz nutzt die App den vorhandenen `gl_pos_fixed_gross_v1`-Mechanismus mit präzisem nativen Netto-`price_unit`. Keine neue globale Steuerberechnung.
 - Pauschale: tatsächlicher Netto-/Brutto-Warenwert, Wareneinsatz und vereinbarte Pauschale bleiben im Projekt; keine Rechnungsposition aus der Strichliste. Pauschale muss im bestehenden Angebot enthalten sein.
 
-Angebot bestätigen und Rechnung regulär aus dem Auftrag **im Entwurf** erzeugen. In Strichliste den Entwurf wählen (bei genau einem passenden Entwurf wird er automatisch gefunden), dann **In Rechnung übernehmen**. Es werden eine Abschnittsüberschrift und einzelne Getränkepositionen mit ihren Steuern hinzugefügt. Die Rechnungspositionen werden direkt im Entwurf erstellt (nicht als neue Auftragspositionen), weil der Lagerabgang bereits beim Abschluss erfolgte; dadurch keine zweite Lieferung. Bestehende Positionen bleiben bestehen. Die App prüft die tatsächliche Zunahme von Netto- oder Bruttosumme auf Cent-Übereinstimmung; bei Abweichung keine Übernahme. Kein automatisches Buchen, Bezahlen oder Versenden. Standardsteuern: keine Steuer oder ein einfacher Prozentsteuersatz; komplexe Steuerkonstellationen bzw. geänderte Steuern erfordern manuelle Abrechnung. Bereits im Angebot enthaltene Getränke nicht erneut übernehmen. Verbrauchspositionen werden nicht als zusätzliche Verkaufsauftragspositionen/verkaufte Menge auf dem Angebot geführt. Nach Übernahme bleibt die Verknüpfung auch bei manueller Rechnungsänderung erhalten; nachträgliche Änderungen/Storno/Rechnungsneuanlage sind bewusst manuell. Keine zweite Übernahme per Button. Buchhaltung muss Kontierung und Rechnungsbericht testen.
+Angebot bestätigen und Rechnung regulär aus dem Auftrag **im Entwurf** erzeugen. In Strichliste den Entwurf wählen (bei genau einem passenden Entwurf wird er automatisch gefunden), dann **In Rechnung übernehmen**. Es werden eine Abschnittsüberschrift und einzelne Getränkepositionen mit ihren Steuern hinzugefügt. Die Rechnungspositionen werden direkt im Entwurf erstellt (nicht als neue Auftragspositionen), weil der Lagerabgang bereits beim Abschluss erfolgte; dadurch keine zweite Lieferung. Bestehende Positionen bleiben bestehen. Die App prüft die tatsächliche Zunahme von Netto- oder Bruttosumme auf Cent-Übereinstimmung; bei Abweichung keine Übernahme. Kein automatisches Buchen, Bezahlen oder Versenden. Seit 19.0.1.0.3 wird der passende Rechnungspreis mit der nativen Odoo-Steuerberechnung ermittelt, auch bei Steuergruppen und eingeschlossenen Steuern. Für einen einzigen wirksamen Prozentsteuersatz kann die GROUNDLIFT-Bruttorundung gezielt auch bei einer Steuergruppe oder Basisbeeinflussung greifen. Mehrere wirksame Steuern verwenden die native Rundung; verbleibende Abweichungen werden mit Produkt, Steuer und Soll-/Istbetrag gemeldet, ohne den Entwurf zu ändern. Alte Steuer-Snapshots bleiben lesbar, enthalten aber noch keine Historie der einzelnen Gruppen-Untersteuern. Neue Snapshots speichern auch diese Daten. Bereits im Angebot enthaltene Getränke nicht erneut übernehmen. Verbrauchspositionen werden nicht als zusätzliche Verkaufsauftragspositionen/verkaufte Menge auf dem Angebot geführt. Nach Übernahme bleibt die Verknüpfung auch bei manueller Rechnungsänderung erhalten; nachträgliche Änderungen/Storno/Rechnungsneuanlage sind bewusst manuell. Keine zweite Übernahme per Button. Buchhaltung muss Kontierung und Rechnungsbericht testen.
 
 ### Interner Verbrauch
 
@@ -60,3 +66,11 @@ Monatliche Auswertung: Strichliste → Eigenverbrauch pro Monat; nach Monat (Eur
 ## Prüfstatus
 
 Statisch geprüft: Python-AST, XML, Manifest-Dateien und ACL-CSV, JavaScript-Syntax. Odoo-Integrationstests für Entnahme/UUID und Strichliste/Pauschalenabschluss sind enthalten, aber **nicht ausgeführt**: kein laufendes Odoo-19-SH-/Enterprise-System in der Arbeitsumgebung. Die neue App darf erst nach obiger Staging-Abnahme in Produktion eingesetzt werden.
+
+## Update 19.0.1.0.3
+
+- Steuerprüfung und Rechnungsübernahme korrigiert, bisherige Strichlisten bleiben unverändert. Keine erneute Lagerbuchung bei der Rechnungsübernahme. Keine Änderung der anderen Add-ons oder ihrer Steuereinstellungen. Ein neuer, ausschließlich für markierte Strichlisten-Rechnungspositionen verwendeter Rundungsschlüssel ergänzt den bisherigen GL-POS-Schlüssel. Nicht exakt darstellbare Steuer-/Rundungskonstellationen bleiben aus Sicherheitsgründen gesperrt, jetzt mit konkreter Fehlermeldung.
+- Standalone-Hintergrundmusik und Backend-Musikansicht: formatierter Link im Stil der jeweiligen sekundären Buttons. Küchendisplay: gemessene freie Headerfläche; bei zu wenig Platz kompakte gemeinsame Navigationsleiste unten rechts (kann auf sehr kleinen Displays einen Teil des Inhalts überlagern). Bestehender Musiklink wird, sofern vorhanden, gemeinsam platziert. Keine Änderung des OWL-Roots oder der Bestellkarten.
+- Strichliste: einheitliche Touch-Buttons, aktiver Menüpunkt, besser lesbare Meldungen, keine rohen Python-Eingabefehler. Cacheversion erhöht.
+- Staging-Test: abgeschlossene Strichliste mit 3 × Helles à 4,50 EUR erneut in den bisherigen Rechnungsentwurf übernehmen. Bruttomehrbetrag 13,50 EUR bzw. Nettomehrbetrag 11,34 EUR. Kein zweiter Lagerabgang. Teste zusätzlich die native POS-Rechnung sowie Küche/Musik bei voller Belegung und auf den tatsächlichen Tablets.
+- Neue Odoo-Integrationstests für Steuerberechnung und Rundung sind enthalten. Sie wurden mangels laufendem Odoo-System nicht ausgeführt.

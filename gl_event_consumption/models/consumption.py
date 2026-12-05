@@ -1,10 +1,12 @@
 from collections import defaultdict
+from math import isfinite
 from datetime import datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 from odoo import api, fields, models, Command
 from odoo.exceptions import UserError, AccessError, ValidationError
 from odoo.tools.float_utils import float_round
+from .event_tax import EVENT_GROSS_KEY
 
 
 def require_operator(env):
@@ -25,8 +27,66 @@ def token_check(token):
         raise ValidationError('Ungültige Buchungskennung.') from exc
 
 
-def tax_signature(taxes):
+def _legacy_tax_signature(taxes):
     return [[t.id,t.amount,t.amount_type,t.price_include,t.include_base_amount,t.has_negative_factor] for t in taxes.sorted('id')]
+
+
+def tax_signature(taxes):
+    # New rows also freeze the children of tax groups and their order. Old rows
+    # keep their original snapshot format; no data migration or reset.
+    return {'version': 2, 'taxes': _legacy_tax_signature(taxes),
+            'effective': [[t.id,t.amount,t.amount_type,t.price_include,t.include_base_amount,
+                           t.has_negative_factor,t.sequence,t.is_base_affected]
+                          for t in taxes.flatten_taxes_hierarchy()]}
+
+
+def tax_signature_matches(taxes, saved):
+    return (_legacy_tax_signature(taxes) if isinstance(saved, list) else tax_signature(taxes)) == saved
+
+
+
+def invoice_unit_price(taxes, product, currency, mode, net_unit, gross_unit):
+    """Find the native invoice input for the frozen target unit amount.
+
+    Odoo's normal tax engine handles included/excluded, groups, division,
+    fixed and cascading taxes. The usual tax functions are affine in price;
+    check the result rather than assuming a tax rate or dropping any tax.
+    Only the existing GL simple-tax case uses its fixed-gross computation key.
+    """
+    target = gross_unit if mode == 'gross' else net_unit
+    if not taxes:
+        return target, {}
+    key = 'total_included' if mode == 'gross' else 'total_excluded'
+    def evaluate(price):
+        return taxes._get_tax_details(
+            price, 1.0, precision_rounding=currency.rounding,
+            rounding_method='round_globally', product=product,
+            special_mode=False, product_uom=product.uom_id,
+        )[key]
+    # Use two well-separated inputs to reduce floating-point cancellation.
+    base, high = evaluate(0.0), evaluate(100.0)
+    slope = (high - base) / 100.0
+    if not all(isfinite(x) for x in (base, high, slope)) or abs(slope) < 1e-10:
+        raise ValueError('Der Steuerbetrag lässt keine eindeutige Preisberechnung zu.')
+    price = (target - base) / slope
+    if not isfinite(price) or price < -1e-8:
+        raise ValueError('Der gespeicherte Preis liegt unter dem durch die Steuern erforderlichen Mindestbetrag.')
+    price = max(0.0, price)
+    calculated = evaluate(price)
+    if not isfinite(calculated) or abs(calculated - target) > 1e-6:
+        raise ValueError('Die Odoo-Steuerberechnung kann den gespeicherten Einzelpreis nicht exakt abbilden.')
+    extra = {}
+    if (mode == 'gross' and len(taxes) == 1 and taxes.amount_type == 'percent'
+            and taxes.amount >= 0 and not taxes.price_include
+            and not taxes.include_base_amount and not taxes.has_negative_factor):
+        extra = {'computation_key': 'gl_pos_fixed_gross_v1'}
+    elif mode == 'gross':
+        leaf = taxes.flatten_taxes_hierarchy()
+        if (len(leaf) == 1 and leaf.amount_type == 'percent' and leaf.amount >= 0
+                and not leaf.price_include and not leaf.has_negative_factor
+                and abs(price * (1 + leaf.amount / 100) - target) <= 0.00001):
+            extra = {'computation_key': EVENT_GROSS_KEY}
+    return price, extra
 
 
 class Settings(models.Model):
@@ -283,12 +343,19 @@ class Event(models.Model):
 
     def action_transfer(self):
         require_manager(self.env); self._check_operator(); self._lock()
-        if self.state!='closed' or self.mode=='flat' or self.invoice_id: raise UserError('Keine übertragbare Strichliste oder bereits übertragen.')
-        order=self.order_id; order.check_access('read')
+        if self.invoice_id:
+            raise UserError('Diese Strichliste wurde bereits in die Rechnung %s übernommen. Eine zweite Übernahme ist nicht möglich.' % self.invoice_id.display_name)
+        if self.state != 'closed':
+            raise UserError('Bitte zuerst die Veranstaltung abschließen. Erst danach kann die Strichliste in die Rechnung übernommen werden.')
+        if self.mode == 'flat':
+            raise UserError('Bei einer Getränkepauschale wird der Verbrauch nur intern gespeichert. Es werden keine zusätzlichen Getränke berechnet.')
+        order=self.order_id
+        if not order: raise UserError('Bitte zuerst das zugehörige Angebot bzw. den Verkaufsauftrag in der Strichliste hinterlegen.')
+        order.check_access('read')
         inv=self.target_invoice_id
         if not inv:
             choices=order.invoice_ids.filtered(lambda m:m.state=='draft' and m.move_type=='out_invoice')
-            if len(choices)!=1: raise UserError('Bitte zuerst aus dem Auftrag eine Rechnung im Entwurf erstellen und hier auswählen.')
+            if len(choices)!=1: raise UserError('Für den Auftrag %s wurden %s passende Rechnungsentwürfe gefunden. Bitte aus dem Auftrag eine Rechnung erstellen bzw. den gewünschten Entwurf im Feld Rechnungsentwurf auswählen.' % (order.display_name, len(choices)))
             inv=choices
         inv.check_access('write')
         self.env.cr.execute('SELECT id FROM account_move WHERE id=%s FOR UPDATE',[inv.id]); inv.invalidate_recordset()
@@ -300,28 +367,36 @@ class Event(models.Model):
         vals=[Command.create({'display_type':'line_section','name':'Getränkeverbrauch – '+self.name})]
         for l in lines:
             taxes=l.tax_ids
-            if tax_signature(taxes)!=l.tax_signature:
-                raise UserError('Steuerdefinition seit Erfassung geändert; bitte Buchhaltung prüfen lassen.')
-            # Native invoice price_unit semantics: NET for price-excluded taxes.
-            # Reuse the already installed GL fixed-gross tax key, never patch unrelated invoice lines.
-            extra={}
-            if not taxes:
-                price=l.gross_unit if self.mode=='gross' else l.net_unit
-            elif len(taxes)==1 and taxes.amount_type=='percent' and taxes.amount>=0 and not taxes.include_base_amount and not taxes.has_negative_factor:
-                factor=1+taxes.amount/100
-                if self.mode=='gross':
-                    price=l.gross_unit if taxes.price_include else l.gross_unit/factor
-                    if not taxes.price_include: extra={'computation_key':'gl_pos_fixed_gross_v1'}
-                else:
-                    price=l.net_unit*factor if taxes.price_include else l.net_unit
-            else:
-                raise UserError('Für komplexe Steuern bitte manuell abrechnen; die Strichliste bleibt unverändert.')
+            if not tax_signature_matches(taxes, l.tax_signature):
+                raise UserError('Die Steuerdefinition für „%s“ hat sich seit der Erfassung geändert (aktuell: %s). Bitte die Buchhaltung prüfen lassen. Es wurden keine Rechnungspositionen übernommen.' % (l.label, ', '.join(taxes.mapped('display_name')) or 'keine'))
+            try:
+                price, extra = invoice_unit_price(taxes, l.product_id, self.currency_id,
+                                                  self.mode, l.net_unit, l.gross_unit)
+            except (ValueError, ArithmeticError) as exc:
+                raise UserError(
+                    'Die Rechnungsposition „%s“ konnte nicht berechnet werden.\n'
+                    'Menge: %s · Gespeichert: %.2f netto / %.2f brutto %s\n'
+                    'Odoo-Steuern: %s\nGrund: %s\n'
+                    'Bitte diese Produktsteuern prüfen. Rechnung und Strichliste wurden nicht geändert; '
+                    'der bereits gebuchte Warenabgang bleibt bestehen.' % (
+                        l.label, l.qty, l.net_unit, l.gross_unit, self.currency_id.name,
+                        ', '.join(taxes.mapped('display_name')) or 'keine', str(exc))) from exc
             vals.append(Command.create({'product_id':l.product_id.id,'name':l.label,'quantity':l.qty,'product_uom_id':l.product_id.uom_id.id,'price_unit':price,'discount':0,'tax_ids':[Command.set(taxes.ids)],'extra_tax_data':extra,'gl_consume_event_id':self.id}))
-        inv.write({'invoice_line_ids':vals})
-        actual=(inv.amount_total if self.mode=='gross' else inv.amount_untaxed)-before
-        expected=self.gross_total if self.mode=='gross' else self.net_total
-        if self.currency_id.compare_amounts(actual,expected)!=0: raise UserError('Rechnungsrundung weicht von Strichliste ab. Keine Übernahme erfolgt; bitte Steuer-/Rundungseinstellungen prüfen.')
-        super(Event,self).write({'invoice_id':inv.id,'target_invoice_id':inv.id})
+        with self.env.cr.savepoint():
+            inv.write({'invoice_line_ids':vals})
+            actual=(inv.amount_total if self.mode=='gross' else inv.amount_untaxed)-before
+            expected=self.gross_total if self.mode=='gross' else self.net_total
+            if self.currency_id.compare_amounts(actual,expected)!=0:
+                details = '\n'.join('%s × %s: %s' % (l.qty, l.label, ', '.join(l.tax_ids.mapped('display_name')) or 'keine Steuer') for l in lines)
+                raise UserError('Die berechnete Rechnungssumme stimmt nicht mit der Strichliste überein.\n'
+                                'Abrechnungsart: %s\nErwarteter Mehrbetrag: %.2f %s\n'
+                                'Von Odoo berechneter Mehrbetrag: %.2f %s\nAbweichung: %+.2f %s\n\n'
+                                'Betroffene Positionen und Steuern:\n%s\n\n'
+                                'Keine Übernahme erfolgt. Die Rechnung bleibt unverändert. '
+                                'Der bereits gebuchte Lagerabgang bleibt bestehen. Bitte die Preis- und Steuerrundung prüfen.' % (
+                                    'Brutto' if self.mode == 'gross' else 'Netto', expected, self.currency_id.name,
+                                    actual, self.currency_id.name, actual-expected, self.currency_id.name, details))
+            super(Event,self).write({'invoice_id':inv.id,'target_invoice_id':inv.id})
         return {'type':'ir.actions.act_window','res_model':'account.move','res_id':inv.id,'view_mode':'form','target':'current'}
 
 
