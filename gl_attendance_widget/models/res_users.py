@@ -1,6 +1,7 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 from datetime import timezone
+from .week_ranges import week_ranges
 
 
 class ResUsers(models.Model):
@@ -25,6 +26,41 @@ class ResUsers(models.Model):
         return employee
 
     @api.model
+    def _gl_widget_weeks(self, employee, now):
+        ranges = week_ranges(now)
+        Attendance = self.env['hr.attendance'].sudo().with_context(
+            {}, allowed_company_ids=[employee.company_id.id]
+        )
+        records = Attendance.search([
+            ('employee_id', '=', employee.id),
+            ('check_in', '<', now),
+            '|', ('check_out', '=', False), ('check_out', '>', ranges[-1][1]),
+        ])
+        totals = [0.0] * len(ranges)
+        for attendance in records:
+            start = attendance.check_in
+            end = min(attendance.check_out or now, now)
+            if end <= start:
+                continue
+            # A virtual record lets Odoo's native hours calculation handle an
+            # open attendance up to now without writing a checkout to the DB.
+            calculation = attendance if attendance.check_out else Attendance.new({
+                'employee_id': employee.id, 'check_in': start, 'check_out': end,
+            })
+            for i, (_, lower, upper) in enumerate(ranges):
+                left, right = max(start, lower), min(end, upper)
+                if right <= left:
+                    continue
+                if attendance.check_out and left == start and right == attendance.check_out:
+                    totals[i] += attendance.worked_hours
+                else:
+                    totals[i] += calculation._get_worked_hours_in_range(left, right)
+        return [{
+            'start': day.isoformat(),
+            'worked_seconds': max(0, int(round(hours * 3600))),
+        } for (day, _, _), hours in zip(ranges, totals)]
+
+    @api.model
     def _gl_widget_snapshot(self, employee):
         last = employee.last_attendance_id
         now = fields.Datetime.now()
@@ -38,6 +74,7 @@ class ResUsers(models.Model):
             'check_in_ms': epoch(last.check_in),
             'check_out_ms': epoch(last.check_out),
             'server_ms': epoch(now),
+            'weeks': self._gl_widget_weeks(employee, now),
         }
 
     @api.model
