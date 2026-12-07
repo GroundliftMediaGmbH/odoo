@@ -1,9 +1,20 @@
-// Outline does not change box size, margins, existing border colors or drag geometry.
+// Draw inside each card's padding box, not on the overlapping native border.
+// Odoo 19 Kanban cards have a negative bottom margin of one border width.
+// Use ::before; native Odoo uses ::after for its own color/selection indicators.
 .o_kanban_record.gl_reply_incoming {
-    outline: 1px solid #ed626a !important;
-    outline-offset: -1px;
+    --gl-reply-border-color: #d946c6;
 }
 .o_kanban_record.gl_reply_outgoing {
-    outline: 1px solid #36b980 !important;
-    outline-offset: -1px;
+    --gl-reply-border-color: #36b980;
+}
+.o_kanban_record.gl_reply_incoming::before,
+.o_kanban_record.gl_reply_outgoing::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--gl-reply-border-color);
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 1;
 }

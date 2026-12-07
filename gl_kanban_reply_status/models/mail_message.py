@@ -43,7 +43,7 @@ class MailMessage(models.Model):
             except AccessError:
                 continue
         result = {f'{model}:{rec.id}': 'neutral' for model, records in allowed.items() for rec in records}
-        # Team cards aggregate only accessible, active, open tickets, with red taking precedence.
+        # Team cards aggregate only accessible, active, open tickets, with magenta taking precedence.
         team_tickets = self.env['helpdesk.ticket'].browse()
         if allowed.get('helpdesk.team'):
             try:
@@ -115,6 +115,9 @@ class MailMessage(models.Model):
                         and partner.id not in internal_partners):
                     external_sent.add(notif.mail_message_id.id)
             unresolved = set(chunk)
+            # Newest qualifying inbound is neutral until an older qualifying outbound
+            # establishes that we have already communicated with the customer.
+            latest_inbound = set()
             for message in messages:
                 rid = message.res_id
                 if rid not in unresolved:
@@ -125,11 +128,11 @@ class MailMessage(models.Model):
                     continue
                 internal = author.id in internal_partners or bool(sender & internal_emails)
                 if message.message_type == 'email' and sender and not internal:
-                    # First individual inbound email also counts as action required.
-                    states[rid] = 'incoming'
+                    latest_inbound.add(rid)
+                    continue
                 elif message.message_type == 'comment' and internal and message.id in external_sent:
                     # Standard chatter "Send message" is type comment, not email_outgoing.
-                    states[rid] = 'outgoing'
+                    states[rid] = 'incoming' if rid in latest_inbound else 'outgoing'
                 else:
                     continue
                 unresolved.remove(rid)
