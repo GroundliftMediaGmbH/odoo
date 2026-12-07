@@ -1,0 +1,9 @@
+// Outline does not change box size, margins, existing border colors or drag geometry.
+.o_kanban_record.gl_reply_incoming {
+    outline: 1px solid #ed626a !important;
+    outline-offset: -1px;
+}
+.o_kanban_record.gl_reply_outgoing {
+    outline: 1px solid #36b980 !important;
+    outline-offset: -1px;
+}
