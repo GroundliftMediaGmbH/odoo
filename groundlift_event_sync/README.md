@@ -147,3 +147,41 @@ Die ICS-Datei enthält weder die Eigenschaft `STATUS` noch den zusätzlichen
 Beschreibungstext „Status: Angekündigt“. Die Auswahl der öffentlichen Events
 und die Statuslogik in Odoo bleiben unverändert. Die bisherige UID bleibt
 erhalten. Nach dem Update den Website-Export erneut ausführen.
+
+## Version 19.0.1.0.7 – manuelle Endphase schützen
+
+- Nur öffentlich freigegebene, aktive, abgelaufene Veranstaltungen in
+  `Angekündigt` wechseln wie bisher am Folgetag (Standard: 06:00 Uhr) automatisch
+  nach `Abrechnung`. `Beendet` und `Abrechnung` haben Vorrang vor Ankündigungs-Aliasen.
+- Manuelle Phasenwechsel bleiben erlaubt, auch `Abrechnung` → `Beendet` und die
+  manuelle Wiedereröffnung. Bereits beendete Veranstaltungen sind ebenfalls geschützt.
+  Wird eine abgelaufene Veranstaltung erneut nach `Angekündigt` verschoben, greift
+  beim nächsten Lauf wieder die reguläre Abrechnungsautomatik.
+- Odoo 19 hat zusätzlich die Standard-Autovacuum-Methode `_gc_mark_events_done`.
+  Sie verschiebt abgelaufene Veranstaltungen aus Nicht-Endphasen in die erste
+  Phase mit `pipe_end=True`. Sie wird hier für das Veranstaltungsmodell bewusst
+  deaktiviert, damit ausschließlich der Groundlift-Cron den automatischen
+  Phasenwechsel steuert. Das gilt auch für nicht öffentlich freigegebene Events:
+  Diese werden nicht automatisch durch Odoo abgeschlossen. Die manuelle
+  Standardaktion `action_set_done` und alle übrigen Autovacuum-Aufgaben bleiben
+  unberührt. Die globale Autovacuum-Aktion nicht deaktivieren!
+- Phasenerkennung berücksichtigt den Quellnamen und alle installierten
+  Sprachversionen. Optional `groundlift_event_sync.finished_stage_aliases`
+  (durch `|` getrennt) für weitere Abschlussnamen ergänzen. Standardnamen wie
+  `Beendet`, `Finished`, `Ended`, `Completed`, `Done`, `Geschlossen`, `Closed`,
+  `Abgeschlossen` bleiben immer geschützt, auch bei falsch gesetzten Aliasen.
+- Der Cron sperrt nur für den Wechsel infrage kommende Datensätze, überspringt
+  bereits gesperrte Datensätze und prüft die Voraussetzungen nach Sperrerwerb
+  erneut. Manuelle Phasenänderungen werden nicht durch veraltete Cron-Daten
+  überschrieben.
+- Website-HTML, JSON, ICS, SFTP und das bestehende Fünf-Minuten-Intervall bleiben
+  unverändert. Keine neuen Pflichtparameter oder Datenbankfelder. Keine
+  automatische Korrektur von bereits zurückgeschobenen Veranstaltungen.
+
+Installation: bestehenden Modulordner im Odoo.sh-Repository ersetzen, Build
+abwarten, Apps im Entwicklermodus öffnen und `Groundlift Event Sync` aktualisieren.
+Zuerst in Staging testen: vergangenes Event in `Abrechnung` nach `Beendet`
+ziehen, Groundlift-Cron mehrfach ausführen und die Odoo-Autovacuum-Methode prüfen.
+Ein abgelaufenes angekündigtes Event muss weiterhin nach `Abrechnung` wechseln.
+Nicht öffentlich freigegebene Events bleiben in ihrer manuell gesetzten Phase.
+Bei einem erneuten Rücksprung zusätzlich Datenbank-/Studio-Automatisierungen prüfen.

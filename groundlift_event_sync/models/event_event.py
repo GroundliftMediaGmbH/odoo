@@ -17,6 +17,12 @@ from .ical_feed import DEFAULT_VENUE_ADDRESS, render_calendar
 
 _logger = logging.getLogger(__name__)
 
+_FINISHED_STAGE_ALIASES = (
+    "beendet", "finished", "ended", "completed", "done", "geschlossen", "closed", "abgeschlossen",
+)
+_BILLING_STAGE_ALIASES = ("Abrechnung", "Billing", "Billed", "Invoicing")
+_ANNOUNCED_STAGE_ALIASES = ("announced", "angekündigt", "angekuendigt")
+
 
 class EventEvent(models.Model):
     _inherit = "event.event"
@@ -176,6 +182,18 @@ class EventEvent(models.Model):
     # CRON
     # -------------------------------------------------------------------------
 
+    @api.autovacuum
+    def _gc_mark_events_done(self):
+        """Use the Groundlift workflow instead of Odoo's automatic End Stage.
+
+        Odoo's standard autovacuum moves every expired event whose stage does
+        not have pipe_end set to the first pipe_end stage. That can move a
+        manually finished event back to Billing. Only the dedicated Groundlift
+        cron below may advance events automatically. Manual action_set_done()
+        and normal stage writes remain available.
+        """
+        return None
+
     @api.model
     def cron_groundlift_public_events(self):
         if not self._groundlift_sync_enabled():
@@ -189,11 +207,21 @@ class EventEvent(models.Model):
         ])
 
         due_for_billing = announced_events.filtered(
-            lambda event: event._groundlift_is_announced_stage() and event._groundlift_is_due_for_billing()
+            lambda event: event._groundlift_can_auto_bill()
         )
-
         if due_for_billing:
-            billing_stage = self._groundlift_get_or_create_billing_stage()
+            # Do not overwrite a simultaneous manual stage change. Recheck
+            # the eligibility of the rows after acquiring their write locks.
+            due_for_billing = due_for_billing.try_lock_for_update(allow_referencing=True)
+            due_for_billing.invalidate_recordset([
+                "stage_id", "date_end", "active", "groundlift_publish_on_external_site",
+            ])
+            due_for_billing = due_for_billing.filtered(
+                lambda event: event._groundlift_can_auto_bill()
+            )
+
+        billing_stage = self._groundlift_get_or_create_billing_stage() if due_for_billing else False
+        if due_for_billing and billing_stage:
             due_for_billing.with_context(groundlift_skip_sync=True).write({
                 "stage_id": billing_stage.id,
                 "website_published": False,
@@ -275,6 +303,15 @@ class EventEvent(models.Model):
         self.ensure_one()
         return self.groundlift_publish_on_external_site or self._groundlift_is_announced_stage()
 
+    def _groundlift_can_auto_bill(self):
+        self.ensure_one()
+        return (
+            self.active
+            and self.groundlift_publish_on_external_site
+            and self._groundlift_is_announced_stage()
+            and self._groundlift_is_due_for_billing()
+        )
+
     def _groundlift_should_be_public_now(self):
         self.ensure_one()
         if not self.active or not self.groundlift_publish_on_external_site:
@@ -307,10 +344,12 @@ class EventEvent(models.Model):
 
     def _groundlift_stage_state(self):
         self.ensure_one()
-        if self._groundlift_is_announced_stage():
-            return "announced"
+        if self._groundlift_is_finished_stage():
+            return "finished"
         if self._groundlift_is_billing_stage():
             return "billing"
+        if self._groundlift_is_announced_stage():
+            return "announced"
         if self._groundlift_is_booked_stage():
             return "booked"
         return "other"
@@ -319,53 +358,99 @@ class EventEvent(models.Model):
         self.ensure_one()
         return self._groundlift_stage_matches_aliases("groundlift_event_sync.booked_stage_aliases", ["booked", "gebucht"])
 
-    def _groundlift_is_announced_stage(self):
+    def _groundlift_is_finished_stage(self):
         self.ensure_one()
         return self._groundlift_stage_matches_aliases(
+            "groundlift_event_sync.finished_stage_aliases",
+            _FINISHED_STAGE_ALIASES,
+            keep_defaults=True,
+        )
+
+    def _groundlift_is_announced_stage(self):
+        self.ensure_one()
+        # Terminal/billing stages always win over an erroneous alias or translation.
+        if self._groundlift_is_finished_stage() or self._groundlift_is_billing_stage():
+            return False
+        return self._groundlift_stage_matches_aliases(
             "groundlift_event_sync.announced_stage_aliases",
-            ["announced", "angekündigt", "angekuendigt"],
+            _ANNOUNCED_STAGE_ALIASES,
         )
 
     def _groundlift_is_billing_stage(self):
         self.ensure_one()
-        return self._groundlift_stage_matches_aliases(
+        return not self._groundlift_is_finished_stage() and self._groundlift_stage_matches_aliases(
             "groundlift_event_sync.billing_stage_aliases",
-            ["abrechnung", "billing", "billed"],
+            _BILLING_STAGE_ALIASES,
+            keep_defaults=True,
         )
 
-    def _groundlift_stage_matches_aliases(self, param_key, defaults):
-        self.ensure_one()
-        aliases = self.env["ir.config_parameter"].sudo().get_param(param_key) or "|".join(defaults)
-        alias_set = {
-            self._groundlift_normalize_text(part)
-            for part in aliases.split("|")
-            if part.strip()
+    @api.model
+    def _groundlift_stage_alias_set(self, param_key, defaults, keep_defaults=False):
+        configured = self.env["ir.config_parameter"].sudo().get_param(param_key) or ""
+        parts = [part.strip() for part in configured.split("|") if part.strip()]
+        if not parts or keep_defaults:
+            parts.extend(defaults)
+        return {self._groundlift_normalize_text(part) for part in parts}
+
+    @api.model
+    def _groundlift_stage_names(self, stage):
+        if not stage:
+            return set()
+        # Recognize a protective name in any installed translation or the
+        # source name, independent of the cron user's language.
+        languages = [None] + [code for code, _name in self.env["res.lang"].sudo().get_installed()]
+        return {
+            self._groundlift_normalize_text(stage.with_context(lang=lang).name)
+            for lang in languages
         }
-        stage_name = self._groundlift_normalize_text(self.stage_id.display_name or self.stage_id.name or "")
-        return stage_name in alias_set
+
+    def _groundlift_stage_matches_aliases(self, param_key, defaults, keep_defaults=False):
+        self.ensure_one()
+        aliases = self._groundlift_stage_alias_set(param_key, defaults, keep_defaults=keep_defaults)
+        return bool(self._groundlift_stage_names(self.stage_id) & aliases)
 
     @api.model
     def _groundlift_get_or_create_billing_stage(self):
         stage_model = self.env["event.stage"].sudo()
-        aliases = self.env["ir.config_parameter"].sudo().get_param(
-            "groundlift_event_sync.billing_stage_aliases",
-            "Abrechnung|Billing",
+        finished_aliases = self._groundlift_stage_alias_set(
+            "groundlift_event_sync.finished_stage_aliases",
+            _FINISHED_STAGE_ALIASES,
+            keep_defaults=True,
         )
-        alias_candidates = [alias.strip() for alias in aliases.split("|") if alias.strip()]
-
+        announced_aliases = {self._groundlift_normalize_text(alias) for alias in _ANNOUNCED_STAGE_ALIASES}
+        configured = self.env["ir.config_parameter"].sudo().get_param(
+            "groundlift_event_sync.billing_stage_aliases", "Abrechnung|Billing",
+        )
+        alias_candidates = [alias.strip() for alias in configured.split("|") if alias.strip()]
+        alias_candidates = list(dict.fromkeys(alias_candidates + list(_BILLING_STAGE_ALIASES)))
+        safe_aliases = [alias for alias in alias_candidates if self._groundlift_normalize_text(alias) not in finished_aliases]
+        standard_billing_aliases = {self._groundlift_normalize_text(alias) for alias in _BILLING_STAGE_ALIASES}
         all_stages = stage_model.search([])
-        for stage in all_stages:
-            normalized_name = self._groundlift_normalize_text(stage.display_name or stage.name or "")
-            for alias in alias_candidates:
-                if normalized_name == self._groundlift_normalize_text(alias):
+        # Prefer configured aliases, but never choose a final stage. Standard
+        # billing names take precedence if an announced alias overlaps.
+        stage_names = [(stage, self._groundlift_stage_names(stage)) for stage in all_stages]
+        for alias in safe_aliases:
+            normalized_alias = self._groundlift_normalize_text(alias)
+            if normalized_alias in announced_aliases and normalized_alias not in standard_billing_aliases:
+                continue
+            for stage, names in stage_names:
+                if (
+                    normalized_alias in names
+                    and not names & finished_aliases
+                    and (not names & announced_aliases or names & standard_billing_aliases)
+                ):
                     return stage
 
-        stage_name = alias_candidates[0] if alias_candidates else "Abrechnung"
-        max_sequence = max(all_stages.mapped("sequence") or [0])
-        return stage_model.create({
-            "name": stage_name,
-            "sequence": max_sequence + 10,
-        })
+        # Avoid creating duplicate or ambiguous stages when configuration is invalid.
+        for alias in safe_aliases:
+            normalized_alias = self._groundlift_normalize_text(alias)
+            if normalized_alias in announced_aliases or any(normalized_alias in names for _, names in stage_names):
+                continue
+            max_sequence = max(all_stages.mapped("sequence") or [0])
+            return stage_model.create({"name": alias, "sequence": max_sequence + 10})
+
+        _logger.warning("Groundlift Event Sync: keine eindeutige Abrechnungsphase gefunden; Phasenwechsel übersprungen.")
+        return stage_model.browse()
 
     def _groundlift_apply_website_publication_state(self):
         if "website_published" not in self._fields:
