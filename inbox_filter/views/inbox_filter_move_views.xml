@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="crm_lead_view_form_inbox_filter_move" model="ir.ui.view">
+        <field name="name">crm.lead.form.inbox.filter.move</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='stage_id']" position="before">
+                <field name="inbox_filter_moved_out" invisible="1"/>
+                <button name="action_inbox_filter_move" type="object" string="Verschieben in..." class="btn-secondary" invisible="not id or inbox_filter_moved_out" groups="base.group_user"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_inbox_filter_move_wizard_form" model="ir.ui.view">
+        <field name="name">inbox.filter.move.wizard.form</field>
+        <field name="model">inbox.filter.move.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Verschieben in...">
+                <group>
+                    <field name="lead_id" options="{'no_open': True}"/>
+                    <field name="previous_category"/>
+                    <field name="destination"/>
+                    <field name="category" invisible="1"/>
+                    <field name="helpdesk_team" invisible="destination != 'ticket_order'" required="destination == 'ticket_order'"/>
+                    <field name="project_id" invisible="destination != 'project'" required="destination == 'project'" options="{'no_create': True, 'no_create_edit': True}"/>
+                    <field name="event_id" invisible="destination != 'event'" required="destination == 'event'" options="{'no_create': True, 'no_create_edit': True}"/>
+                    <field name="task_id" invisible="destination != 'task'" required="destination == 'task'" options="{'no_create': True, 'no_create_edit': True}"/>
+                    <field name="employee_id" invisible="destination != 'todo'" required="destination == 'todo'" options="{'no_create': True, 'no_create_edit': True}"/>
+                    <field name="reason" placeholder="Optional: Warum gehört dieser Vorgang in diese Kategorie?"/>
+                    <field name="locked_history" invisible="1"/>
+                    <field name="override_lock" invisible="not locked_history" required="locked_history"/>
+                </group>
+                <div class="alert alert-info" role="alert" invisible="category not in ['support', 'ticket_order', 'production']">
+                    Der gesamte Chatter-Verlauf und die zugehörigen Dateien werden ins Ziel übertragen. Der CRM-Datensatz bleibt archiviert erhalten. Es wird keine Kundenmail erneut versendet.
+                </div>
+                <div class="alert alert-info" role="alert" invisible="category not in ['spam', 'newsletter', 'cinema_delivery_report', 'invoice', 'shipping_tracking', 'soft_bounce']">
+                    Der CRM-Datensatz wird archiviert. Nachrichten und Anhänge bleiben erhalten; es wird nichts endgültig gelöscht.
+                </div>
+                <div class="text-muted">Bei einer geänderten Filterkategorie werden die bestehenden KI-Lernregeln ergänzt. Die manuelle Entscheidung wird in der Historie festgehalten und vor automatischer Neueinsortierung geschützt.</div>
+                <footer>
+                    <button name="action_apply" type="object" string="Verschieben" class="btn-primary"/>
+                    <button string="Abbrechen" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
