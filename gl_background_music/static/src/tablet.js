@@ -215,6 +215,11 @@
         $("volume-plus").disabled = !state.target_available || busy || volume >= 100;
         $("fade-in").disabled = !state.target_available || busy || !state.restore_volume;
         $("fade-out").disabled = !state.target_available || busy;
+        const preparationButton = $("open-preparation");
+        if (preparationButton) {
+            preparationButton.disabled = Boolean(fadeMode || busy);
+            preparationButton.title = fadeMode ? "Bitte laufenden Fade abwarten" : "Zum Sudhaus-Zubereitungsdisplay wechseln";
+        }
         $("fade-status").textContent = fadeMode ? `Fade ${fadeMode === "in" ? "In" : "Out"} läuft …` : "";
     }
     function stopFade() {
@@ -377,6 +382,10 @@
             await refresh();
         } catch (error) { banner(error.message); }
     }
+    $("open-preparation")?.addEventListener("click", () => {
+        if (fadeMode || busy) return;
+        window.location.assign("/pos_preparation_display/web?display_id=1");
+    });
     $("refresh").addEventListener("click", () => refresh());
     $("play").addEventListener("click", () => command("transport", {command: state.playing && state.target_active ? "pause" : "play"}));
     $("next").addEventListener("click", () => command("transport", {command: "next"}));

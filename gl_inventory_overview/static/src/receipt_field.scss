@@ -1,0 +1,19 @@
+.o_gl_receipt_field {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    min-width: 5rem;
+    .o_gl_receipt_input {
+        width: 100%;
+        min-width: 4rem;
+        text-align: right;
+        color: inherit;
+        background: transparent;
+        padding: 2px 6px;
+        border: 1px solid transparent;
+        border-bottom-color: var(--border-color, #80808066);
+        border-radius: 3px;
+        &:focus { border-color: var(--o-brand-primary, #875a7b); outline: none; }
+        &[aria-busy="true"] { opacity: .6; cursor: progress; }
+    }
+}

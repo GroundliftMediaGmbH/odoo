@@ -1,0 +1,6 @@
+<odoo>
+ <record id="rule_config_company" model="ir.rule"><field name="name">Verbrauch Einrichtung: Firma</field><field name="model_id" ref="model_gl_consume_config"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+ <record id="rule_event_company" model="ir.rule"><field name="name">Strichliste: Firma</field><field name="model_id" ref="model_gl_consume_event"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+ <record id="rule_line_company" model="ir.rule"><field name="name">Strichlistenposition: Firma</field><field name="model_id" ref="model_gl_consume_line"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+ <record id="rule_log_company" model="ir.rule"><field name="name">Verbrauchsprotokoll: Firma</field><field name="model_id" ref="model_gl_consume_log"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+</odoo>

@@ -1,5 +1,7 @@
 import base64
 import io
+import json
+import logging
 from datetime import timedelta
 import html as html_tools
 import re
@@ -12,6 +14,8 @@ import qrcode
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
+
+_logger = logging.getLogger(__name__)
 
 WEEKDAYS_DE = ["MO", "DI", "MI", "DO", "FR", "SA", "SO"]
 TEMPLATE_ORDER = [
@@ -315,8 +319,45 @@ class GraphicsPoster(models.Model):
                 for key, value in defaults.items():
                     vals.setdefault(key, value)
                 vals.setdefault("company_id", event.company_id.id or self.env.company.id)
+            if not vals.get("editor_state"):
+                vals["editor_state"] = self._initial_editor_layout()
             records |= super().create(vals)
         return records
+
+    @api.model
+    def _initial_editor_layout(self):
+        """Snapshot current format standards; never reference mutable defaults later."""
+        base_image = {"offsetX": 0, "offsetY": 0, "scale": 1, "rotation": 0}
+        global_image = None
+        variants = {}
+        params = self.env["ir.config_parameter"].sudo()
+        for key in TEMPLATE_ORDER:
+            raw = params.get_param(f"groundlift_graphics.template_defaults.{key}")
+            if not raw:
+                variants[key] = {}
+                continue
+            try:
+                variant = json.loads(raw)
+                if not isinstance(variant, dict):
+                    raise ValueError("Standard ist kein Objekt")
+                image = {**base_image, **(variant.get("image") or {})}
+                variant["image"] = image
+                if global_image is None and not key.startswith("design_element_") and not variant.get("imageCustom"):
+                    global_image = dict(image)
+                variants[key] = variant
+            except (ValueError, TypeError):
+                _logger.warning("Ungültiger Grafikstandard für %s", key)
+                raise UserError(_("Ungültiger Grafikstandard für %s. Bitte den Standard erneut speichern.") % key)
+        global_image = global_image if global_image is not None else base_image
+        for key, variant in variants.items():
+            if not variant:
+                continue
+            # Global standards sharing one transform stay linked. Any differing
+            # saved format retains its exact effective position independently.
+            variant["imageCustom"] = bool(
+                key.startswith("design_element_") or variant.get("imageCustom") or variant["image"] != global_image
+            )
+        return {"layoutSnapshotVersion": 2, "globalImage": global_image, "variants": variants}
 
     @api.onchange("event_id")
     def _onchange_event_or_template(self):
@@ -401,12 +442,7 @@ class GraphicsPoster(models.Model):
 
     @api.model
     def _lowest_positive_ticket_price_text(self, event):
-        """Return the lowest configured Odoo event-ticket price above zero.
-
-        Odoo 19 adds ``price``/``product_id`` to ``event.event.ticket`` through
-        ``event_product``. A ticket whose configured price is 0 is deliberately
-        treated as free and ignored instead of falling back to the product price.
-        """
+        """Lowest positive gross ticket price in the event company's currency."""
         event.ensure_one()
         tickets = event.sudo().event_ticket_ids
         if not tickets:
@@ -417,15 +453,20 @@ class GraphicsPoster(models.Model):
             numeric_price = None
             currency = False
 
-            if "price" in ticket._fields:
-                raw_price = ticket["price"]
-                currency = ticket["currency_id"] if "currency_id" in ticket._fields else False
-            elif "product_id" in ticket._fields and ticket["product_id"]:
-                # Compatibility fallback for installations/customizations where
-                # a product exists on the ticket but no explicit ticket price field.
-                product = ticket["product_id"].sudo()
-                raw_price = product.lst_price
-                currency = product.currency_id
+            company = event.company_id or self.env.company
+            ticket = ticket.with_company(company)
+            product = ticket.product_id if "product_id" in ticket._fields else False
+            currency = (ticket.currency_id if "currency_id" in ticket._fields else False) or company.currency_id
+            if "price" in ticket._fields and not ticket.price:
+                # Explicitly free tickets must not fall back to a product price.
+                continue
+            if "price_incl" in ticket._fields:
+                raw_price = ticket.price_incl
+            elif product:
+                # Compatibility fallback; never silently advertise a net price.
+                base_price = ticket.price if "price" in ticket._fields else product.lst_price
+                taxes = product.taxes_id.filtered(lambda tax: tax.company_id == company)
+                raw_price = taxes.compute_all(base_price, currency, 1.0, product=product)["total_included"]
             else:
                 continue
 
@@ -645,8 +686,7 @@ class GraphicsPoster(models.Model):
 
     def get_editor_data(self):
         self.ensure_one()
-        self.check_access_rights("read")
-        self.check_access_rule("read")
+        self.check_access("read")
         template = self.template_id
         qr_base64 = self.generate_qr_base64(self.qr_url or self.ticket_url or "")
         output_filename = self.output_filename or ""
@@ -656,11 +696,11 @@ class GraphicsPoster(models.Model):
         drink_profiles = self.env["gl.drink.card.profile"].search([("company_id", "in", [False, self.company_id.id])], order="name")
         library = self._get_template_library()
         output_map = {out.template_key: {"filename": out.filename} for out in self.output_ids}
-        event_defaults = self._prepare_event_values(
-            self.event_id,
-            self.template_id or self.env["gl.graphics.template"].get_default_template(),
-            creation_date=self._creation_date_local(),
-        )
+        editor_state = self.editor_state or {}
+        # Legacy records with no editor state and no render were never edited.
+        if not editor_state and not self.output_ids and not self.last_rendered_at and not self.output_image:
+            editor_state = self._initial_editor_layout()
+        gross_ticket_price = self._lowest_positive_ticket_price_text(self.event_id)
         return {
             "poster": {
                 "id": self.id,
@@ -687,8 +727,8 @@ class GraphicsPoster(models.Model):
                 "photo_credit": self.photo_credit or "",
                 "ticket_url": self.ticket_url or "",
                 "ticket_link_text": self.ticket_link_text or "",
-                "admission_time_text": self.admission_time_text or event_defaults.get("admission_time_text", "") or self._default_admission_time_text(self.event_id, self.time_text or ""),
-                "ticket_price_text": self.ticket_price_text or event_defaults.get("ticket_price_text", "") or self._lowest_positive_ticket_price_text(self.event_id),
+                "admission_time_text": self.admission_time_text or "",
+                "ticket_price_text": self.ticket_price_text or "",
                 "qr_url": self.qr_url or "",
                 "color_contrast": bool(self.color_contrast),
                 "color_1": self.color_1 or "#000033",
@@ -697,7 +737,10 @@ class GraphicsPoster(models.Model):
                 "sticker_text": self.sticker_text or "",
                 "sticker_color": self.sticker_color or "#D6331F",
                 "drink_card_profile_id": self.drink_card_profile_id.id or False,
-                "editor_state": self.editor_state or {},
+                "editor_state": editor_state,
+                "has_previous_render": bool(self.last_rendered_at or self.output_ids or self.output_image),
+                "needs_layout_snapshot": editor_state != (self.editor_state or {}),
+                "gross_ticket_price_text": gross_ticket_price,
                 "output_filename": output_filename,
             },
             "template": {
@@ -725,10 +768,14 @@ class GraphicsPoster(models.Model):
             "outputs": output_map,
         }
 
+    def get_gross_ticket_price_text(self):
+        self.ensure_one()
+        self.check_access("read")
+        return self._lowest_positive_ticket_price_text(self.event_id)
+
     def save_editor_data(self, values, rendered_image=False, rendered_outputs=None):
         self.ensure_one()
-        self.check_access_rights("write")
-        self.check_access_rule("write")
+        self.check_access("write")
         allowed = {
             "source_image", "source_image_filename",
             "design_element_square_image", "design_element_square_filename",

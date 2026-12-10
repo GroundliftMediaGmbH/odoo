@@ -1,0 +1,8 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_gl_redaction_site_admin,redaction.site.admin,model_gl_redaction_site,base.group_system,1,1,1,1
+access_gl_redaction_editor_admin,redaction.editor.admin,model_gl_redaction_editor,base.group_system,1,1,1,1
+access_gl_redaction_episode_admin,redaction.episode.admin,model_gl_redaction_episode,base.group_system,1,1,1,1
+access_gl_redaction_file_admin,redaction.file.admin,model_gl_redaction_file,base.group_system,1,1,1,1
+access_gl_redaction_throttle_admin,redaction.throttle.admin,model_gl_redaction_throttle,base.group_system,1,0,0,0
+access_gl_redaction_proposal_admin,redaction.proposal.admin,model_gl_redaction_proposal,base.group_system,1,0,0,0
+access_gl_redaction_vote_admin,redaction.vote.admin,model_gl_redaction_vote,base.group_system,1,0,0,0

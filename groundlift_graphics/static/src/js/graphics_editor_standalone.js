@@ -3,7 +3,7 @@
 
     const root = document.getElementById("gl-editor-root");
     const posterId = parseInt(root?.dataset?.posterId || "0", 10);
-    const APP_VERSION = "19.0.1.8.0";
+    const APP_VERSION = "19.0.1.9.1";
 
     const state = {
         loading: true,
@@ -28,6 +28,19 @@
         odooTemplateDefaults: {},
         autosaveTimer: null,
         lastSavedSnapshot: "",
+        lastRenderedSnapshot: "",
+        activityRevision: 0,
+        persistedImages: {},
+        saveChain: Promise.resolve(true),
+        queuedSaves: 0,
+        pendingTasks: new Set(),
+        qrToken: 0,
+        paletteToken: 0,
+        lastActivity: 0,
+        strictRendering: false,
+        leaving: false,
+        hasRenderedOutputs: false,
+        assetVersions: new Map(),
     };
 
     const INDIVIDUAL_IMAGE_TEMPLATE_KEYS = new Set([
@@ -148,6 +161,7 @@
             credentials: "same-origin",
             body: JSON.stringify(payload),
         });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         if (data?.error) throw new Error(data.error);
         return data;
@@ -165,6 +179,7 @@
                 id: Date.now(),
             }),
         });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = await response.json();
         if (payload.error) {
             throw new Error(payload.error.data?.message || payload.error.message || "RPC Fehler");
@@ -206,7 +221,11 @@
     function loadImageCached(src) {
         if (!src) return Promise.resolve(null);
         if (!state.imageObjectCache.has(src)) {
-            state.imageObjectCache.set(src, loadImage(src));
+            const promise = loadImage(src).catch(error => {
+                state.imageObjectCache.delete(src);
+                throw error;
+            });
+            state.imageObjectCache.set(src, promise);
         }
         return state.imageObjectCache.get(src);
     }
@@ -215,6 +234,7 @@
         try {
             return await fn();
         } catch (error) {
+            if (state.strictRendering) throw error;
             console.warn(`Grafik-Layer übersprungen: ${label}`, error);
             return null;
         }
@@ -229,6 +249,7 @@
                 ctx.drawImage(image, x || 0, y || 0);
             }
         } catch (error) {
+            if (state.strictRendering) throw error;
             console.warn(`Grafik-Layer konnte nicht gezeichnet werden: ${label}`, error);
         }
     }
@@ -440,31 +461,37 @@
         return INDIVIDUAL_IMAGE_TEMPLATE_KEYS.has(templateKey);
     }
 
+    function normalizeVariant(templateKey, input = {}) {
+        const base = defaultVariantState();
+        const result = { ...base, ...input };
+        for (const group of ["image", "qr", "externalLogo", "sticker", "divider", "admissionDivider"]) {
+            result[group] = { ...base[group], ...(input[group] || {}) };
+        }
+        result.textStyles = { ...(input.textStyles || {}) };
+        for (const [field] of TEXT_FIELDS) {
+            const style = { ...defaultTextStyle(), ...(result.textStyles[field] || {}) };
+            if (style.font === "condensed") style.font = "auto";
+            result.textStyles[field] = style;
+        }
+        result.overlayOverrides = { ...(input.overlayOverrides || {}) };
+        if (isIndependentImageTemplate(templateKey)) result.imageCustom = true;
+        return result;
+    }
+
     function ensureVariant(templateKey) {
-        state.editorState.variants = state.editorState.variants || {};
+        state.editorState.variants ||= {};
         if (!state.editorState.variants[templateKey]) {
-            state.editorState.variants[templateKey] = defaultVariantState();
+            state.editorState.variants[templateKey] = normalizeVariant(templateKey);
         }
-        const variant = state.editorState.variants[templateKey];
-        variant.image = variant.image || { ...defaultImageTransform() };
-        if (isIndependentImageTemplate(templateKey)) {
-            variant.imageCustom = true;
-        }
-        variant.qr = variant.qr || { dx: 0, dy: 0, scale: 1 };
-        variant.externalLogo = variant.externalLogo || { dx: 0, dy: 0, scale: 1 };
-        variant.sticker = variant.sticker || { dx: 0, dy: 0, scale: 1 };
-        variant.divider = variant.divider || { dx: 0, dy: 0, width: 0, height: 0 };
-        variant.admissionDivider = variant.admissionDivider || { dx: 0, dy: 0, width: 0, height: 0 };
-        variant.textStyles = variant.textStyles || {};
-        variant.overlayOverrides = variant.overlayOverrides || {};
-        return variant;
+        return state.editorState.variants[templateKey];
     }
 
     function getTextStyle(templateKey, field) {
-        const variant = ensureVariant(templateKey);
-        if (!variant.textStyles[field]) variant.textStyles[field] = defaultTextStyle();
-        if (variant.textStyles[field].font === "condensed") variant.textStyles[field].font = "auto";
-        return variant.textStyles[field];
+        return ensureVariant(templateKey).textStyles[field] || defaultTextStyle();
+    }
+
+    function syncImageEditMode() {
+        state.imageEditMode = ensureVariant(state.selectedTemplateKey).imageCustom ? "local" : "global";
     }
 
     function setTextStyle(templateKey, field, patch) {
@@ -518,7 +545,7 @@
     }
 
     function editableOverlayAssets(template) {
-        const ignore = new Set(["image_mask", "date_title", "time_subtitle", "time_ticketlink", "title", "subtitle", "summary", "photo_credit", "ticket_link", "qr", "external_logo"]);
+        const ignore = new Set(["example", "gradient", "image_mask", "date_title", "time_subtitle", "time_ticketlink", "title", "subtitle", "summary", "photo_credit", "ticket_link", "qr", "external_logo"]);
         const assets = [];
         for (const asset of template?.assets || []) {
             if (!asset?.role || ignore.has(asset.role)) continue;
@@ -575,9 +602,9 @@
         if (info) info.textContent = `Aktuell: ${TEXT_FIELD_LABELS[state.activeTextField] || state.activeTextField}`;
     }
 
-    async function saveCurrentTemplateDefaultsToOdoo() {
-        const templateKey = state.selectedTemplateKey;
+    async function saveCurrentTemplateDefaultsToOdoo(templateKey = state.selectedTemplateKey) {
         const defaults = deepClone(ensureVariant(templateKey));
+        defaults.image = deepClone(getImageTransform(templateKey));
         await fetchJson(`/groundlift_graphics/template_defaults/${encodeURIComponent(templateKey)}/save`, { defaults });
         state.odooTemplateDefaults[templateKey] = defaults;
         setStatus(`Odoo-Standard für ${templateDisplayName(templateKey)} gespeichert.`);
@@ -591,13 +618,18 @@
                 setStatus(`Kein Odoo-Standard für ${templateDisplayName(templateKey)} gefunden.`, true);
                 return false;
             }
-            const merged = { ...defaultVariantState(), ...payload.defaults };
-            merged.textStyles = { ...(payload.defaults.textStyles || {}) };
-            merged.overlayOverrides = { ...(payload.defaults.overlayOverrides || {}) };
+            const merged = normalizeVariant(templateKey, deepClone(payload.defaults));
+            // Loading one format must not move any other format.
+            if (!isIndependentImageTemplate(templateKey)) {
+                merged.imageCustom = Boolean(merged.imageCustom || Object.keys(defaultImageTransform()).some(
+                    key => merged.image[key] !== ensureGlobalImageTransform()[key]));
+            }
             state.editorState.variants[templateKey] = merged;
             state.odooTemplateDefaults[templateKey] = deepClone(merged);
-            state.templateCache.delete(templateKey);
+            invalidateTemplateAssets(templateKey);
+            syncImageEditMode();
             syncVariantInputs();
+            updateImageControls();
             syncTextStyleInputs();
             syncOverlayRoleOptions();
             setStatus(`Odoo-Standard für ${templateDisplayName(templateKey)} geladen.`);
@@ -609,38 +641,16 @@
         }
     }
 
-    function hasMeaningfulVariantData(variant) {
-        if (!variant) return false;
-        const hasTransform = (obj = {}, keys = []) => keys.some((key) => Math.abs(Number(obj[key] || 0)) > 0.0001) || Math.abs(Number(obj.scale || 1) - 1) > 0.0001;
-        const hasTextStyle = Object.values(variant.textStyles || {}).some((style) => style && (Math.abs(Number(style.dx || 0)) > 0.0001 || Math.abs(Number(style.dy || 0)) > 0.0001 || Number(style.size || 0) > 0 || (style.font && style.font !== "auto") || (style.align && style.align !== "auto")));
-        const hasDivider = hasTransform(variant.divider || {}, ["dx", "dy", "width", "height"]);
-        const hasAdmissionDivider = hasTransform(variant.admissionDivider || {}, ["dx", "dy", "width", "height"]);
-        const hasQr = hasTransform(variant.qr || {}, ["dx", "dy"]);
-        const hasLogo = hasTransform(variant.externalLogo || {}, ["dx", "dy"]);
-        const hasSticker = hasTransform(variant.sticker || {}, ["dx", "dy"]);
-        const hasImage = Boolean(variant.imageCustom) || hasTransform(variant.image || {}, ["offsetX", "offsetY", "rotation"]);
-        const hasOverlay = Object.keys(variant.overlayOverrides || {}).length > 0;
-        return hasTextStyle || hasDivider || hasAdmissionDivider || hasQr || hasLogo || hasSticker || hasImage || hasOverlay;
-    }
-
-    async function prefillVariantsFromOdooDefaults() {
-        state.editorState.variants = state.editorState.variants || {};
-        for (const template of state.data?.templates || []) {
+    function freezeLayoutSnapshot() {
+        state.editorState.variants ||= {};
+        for (const template of state.data.templates) {
             const key = template.key;
-            const existing = state.editorState.variants[key];
-            if (existing && hasMeaningfulVariantData(existing)) continue;
-            try {
-                const payload = await fetchJson(`/groundlift_graphics/template_defaults/${encodeURIComponent(key)}/load`, {});
-                if (!payload?.found || !payload?.defaults) continue;
-                const merged = { ...defaultVariantState(), ...payload.defaults };
-                merged.textStyles = { ...(payload.defaults.textStyles || {}) };
-                merged.overlayOverrides = { ...(payload.defaults.overlayOverrides || {}) };
-                state.editorState.variants[key] = merged;
-                state.odooTemplateDefaults[key] = deepClone(merged);
-            } catch (error) {
-                console.warn(`Odoo-Standard konnte für ${key} nicht geladen werden`, error);
-            }
+            const variant = normalizeVariant(key, state.editorState.variants[key] || {});
+            if (!variant.imageCustom) variant.image = { ...ensureGlobalImageTransform() };
+            state.editorState.variants[key] = variant;
         }
+        state.editorState.layoutSnapshotVersion = 2;
+        syncImageEditMode();
     }
 
     function applyTextBoxStyle(box, style) {
@@ -686,18 +696,32 @@
         };
     }
 
-    async function ensureTemplateAssets(template) {
+    function invalidateTemplateAssets(key) {
+        state.assetVersions.set(key, (state.assetVersions.get(key) || 0) + 1);
+        state.templateCache.delete(key);
+    }
+
+    async function ensureTemplateAssets(template, assertCurrent = null) {
         if (!template) return null;
-        if (state.templateCache.has(template.key)) return state.templateCache.get(template.key);
+        if (state.templateCache.has(template.key)) {
+            const cached = state.templateCache.get(template.key);
+            if (!assertCurrent || !cached.assetErrors) return cached;
+        }
+        const assetVersion = state.assetVersions.get(template.key) || 0;
+        let assetErrors = false;
         const imagesByRole = {};
         const bboxes = {};
         const geometries = {};
         const regions = {};
         const staticOverlays = [];
         for (const asset of template.assets || []) {
+            if (assertCurrent) { await yieldToBrowser(); assertCurrent(); }
+            // Reference image and gradient reference do not participate in painting.
+            if (["example", "gradient"].includes(asset.role)) continue;
             try {
                 const image = await loadImage(overrideAssetSrc(template.key, asset));
-                if (!image) continue;
+                if (assertCurrent) assertCurrent();
+                if (!image) throw new Error(`Grafikdatei fehlt: ${asset.filename || asset.role}`);
                 if (!imagesByRole[asset.role]) imagesByRole[asset.role] = image;
                 if (asset.role.startsWith("static_")) staticOverlays.push({ role: asset.role, image });
                 const geometry = alphaGeometry(image);
@@ -707,6 +731,9 @@
                     regions[asset.role] = groupedAlphaRegions(image);
                 }
             } catch (error) {
+                if (error instanceof RenderSuperseded) throw error;
+                assetErrors = true;
+                if (assertCurrent) throw error;
                 console.warn("Template asset konnte nicht geladen werden", asset, error);
             }
         }
@@ -720,7 +747,8 @@
             bboxes.image_mask = fullCanvasBox;
             geometries.image_mask = { bbox: fullCanvasBox, corners: null };
         }
-        const info = { template, imagesByRole, bboxes, geometries, regions, staticOverlays };
+        const info = { template, imagesByRole, bboxes, geometries, regions, staticOverlays, assetErrors };
+        if (assetVersion !== (state.assetVersions.get(template.key) || 0)) return ensureTemplateAssets(template, assertCurrent);
         state.templateCache.set(template.key, info);
         return info;
     }
@@ -731,8 +759,11 @@
 
     function currentFilename(suffix) {
         const original = state.fields.output_filename || "";
-        if (!original.includes("_")) return original || `${suffix}.jpg`;
-        return original.replace(/_[^_]+\.jpg$/i, `_${suffix}.jpg`);
+        if (!original) return `${suffix}.jpg`;
+        const suffixes = (state.data?.templates || []).map(t => t.output_suffix);
+        const match = suffixes.find(value => original.toLowerCase().endsWith(`_${value.toLowerCase()}.jpg`));
+        return match ? original.slice(0, -match.length - 4) + `${suffix}.jpg`
+            : `${original.replace(/\.jpe?g$/i, "")}_${suffix}.jpg`;
     }
 
     function buildApp() {
@@ -774,10 +805,10 @@
                         <div class="gl-section">
                             <label class="gl-label gl-label-strong">Bildposition übernehmen</label>
                             <select class="gl-input" id="imageModeSelect">
-                                <option value="global">Global für alle Formate</option>
+                                <option value="global">Global für alle verknüpften Formate</option>
                                 <option value="local">Nur aktuelles Format nachbearbeiten</option>
                             </select>
-                            <div class="gl-small" id="imageModeHelp">Standard: zuerst global positionieren. Danach pro Ausspielformat auf „Nur aktuelles Format“ stellen und feinjustieren.</div>
+                            <div class="gl-small" id="imageModeHelp">Global wirkt auf verknüpfte Formate. „Nur aktuelles Format“ löst dieses Format aus der globalen Positionierung; zurück auf Global verbindet es wieder.</div>
                         </div>
                         <div class="gl-section">
                             ${input("date_text", "Datum")}
@@ -789,11 +820,15 @@
                             ${input("photo_credit", "Fotocredit")}
                             ${input("ticket_link_text", "Ticketlink-Zeile")}
                             ${input("admission_time_text", "Foyer Eingang – Einlass (Uhrzeit)")}
-                            ${input("ticket_price_text", "Foyer Eingang – Tickets ab")}
+                            ${input("ticket_price_text", "Foyer Eingang – Tickets ab (brutto)")}
+                            <button class="gl-btn gl-btn-light w-100 mb-2" id="refreshPriceBtn">Bruttopreis aus Veranstaltung übernehmen</button>
+                            <div class="gl-small mb-2" id="grossPriceInfo">Aktueller berechneter Bruttopreis: ${escapeHtml(p.gross_ticket_price_text || "kein kostenpflichtiges Ticket")}. Gespeicherte manuelle Preise bleiben unverändert.</div>
                             ${input("qr_url", "QR-Code-Ziel")}
                         </div>
                         <div class="gl-section">
-                            <label class="gl-label gl-label-strong">Verlauf</label>
+                            <label class="gl-label gl-label-strong">Verlauf (global für alle Formate)</label>
+                            <button class="gl-btn gl-btn-secondary w-100 mb-2" id="contrastBtn" aria-pressed="false">Farbkontrast: AUS</button>
+                            <div class="gl-small mb-2">AUS: bisherige Bildfarben. EIN: Gegenfarben (180°). Beide Modi werden automatisch bei Bildwechsel aktualisiert.</div>
                             <div class="d-flex gap-2">
                                 <input type="color" class="gl-color gl-field" data-field="color_1" value="${escapeHtml(state.fields.color_1)}"/>
                                 <input type="color" class="gl-color gl-field" data-field="color_2" value="${escapeHtml(state.fields.color_2)}"/>
@@ -875,7 +910,7 @@
                             <label class="gl-label gl-label-strong">Standards für dieses Ausspielformat</label>
                             <button class="gl-btn gl-btn-secondary w-100 mb-2" id="saveTemplateDefaultsBtn">Aktuelles Format als Odoo-Standard speichern</button>
                             <button class="gl-btn gl-btn-light w-100" id="loadTemplateDefaultsBtn">Odoo-Standard laden</button>
-                            <div class="gl-small mt-2">Speichert Text-, Divider-, QR-, Logo- und Overlay-Einstellungen global in Odoo für dieses Ausspielformat.</div>
+                            <div class="gl-small mt-2">Speichert Bildposition, Text-, Divider-, QR-, Logo- und Overlay-Einstellungen in Odoo für dieses Ausspielformat. Neue Grafiken übernehmen diesen Standard beim Anlegen.</div>
                         </div>
                         <div id="status" class="gl-small"></div>
                     </aside>
@@ -907,9 +942,24 @@
     }
 
     function bindEvents() {
-        document.getElementById("backBtn").onclick = () => {
-            if (document.referrer) window.history.back();
+        document.getElementById("backBtn").onclick = async () => {
+            if (!(await flushBeforeLeave())) return;
+            if (window.glGraphicsGoBack) await window.glGraphicsGoBack();
+            else if (document.referrer) window.history.back();
             else window.location.href = "/odoo";
+        };
+        document.getElementById("refreshPriceBtn").onclick = async () => {
+            state.fields.ticket_price_text = await rpc("gl.graphics.poster", "get_gross_ticket_price_text", [[posterId]]) || "";
+            root.querySelector('[data-field="ticket_price_text"]').value = state.fields.ticket_price_text;
+            document.getElementById("grossPriceInfo").textContent = `Aktueller berechneter Bruttopreis: ${state.fields.ticket_price_text || "kein kostenpflichtiges Ticket"}.`;
+            await renderCanvas();
+        };
+        document.getElementById("contrastBtn").onclick = async () => {
+            state.fields.color_contrast = !state.fields.color_contrast;
+            state.editorState.paletteManual = false;
+            syncColorInputs();
+            await applyPaletteFromSourceImage({ force: true });
+            await renderCanvas();
         };
         document.getElementById("uploadBtn").onclick = () => document.getElementById("sourceFile").click();
         document.getElementById("uploadDesignImageBtn").onclick = () => document.getElementById("designImageFile").click();
@@ -931,12 +981,14 @@
             const variant = ensureVariant(state.selectedTemplateKey);
             if (!state.selectedOverlayRole) return;
             delete variant.overlayOverrides[state.selectedOverlayRole];
-            state.templateCache.delete(state.selectedTemplateKey);
+            invalidateTemplateAssets(state.selectedTemplateKey);
             await renderCanvas();
         };
         document.getElementById("saveTemplateDefaultsBtn").onclick = async () => {
             try {
-                await saveCurrentTemplateDefaultsToOdoo();
+                const templateKey = state.selectedTemplateKey;
+                await Promise.allSettled([...state.pendingTasks]);
+                await saveCurrentTemplateDefaultsToOdoo(templateKey);
             } catch (error) {
                 console.error(error);
                 setStatus(`Odoo-Standard konnte nicht gespeichert werden: ${error.message}`, true);
@@ -948,18 +1000,22 @@
         document.getElementById("sourceFile").onchange = async (ev) => {
             const file = ev.target.files[0];
             if (!file) return;
+            const base64 = await fileToBase64(file);
+            const changed = base64 !== state.sourceImageBase64;
             state.sourceImageFilename = file.name;
-            state.sourceImageBase64 = await fileToBase64(file);
+            state.sourceImageBase64 = base64;
             state.imageObjectCache.clear();
-            await applyPaletteFromSourceImage({ force: true });
+            await applyPaletteFromSourceImage({ force: changed });
             updateImageControls();
             await renderCanvas();
         };
         document.getElementById("designImageFile").onchange = async (ev) => {
             const file = ev.target.files[0];
             if (!file || !isIndependentImageTemplate(state.selectedTemplateKey)) return;
-            state.designImages[state.selectedTemplateKey] = {
-                base64: await fileToBase64(file),
+            const templateKey = state.selectedTemplateKey;
+            const base64 = await fileToBase64(file);
+            state.designImages[templateKey] = {
+                base64,
                 filename: file.name,
             };
             state.imageObjectCache.clear();
@@ -969,24 +1025,25 @@
         document.getElementById("externalLogoFile").onchange = async (ev) => {
             const file = ev.target.files[0];
             if (!file) return;
+            const base64 = await fileToBase64(file);
             state.externalLogoFilename = file.name;
-            state.externalLogoBase64 = await fileToBase64(file);
+            state.externalLogoBase64 = base64;
             await renderCanvas();
         };
         document.getElementById("overlayFile").onchange = async (ev) => {
             const file = ev.target.files[0];
             if (!file || !state.selectedOverlayRole) return;
-            const variant = ensureVariant(state.selectedTemplateKey);
-            variant.overlayOverrides[state.selectedOverlayRole] = {
-                base64: await fileToBase64(file),
-                filename: file.name,
-            };
-            state.templateCache.delete(state.selectedTemplateKey);
+            const templateKey = state.selectedTemplateKey;
+            const role = state.selectedOverlayRole;
+            const base64 = await fileToBase64(file);
+            ensureVariant(templateKey).overlayOverrides[role] = { base64, filename: file.name };
+            invalidateTemplateAssets(templateKey);
             await renderCanvas();
         };
         document.getElementById("templateSelect").onchange = async (ev) => {
             state.selectedTemplateKey = ev.target.value;
             state.editorState.selectedTemplateKey = state.selectedTemplateKey;
+            syncImageEditMode();
             syncVariantInputs();
             syncTextStyleInputs();
             syncOverlayRoleOptions();
@@ -994,21 +1051,20 @@
             await renderCanvas();
         };
         document.getElementById("imageModeSelect").value = state.imageEditMode;
-        document.getElementById("imageModeSelect").onchange = (ev) => {
-            if (isIndependentImageTemplate(state.selectedTemplateKey)) {
-                state.imageEditMode = "local";
-                updateImageControls();
-                return;
+        document.getElementById("imageModeSelect").onchange = async (ev) => {
+            if (isIndependentImageTemplate(state.selectedTemplateKey)) return;
+            const variant = ensureVariant(state.selectedTemplateKey);
+            if (ev.target.value === "local") {
+                if (!variant.imageCustom) variant.image = { ...ensureGlobalImageTransform() };
+                variant.imageCustom = true;
+            } else {
+                // Rejoin the common transform without changing other formats.
+                variant.imageCustom = false;
+                variant.image = { ...ensureGlobalImageTransform() };
             }
-            state.imageEditMode = ev.target.value;
-            if (state.imageEditMode === "local") {
-                const variant = ensureVariant(state.selectedTemplateKey);
-                if (!variant.imageCustom) {
-                    variant.image = { ...getImageTransform(state.selectedTemplateKey) };
-                    variant.imageCustom = true;
-                }
-            }
+            syncImageEditMode();
             syncVariantInputs();
+            await renderCanvas();
         };
         document.getElementById("overlayRoleSelect").onchange = (ev) => {
             state.selectedOverlayRole = ev.target.value || "";
@@ -1019,23 +1075,27 @@
         };
         [["textStyleFont", "font"], ["textStyleAlign", "align"], ["textStyleSize", "size"], ["textStyleDx", "dx"], ["textStyleDy", "dy"]].forEach(([id, field]) => {
             const node = document.getElementById(id);
-            node.addEventListener("input", async (ev) => {
+            node.addEventListener("input", trackEdit(async (ev) => {
                 const value = ["size", "dx", "dy"].includes(field) ? parseFloat(ev.target.value || 0) : ev.target.value;
                 setTextStyle(state.selectedTemplateKey, state.activeTextField, { [field]: value });
                 await renderCanvas();
-            });
+            }));
         });
         root.querySelectorAll(".gl-field").forEach((node) => {
-            node.addEventListener("input", async (ev) => {
+            node.addEventListener("input", trackEdit(async (ev) => {
                 state.fields[ev.target.dataset.field] = ev.target.value;
+                if (["color_1", "color_2"].includes(ev.target.dataset.field)) {
+                    state.editorState.paletteManual = true;
+                    state.paletteToken += 1;
+                }
                 if (ev.target.dataset.field === "qr_url") {
                     await refreshQr();
                 }
                 await renderCanvas();
-            });
+            }));
         });
         root.querySelectorAll(".gl-number").forEach((node) => {
-            node.addEventListener("input", async (ev) => {
+            node.addEventListener("input", trackEdit(async (ev) => {
                 const variant = ensureVariant(state.selectedTemplateKey);
                 const [group, field] = ev.target.dataset.path.split(".");
                 if (group === "image") {
@@ -1046,22 +1106,49 @@
                     variant[group][field] = parseFloat(ev.target.value || 0);
                 }
                 await renderCanvas();
-            });
+            }));
         });
         document.getElementById("saveBtn").onclick = () => saveAll(false, true);
         document.getElementById("downloadBtn").onclick = () => saveAll("current");
         document.getElementById("zipBtn").onclick = () => saveAll("zip");
 
         const canvas = document.getElementById("posterCanvas");
-        canvas.addEventListener("wheel", async (ev) => {
+        canvas.addEventListener("wheel", trackEdit(async (ev) => {
             ev.preventDefault();
             const transform = { ...getImageTransform(state.selectedTemplateKey) };
             transform.scale = clamp((transform.scale || 1) * (ev.deltaY < 0 ? 1.03 : 0.97), 0.2, 5);
             setImageTransform(state.selectedTemplateKey, transform);
             syncVariantInputs();
             await renderCanvas();
-        }, { passive: false });
+        }), { passive: false });
         canvas.addEventListener("pointerdown", onPointerDown);
+        for (const node of root.querySelectorAll(".gl-workspace input, .gl-workspace select, .gl-workspace button")) {
+            for (const prop of ["onclick", "onchange"]) {
+                if (typeof node[prop] === "function") node[prop] = trackEdit(node[prop]);
+            }
+        }
+        root.addEventListener("input", () => { noteActivity(); });
+        root.addEventListener("change", () => { noteActivity(); });
+        syncColorInputs();
+    }
+
+    function noteActivity() {
+        state.lastActivity = Date.now();
+        state.activityRevision += 1;
+    }
+
+    function trackEdit(fn) {
+        return function (...args) {
+            if (state.loading || state.leaving) return;
+            noteActivity();
+            let task;
+            try { task = Promise.resolve(fn.apply(this, args)); }
+            catch (error) { task = Promise.reject(error); }
+            state.pendingTasks.add(task);
+            task.catch(error => setStatus(`Bearbeitungsfehler: ${error.message}`, true))
+                .finally(() => state.pendingTasks.delete(task));
+            return task;
+        };
     }
 
     function syncVariantInputs() {
@@ -1091,7 +1178,7 @@
         if (modeHelp) {
             modeHelp.textContent = independent
                 ? "Quadratisch, Scope und Flat sind immer individuell und werden nie von der globalen Bildposition überschrieben."
-                : "Standard: zuerst global positionieren. Danach pro Ausspielformat auf „Nur aktuelles Format“ stellen und feinjustieren.";
+                : "Global wirkt auf verknüpfte Formate. „Nur aktuelles Format“ löst dieses Format aus der globalen Positionierung; zurück auf Global verbindet es wieder.";
         }
         if (info && independent) {
             const custom = state.designImages?.[state.selectedTemplateKey];
@@ -1108,7 +1195,8 @@
             external_logo_image: state.externalLogoBase64,
             external_logo_filename: state.externalLogoFilename,
             ...state.fields,
-            editor_state: state.editorState,
+            editor_state: { ...state.editorState, selectedTemplateKey: state.selectedTemplateKey,
+                activeTextField: state.activeTextField, selectedOverlayRole: state.selectedOverlayRole },
             output_filename: outputFilename || state.fields.output_filename,
         };
         for (const [templateKey, [imageField, filenameField]] of Object.entries(DESIGN_IMAGE_FIELDS)) {
@@ -1123,27 +1211,62 @@
         return JSON.stringify(values || buildSaveValues());
     }
 
+    function canAutoRender() {
+        return state.hasRenderedOutputs || Boolean(state.sourceImageBase64);
+    }
+
+    function outputsNeedRender(snapshot = saveSnapshot()) {
+        return canAutoRender() && snapshot !== state.lastRenderedSnapshot;
+    }
+
+    function hasUnsavedChanges() {
+        if (state.loading) return false;
+        if (state.pendingTasks.size || state.saving || state.queuedSaves) return true;
+        const snapshot = saveSnapshot();
+        return snapshot !== state.lastSavedSnapshot || outputsNeedRender(snapshot);
+    }
+
     async function autosaveEditorState() {
-        if (state.saving) return;
-        const values = buildSaveValues();
-        const snapshot = saveSnapshot(values);
-        if (snapshot === state.lastSavedSnapshot) return;
-        state.saving = true;
-        try {
-            await rpc("gl.graphics.poster", "save_editor_data", [[posterId], values, false, false]);
-            state.lastSavedSnapshot = snapshot;
-            setStatus("Automatisch gespeichert.");
-        } catch (error) {
-            console.error(error);
-            setStatus(`Autosave-Fehler: ${error.message}`, true);
-        } finally {
-            state.saving = false;
+        if (state.loading || state.saving || state.leaving || state.queuedSaves || state.pendingTasks.size) return;
+        const idle = Date.now() - state.lastActivity;
+        if (idle < 1500) return;
+        const snapshot = saveSnapshot();
+        // Persist editor changes first. JPG export is a separate idle job.
+        if (snapshot !== state.lastSavedSnapshot) {
+            await saveAll(false, false, true, true);
+        } else if (idle >= 8000 && outputsNeedRender(snapshot)) {
+            await saveAll(false, false, true);
         }
     }
 
     function startAutosave() {
         if (state.autosaveTimer) window.clearInterval(state.autosaveTimer);
         state.autosaveTimer = window.setInterval(autosaveEditorState, 10000);
+        window.addEventListener("beforeunload", event => {
+            if (!hasUnsavedChanges()) return;
+            event.preventDefault();
+            event.returnValue = "";
+        });
+        // Parent Odoo client action uses these same-origin hooks to await a save.
+        window.glGraphicsHasUnsavedChanges = hasUnsavedChanges;
+        window.glGraphicsFlushBeforeLeave = flushBeforeLeave;
+    }
+
+    async function flushBeforeLeave() {
+        if (state.loading) return true;
+        state.leaving = true;
+        const workspace = root.querySelector(".gl-workspace");
+        // Lock only during an explicit navigation, never during autosave.
+        if (workspace) workspace.inert = true;
+        try {
+            await state.saveChain;
+            if (hasUnsavedChanges() && !(await saveAll(false, false, true, true))) return false;
+            if (hasUnsavedChanges()) return await saveAll(false, false, true);
+            return true;
+        } finally {
+            state.leaving = false;
+            if (workspace) workspace.inert = false;
+        }
     }
 
     function showManualSaveConfirmation() {
@@ -1155,6 +1278,13 @@
     }
 
     function syncColorInputs() {
+        const button = document.getElementById("contrastBtn");
+        if (button) {
+            button.textContent = `Farbkontrast: ${state.fields.color_contrast ? "EIN" : "AUS"}`;
+            button.setAttribute("aria-pressed", String(Boolean(state.fields.color_contrast)));
+            button.classList.toggle("gl-btn-primary", Boolean(state.fields.color_contrast));
+            button.classList.toggle("gl-btn-secondary", !state.fields.color_contrast);
+        }
         root.querySelectorAll('.gl-field[data-field="color_1"], .gl-field[data-field="color_2"]').forEach((node) => {
             node.value = state.fields[node.dataset.field] || "#000000";
         });
@@ -1170,10 +1300,18 @@
     }
 
 
-    function sourceImageSignature() {
+    function legacySourceImageSignature() {
         const value = state.sourceImageBase64 || "";
         if (!value) return "";
         return `${value.length}:${value.slice(0, 48)}:${value.slice(-48)}`;
+    }
+
+    function sourceImageSignature() {
+        const value = state.sourceImageBase64 || "";
+        if (!value) return "";
+        let hash = 2166136261;
+        for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+        return `v2:${value.length}:${hash >>> 0}`;
     }
 
     function rgbToHex(color) {
@@ -1237,16 +1375,16 @@
         return Math.sqrt(dr * dr + dg * dg + db * db);
     }
 
-    function normalizeGradientColor(color, index) {
+    function normalizeGradientColor(color, index, contrast = false) {
         const hsl = rgbToHsl(color.r, color.g, color.b);
         const saturation = clamp(hsl.s * 1.18 + 0.08, 0.18, 0.92);
         const lightness = index === 0
             ? clamp(hsl.l * 0.58, 0.07, 0.24)
             : clamp(hsl.l * 0.72 + 0.025, 0.12, 0.36);
-        return rgbToHex(hslToRgb(hsl.h, saturation, lightness));
+        return rgbToHex(hslToRgb(contrast ? (hsl.h + 0.5) % 1 : hsl.h, saturation, lightness));
     }
 
-    function extractDominantPaletteFromImage(image) {
+    function extractDominantPaletteFromImage(image, contrast = false) {
         if (!image || !image.width || !image.height) return null;
         const maxSide = 120;
         const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
@@ -1318,23 +1456,39 @@
         if (second === first) {
             const hsl = rgbToHsl(first.r, first.g, first.b);
             const shifted = hslToRgb((hsl.h + 0.08) % 1, clamp(hsl.s + 0.16, 0.22, 0.9), clamp(hsl.l + 0.08, 0.16, 0.42));
-            return [normalizeGradientColor(first, 0), normalizeGradientColor(shifted, 1)];
+            return [normalizeGradientColor(first, 0, contrast), normalizeGradientColor(shifted, 1, contrast)];
         }
-        return [normalizeGradientColor(first, 0), normalizeGradientColor(second, 1)];
+        return [normalizeGradientColor(first, 0, contrast), normalizeGradientColor(second, 1, contrast)];
     }
 
     async function applyPaletteFromSourceImage(options = {}) {
+        const token = ++state.paletteToken;
         const signature = sourceImageSignature();
         if (!signature) return false;
-        if (!options.force && state.editorState.paletteSourceImageSignature === signature) return false;
+        const previous = state.editorState.paletteSourceImageSignature;
+        const contrastMode = Boolean(state.fields.color_contrast);
+        const previousMode = state.editorState.paletteContrastMode;
+        if (!options.force && (previous === signature || previous === legacySourceImageSignature())
+                && (previousMode === undefined || previousMode === contrastMode)) {
+            state.editorState.paletteSourceImageSignature = signature;
+            state.editorState.paletteContrastMode = contrastMode;
+            return false;
+        }
+        if (!options.force && !previous && options.preserveExisting) {
+            state.editorState.paletteSourceImageSignature = signature;
+            state.editorState.paletteContrastMode = contrastMode;
+            return false;
+        }
         try {
             const src = dataUrlFromBase64(state.sourceImageBase64, extensionMime(state.sourceImageFilename, "image/jpeg"));
             const image = await loadImageCached(src);
-            const palette = extractDominantPaletteFromImage(image);
-            if (!palette || !palette[0] || !palette[1]) return false;
+            const palette = extractDominantPaletteFromImage(image, state.fields.color_contrast);
+            if (token !== state.paletteToken || !palette || !palette[0] || !palette[1]) return false;
             state.fields.color_1 = palette[0];
             state.fields.color_2 = palette[1];
+            state.editorState.paletteManual = false;
             state.editorState.paletteSourceImageSignature = signature;
+            state.editorState.paletteContrastMode = contrastMode;
             syncColorInputs();
             return true;
         } catch (error) {
@@ -1344,11 +1498,10 @@
     }
 
     async function refreshQr() {
-        try {
-            state.qrImageBase64 = await rpc("gl.graphics.poster", "generate_qr_base64", [state.fields.qr_url || state.fields.ticket_url || ""]);
-        } catch (error) {
-            console.warn(error);
-        }
+        const token = ++state.qrToken;
+        const url = state.fields.qr_url || state.fields.ticket_url || "";
+        const result = await rpc("gl.graphics.poster", "generate_qr_base64", [url]);
+        if (token === state.qrToken) state.qrImageBase64 = result;
     }
 
     async function renderCanvas() {
@@ -1383,7 +1536,7 @@
         if (template.photo_only) {
             await safeLayer("Veranstaltungsbild", () => drawSourceImage(ctx, info, getImageTransform(template.key), template.key));
             if (showGuides) {
-                safeLayer("Bildgriffe", () => drawImageHandles(ctx, info.geometries.image_mask));
+                await safeLayer("Bildgriffe", () => drawImageHandles(ctx, info.geometries.image_mask));
             }
             return;
         }
@@ -1427,27 +1580,28 @@
         const drawShiftedContent = async () => {
             await safeLayer("Veranstaltungsbild", () => drawSourceImage(ctx, info, getImageTransform(template.key), template.key));
             safeDrawImage(ctx, img.frame, 0, 0, template.canvas_width, template.canvas_height, "Rahmen");
-            safeLayer("Datum/Titel", () => {
+            await safeLayer("Datum/Titel", () => {
                 if (templateKey === "theater_konzert") {
                     drawStandaloneDividerLeftOfBox(ctx, textBox("date_title"), template, dividerVariant);
                     drawTitleSubtitleStack(ctx, textBox("date_title"), state.fields.event_title, state.fields.event_subtitle, {
                         titleRatio: 0.66,
                         gap: Math.max(8, template.canvas_height * 0.008),
+                        templateKey,
                     });
                 } else {
                     drawDateTitle(ctx, textBox("date_title"), textRegions("date_title"), dateTitleLayout, template, dividerVariant);
                 }
             });
-            safeLayer("Uhrzeit/Untertitel", () => drawTimeSubtitle(ctx, textBox("time_subtitle"), textRegions("time_subtitle"), dateTitleLayout, template));
-            safeLayer("Uhrzeit/Ticketlink", () => drawTimeTicketlink(ctx, textBox("time_ticketlink"), textRegions("time_ticketlink"), template));
-            safeLayer("Titel", () => drawTitleOnly(ctx, textBox("title"), textRegions("title"), template, dividerVariant));
-            safeLayer("Untertitel", () => drawSubtitleOnly(ctx, textBox("subtitle"), textRegions("subtitle"), template));
-            safeLayer("Kurzzusammenfassung", () => drawParagraphBox(ctx, state.fields.summary_text, textBox("summary"), template));
-            safeLayer("Fotocredit", () => drawPhotoCredit(ctx, state.fields.photo_credit, photoCreditBox, photoCreditFont, template));
+            await safeLayer("Uhrzeit/Untertitel", () => drawTimeSubtitle(ctx, textBox("time_subtitle"), textRegions("time_subtitle"), dateTitleLayout, template));
+            await safeLayer("Uhrzeit/Ticketlink", () => drawTimeTicketlink(ctx, textBox("time_ticketlink"), textRegions("time_ticketlink"), template));
+            await safeLayer("Titel", () => drawTitleOnly(ctx, textBox("title"), textRegions("title"), template, dividerVariant));
+            await safeLayer("Untertitel", () => drawSubtitleOnly(ctx, textBox("subtitle"), textRegions("subtitle"), template));
+            await safeLayer("Kurzzusammenfassung", () => drawParagraphBox(ctx, state.fields.summary_text, textBox("summary"), template));
+            await safeLayer("Fotocredit", () => drawPhotoCredit(ctx, state.fields.photo_credit, photoCreditBox, photoCreditFont, template));
             if (ticketLinkBox) {
-                safeLayer("Ticketlink", () => drawSingleLine(ctx, state.fields.ticket_link_text, ticketLinkBox, "300 28px GroundliftRubik, Rubik, Arial, sans-serif", "center", template, "ticket_link_text"));
+                await safeLayer("Ticketlink", () => drawSingleLine(ctx, state.fields.ticket_link_text, ticketLinkBox, "300 28px GroundliftRubik, Rubik, Arial, sans-serif", "center", template, "ticket_link_text"));
             }
-            if (qrImg && qrBox) safeLayer("QR-Code zeichnen", () => drawImageBox(ctx, qrImg, applyBoxVariant(qrBox, variant.qr)));
+            if (qrImg && qrBox) await safeLayer("QR-Code zeichnen", () => drawImageBox(ctx, qrImg, applyBoxVariant(qrBox, variant.qr)));
             await safeLayer("Externes Logo", () => drawExternalLogo(ctx, img, box, variant, template));
         };
 
@@ -1461,7 +1615,7 @@
         }
 
         if (templateKey === "foyer_eingang") {
-            safeLayer("Einlass / Ticketpreis", () => drawFoyerAdmissionPrice(
+            await safeLayer("Einlass / Ticketpreis", () => drawFoyerAdmissionPrice(
                 ctx,
                 box.static_admission_price,
                 regions.static_admission_price || [],
@@ -1470,7 +1624,7 @@
             ));
         }
         if (templateKey === "theater_konzert") {
-            safeLayer("Beginn", () => drawTheaterBegin(ctx, box.static_begin, template));
+            await safeLayer("Beginn", () => drawTheaterBegin(ctx, box.static_begin, template));
         }
 
         if (img.logo) {
@@ -1502,7 +1656,7 @@
         }
 
         if (showGuides) {
-            safeLayer("Bildgriffe", () => {
+            await safeLayer("Bildgriffe", () => {
                 const guideGeometry = shiftGeometry(info.geometries.image_mask || { bbox: info.bboxes.image_mask }, contentShift.dx, contentShift.dy);
                 drawImageHandles(ctx, guideGeometry);
             });
@@ -1886,19 +2040,23 @@
         const gap = options.gap || 8;
         const titleBox = { x: bbox.x, y: bbox.y, width: bbox.width, height: Math.max(1, bbox.height * ratio - gap / 2) };
         const subtitleBox = { x: bbox.x, y: bbox.y + bbox.height * ratio + gap / 2, width: bbox.width, height: Math.max(1, bbox.height * (1 - ratio) - gap / 2) };
-        drawFitText(ctx, title || "", titleBox, "700 72px GroundliftRubik, Rubik, Arial, sans-serif", "left", {
+        const titleStyle = getTextStyle(options.templateKey, "event_title");
+        const subtitleStyle = getTextStyle(options.templateKey, "event_subtitle");
+        drawFitText(ctx, title || "", applyTextBoxStyle(titleBox, titleStyle), overrideFont("700 72px GroundliftRubik, Rubik, Arial, sans-serif", titleStyle), textAlign(titleStyle, "left"), {
             allowWrap: true,
             maxLines: preferredTitleLineCount(title, titleBox),
             valign: "top",
             lineHeight: 1.0,
-            maxSize: 72,
+            maxSize: maxFontSize(72, titleStyle),
+            minSize: minFontSize(72, titleStyle),
         });
-        drawFitText(ctx, subtitle || "", subtitleBox, "400 34px GroundliftRubik, Rubik, Arial, sans-serif", "left", {
+        drawFitText(ctx, subtitle || "", applyTextBoxStyle(subtitleBox, subtitleStyle), overrideFont("400 34px GroundliftRubik, Rubik, Arial, sans-serif", subtitleStyle), textAlign(subtitleStyle, "left"), {
             allowWrap: true,
             maxLines: preferredSubtitleLineCount(subtitle, subtitleBox),
             valign: "bottom",
             lineHeight: 1.08,
-            maxSize: 34,
+            maxSize: maxFontSize(34, subtitleStyle),
+            minSize: minFontSize(34, subtitleStyle),
         });
     }
 
@@ -2050,7 +2208,7 @@
         const leftBox = { x: bbox.x, y: bbox.y, width: Math.max(1, bbox.width * leftRatio - dividerGap), height: bbox.height };
         const rightBox = { x: dividerX + dividerGap, y: bbox.y, width: Math.max(1, bbox.x + bbox.width - dividerX - dividerGap), height: bbox.height };
         drawDivider(ctx, applyDividerVariant({ x: dividerX - 2, y: bbox.y + 4, width: 4, height: Math.max(1, bbox.height - 8) }, dividerVariant));
-        const leftStyle = getTextStyle(template?.key, options.leftBottom ? "time_text" : "date_text");
+        const leftStyle = getTextStyle(template?.key, options.boldRight === false ? "time_text" : "date_text");
         const rightStyle = getTextStyle(template?.key, options.boldRight === false ? "event_subtitle" : "event_title");
         drawFitText(ctx, leftTopLines, applyTextBoxStyle({ ...leftBox, height: options.leftBottom ? leftBox.height * 0.68 : leftBox.height }, leftStyle), overrideFont("700 64px GroundliftRubik, Rubik, Arial, sans-serif", leftStyle), textAlign(leftStyle, "center"), {
             maxSize: maxFontSize(64, leftStyle),
@@ -2426,7 +2584,7 @@
     function drawParagraph(ctx, text, bbox, font, style = null) {
         if (!text || !bbox) return;
         const baseSize = parseInt((String(font).match(/(\d+)px/) || ["", "34"])[1], 10);
-        drawFitText(ctx, String(text), bbox, font, "left", {
+        drawFitText(ctx, String(text), bbox, font, textAlign(style, "left"), {
             allowWrap: true,
             maxLines: Math.max(3, Math.floor(bbox.height / 30)),
             valign: "top",
@@ -2507,6 +2665,8 @@
     }
 
     function onPointerDown(ev) {
+        if (state.loading || state.leaving) return;
+        const gestureTemplateKey = state.selectedTemplateKey;
         const canvas = document.getElementById("posterCanvas");
         const template = currentTemplate();
         const info = state.templateCache.get(template.key);
@@ -2532,6 +2692,8 @@
         const startAngle = Math.atan2(startPoint.y - center.y, startPoint.x - center.x);
 
         const move = async (moveEv) => {
+            if (state.leaving || state.selectedTemplateKey !== gestureTemplateKey) return;
+            noteActivity();
             const point = toCanvas(moveEv);
             const dx = point.x - startPoint.x;
             const dy = point.y - startPoint.y;
@@ -2568,46 +2730,132 @@
         window.addEventListener("pointerup", up);
     }
 
-    async function saveAll(downloadMode, manualSave = false) {
-        if (state.saving) return;
-        state.saving = true;
-        try {
-            setStatus("Speichere…");
-            const renderedOutputs = await renderAllOutputs();
-            const current = renderedOutputs[state.selectedTemplateKey];
-            if (current?.filename) state.fields.output_filename = current.filename;
-            const values = buildSaveValues(current ? current.filename : state.fields.output_filename);
-            await rpc("gl.graphics.poster", "save_editor_data", [[posterId], values, current ? current.data : false, renderedOutputs]);
-            state.lastSavedSnapshot = saveSnapshot(values);
-            if (downloadMode === "current") {
-                window.location.href = `/web/content?model=gl.graphics.poster&id=${posterId}&field=output_image&filename_field=output_filename&download=true`;
-            } else if (downloadMode === "zip") {
-                window.location.href = `/groundlift_graphics/poster/${posterId}/outputs.zip`;
-            } else {
-                setStatus("Manuell gespeichert.");
-                if (manualSave) showManualSaveConfirmation();
-            }
-        } catch (error) {
-            console.error(error);
-            setStatus(`Speicherfehler: ${error.message}`, true);
-        } finally {
-            state.saving = false;
-        }
+    class RenderSuperseded extends Error {}
+
+    function yieldToBrowser() {
+        return new Promise(resolve => setTimeout(resolve, 0));
     }
 
-    async function renderAllOutputs() {
+    function canvasJpegDataUrl(canvas) {
+        return new Promise((resolve, reject) => {
+            canvas.toBlob(blob => {
+                if (!blob) { reject(new Error("JPG konnte nicht erzeugt werden.")); return; }
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.onerror = () => reject(new Error("JPG konnte nicht gelesen werden."));
+                reader.readAsDataURL(blob);
+            }, "image/jpeg", 0.96);
+        });
+    }
+
+    const SOURCE_BINARY_FIELDS = ["source_image", "external_logo_image", ...Object.values(DESIGN_IMAGE_FIELDS).map(([field]) => field)];
+
+    function sourceBinaries(values) {
+        return Object.fromEntries(SOURCE_BINARY_FIELDS.map(field => [field, values[field]]));
+    }
+
+    async function writeSnapshot(snapshot, outputsPending, current = false, renderedOutputs = false) {
+        const values = JSON.parse(snapshot);
+        const images = sourceBinaries(values);
+        for (const field of SOURCE_BINARY_FIELDS) {
+            if (Object.hasOwn(state.persistedImages, field) && images[field] === state.persistedImages[field]) delete values[field];
+        }
+        values.editor_state.outputsPending = outputsPending;
+        if (await rpc("gl.graphics.poster", "save_editor_data", [[posterId], values, current, renderedOutputs]) !== true) throw new Error("Odoo hat die Speicherung nicht bestätigt.");
+        state.persistedImages = images;
+        state.lastSavedSnapshot = snapshot;
+    }
+
+    function saveAll(downloadMode, manualSave = false, autoSave = false, parametersOnly = false) {
+        if (state.loading) return Promise.resolve(false);
+        state.queuedSaves += 1;
+        const job = state.saveChain.then(async () => {
+            state.queuedSaves -= 1;
+            state.saving = true;
+            try {
+                await Promise.allSettled([...state.pendingTasks]);
+                const snapshot = saveSnapshot();
+                const needsOutput = outputsNeedRender(snapshot);
+                if (autoSave && snapshot === state.lastSavedSnapshot && (parametersOnly || !needsOutput)) return true;
+                if (parametersOnly || (autoSave && !canAutoRender())) {
+                    // The marker survives closing/reopening before JPG rendering finishes.
+                    setStatus("Layout wird automatisch gespeichert…");
+                    await writeSnapshot(snapshot, needsOutput);
+                    setStatus(saveSnapshot() !== snapshot ? "Layout gespeichert – neuere Änderungen folgen." : needsOutput ? "Layout gespeichert – JPG-Aktualisierung folgt bei Ruhe." : "Layout automatisch gespeichert.");
+                    return true;
+                }
+                // No UI lock: cancel any batch that overlaps a newer edit. No mixed JPGs
+                // can be uploaded. After submission, newer edits remain dirty.
+                const revision = state.activityRevision;
+                const assertCurrent = () => {
+                    if (revision !== state.activityRevision || state.pendingTasks.size) throw new RenderSuperseded();
+                };
+                setStatus(autoSave ? "JPGs werden automatisch aktualisiert…" : "Speichere und rendere alle Formate…");
+                await refreshQr();
+                assertCurrent();
+                state.strictRendering = true;
+                const renderedOutputs = await renderAllOutputs(assertCurrent);
+                assertCurrent();
+                if (saveSnapshot() !== snapshot) throw new RenderSuperseded();
+                const current = renderedOutputs[state.selectedTemplateKey];
+                if (current?.filename) state.fields.output_filename = current.filename;
+                const savedSnapshot = saveSnapshot();
+                state.strictRendering = false;
+                await writeSnapshot(savedSnapshot, false, current?.data || false, renderedOutputs);
+                state.lastRenderedSnapshot = savedSnapshot;
+                state.hasRenderedOutputs = true;
+                const newerEdits = saveSnapshot() !== savedSnapshot || state.pendingTasks.size > 0;
+                if (newerEdits) {
+                    setStatus("Gespeichert – neuere Änderungen werden separat gespeichert.");
+                    // A download must never be presented as the newly edited version.
+                    return !downloadMode;
+                }
+                setStatus(autoSave ? "Automatisch gespeichert – alle JPGs aktuell." : "Manuell gespeichert – alle JPGs aktuell.");
+                if (downloadMode === "current") {
+                    window.location.href = `/web/content?model=gl.graphics.poster&id=${posterId}&field=output_image&filename_field=output_filename&download=true`;
+                } else if (downloadMode === "zip") {
+                    window.location.href = `/groundlift_graphics/poster/${posterId}/outputs.zip`;
+                } else if (manualSave) showManualSaveConfirmation();
+                return true;
+            } catch (error) {
+                if (error instanceof RenderSuperseded) {
+                    setStatus(autoSave ? "JPG-Aktualisierung verschoben – neue Bearbeitung erkannt." : "Neue Bearbeitung erkannt – bitte erneut speichern bzw. herunterladen.");
+                    return false;
+                }
+                console.error(error);
+                setStatus(`Speicherfehler: ${error.message}`, true);
+                return false;
+            } finally {
+                state.strictRendering = false;
+                state.saving = false;
+            }
+        });
+        state.saveChain = job;
+        return job;
+    }
+
+    async function renderAllOutputs(assertCurrent = () => {}) {
         const result = {};
         for (const template of state.data.templates) {
-            const info = await ensureTemplateAssets(template);
+            // Give browser input/paint events a chance between full-size formats.
+            await yieldToBrowser();
+            assertCurrent();
+            const info = await ensureTemplateAssets(template, assertCurrent);
+            assertCurrent();
             const canvas = document.createElement("canvas");
             canvas.width = template.canvas_width;
             canvas.height = template.canvas_height;
-            await paintTemplate(canvas.getContext("2d"), info, ensureVariant(template.key), false);
-            result[template.key] = {
-                data: canvas.toDataURL("image/jpeg", 0.96),
-                filename: currentFilename(template.output_suffix),
-                template_name: template.name,
-            };
+            try {
+                await paintTemplate(canvas.getContext("2d"), info, ensureVariant(template.key), false);
+                assertCurrent();
+                const data = await canvasJpegDataUrl(canvas);
+                assertCurrent();
+                result[template.key] = { data, filename: currentFilename(template.output_suffix), template_name: template.name };
+            } finally {
+                // Release the backing store immediately, including cancelled batches.
+                canvas.width = 0;
+                canvas.height = 0;
+            }
         }
         return result;
     }
@@ -2624,6 +2872,7 @@
             if (!posterId) throw new Error("Keine Grafik-ID übergeben.");
             const data = await rpc("gl.graphics.poster", "get_editor_data", [[posterId]]);
             state.data = data;
+            state.hasRenderedOutputs = Boolean(data.poster.has_previous_render);
             await registerEditorFonts(data.template || {});
             const p = data.poster;
             state.sourceImageBase64 = p.source_image;
@@ -2636,8 +2885,13 @@
             state.externalLogoBase64 = p.external_logo_image;
             state.externalLogoFilename = p.external_logo_filename;
             state.qrImageBase64 = data.qr_image || "";
-            state.editorState = p.editor_state || {};
-            state.selectedTemplateKey = state.editorState.selectedTemplateKey || (data.templates[0] && data.templates[0].key) || "";
+            state.editorState = { ...(p.editor_state || {}) };
+            const outputsPending = Boolean(state.editorState.outputsPending);
+            delete state.editorState.outputsPending;
+            state.selectedTemplateKey = data.templates.some(t => t.key === state.editorState.selectedTemplateKey)
+                ? state.editorState.selectedTemplateKey : (data.templates[0]?.key || "");
+            state.activeTextField = TEXT_FIELD_LABELS[state.editorState.activeTextField] ? state.editorState.activeTextField : "event_title";
+            state.selectedOverlayRole = state.editorState.selectedOverlayRole || "";
             if (!state.editorState.globalImage) {
                 const sharedTemplate = data.templates.find((template) => !isIndependentImageTemplate(template.key));
                 const firstVariant = state.editorState.variants && sharedTemplate
@@ -2656,7 +2910,7 @@
                 photo_credit: p.photo_credit || "",
                 ticket_url: p.ticket_url || "",
                 ticket_link_text: p.ticket_link_text || "",
-                admission_time_text: p.admission_time_text || admissionTimeFromBeginText(p.time_text || ""),
+                admission_time_text: p.admission_time_text || "",
                 ticket_price_text: p.ticket_price_text || "",
                 qr_url: p.qr_url || "",
                 color_1: p.color_1 || "#000033",
@@ -2668,12 +2922,23 @@
                 drink_card_profile_id: p.drink_card_profile_id || false,
                 output_filename: p.output_filename || "",
             };
-            state.lastSavedSnapshot = saveSnapshot();
-            await prefillVariantsFromOdooDefaults();
-            for (const templateKey of INDIVIDUAL_IMAGE_TEMPLATE_KEYS) ensureVariant(templateKey);
-            await applyPaletteFromSourceImage();
+            const legacyEdited = Boolean(p.has_previous_render || (state.editorState.variants && !state.editorState.layoutSnapshotVersion));
+            freezeLayoutSnapshot();
             buildApp();
+            const workspace = root.querySelector(".gl-workspace");
+            if (workspace) workspace.inert = true;
+            // Establish the original baseline before palette work; existing saved
+            // renders are not rebuilt merely because they were opened.
+            state.persistedImages = sourceBinaries(buildSaveValues());
+            const beforePalette = saveSnapshot();
+            const paletteChanged = await applyPaletteFromSourceImage({ preserveExisting: legacyEdited });
+            // Upgrading metadata alone must not replace the previously rendered JPGs.
+            state.lastSavedSnapshot = p.needs_layout_snapshot || !p.has_previous_render ? ""
+                : paletteChanged ? beforePalette : saveSnapshot();
+            state.lastRenderedSnapshot = p.has_previous_render && !outputsPending && !paletteChanged ? saveSnapshot() : "";
             await renderCanvas();
+            state.loading = false;
+            if (workspace) workspace.inert = false;
             startAutosave();
         } catch (error) {
             console.error(error);
