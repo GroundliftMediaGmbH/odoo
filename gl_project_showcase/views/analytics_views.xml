@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_showcase_analytics_form" model="ir.ui.view">
+        <field name="name">gl.project.showcase.analytics.form</field>
+        <field name="model">gl.project.showcase</field>
+        <field name="inherit_id" ref="gl_project_showcase.view_showcase_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Statistik" name="analytics">
+                    <group string="Nutzungsstatistik">
+                        <field name="analytics_enabled"/>
+                        <field name="analytics_url" widget="url" readonly="1"/>
+                        <field name="analytics_username" readonly="1"/>
+                        <field name="analytics_password_set" readonly="1" string="Statistik-Passwort gesetzt"/>
+                        <button name="action_analytics_credentials" type="object" string="Statistik-Zugang setzen / ändern" class="btn-primary"/>
+                    </group>
+                    <div class="alert alert-info" role="alert">Die Statistik erfasst nach freiwilliger Einwilligung sichtbare Seitenzeit, Video-Wiedergabe, geöffnete Dateivorschauen und serverseitig ausgelieferte Downloads. Die Herkunft wird über Odoo GeoIP geschätzt. IP-Adressen werden nicht in den Nutzungsdaten gespeichert. Keine historischen Daten; automatische Löschung nach 180 Tagen. Der Statistik-Login ist unabhängig vom Showcase-Zugang.</div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_analytics_credentials_form" model="ir.ui.view">
+        <field name="name">gl.showcase.analytics.credentials.form</field>
+        <field name="model">gl.showcase.analytics.credentials</field>
+        <field name="arch" type="xml">
+            <form string="Statistik-Zugang">
+                <group><field name="showcase_id"/><field name="username"/><field name="password" password="1"/><field name="confirmation" password="1"/></group>
+                <footer><button name="action_save" type="object" string="Speichern" class="btn-primary"/><button string="Abbrechen" special="cancel" class="btn-secondary"/></footer>
+            </form>
+        </field>
+    </record>
+    <record id="view_analytics_geoip_settings" model="ir.ui.view">
+        <field name="name">res.config.settings.showcase.geoip</field><field name="model">res.config.settings</field><field name="inherit_id" ref="project.res_config_settings_view_form"/>
+        <field name="arch" type="xml"><xpath expr="//app[@name='project']" position="inside"><block title="Groundlift Showcase – Statistik" id="gl_showcase_analytics_settings"><setting string="GeoIP-Stadtdatenbank" help="Optionaler lokaler Fallback, wenn Odoo keine Stadt liefert." groups="base.group_system"><button name="action_gl_analytics_geoip" type="object" string="City-MMDB verwalten" class="btn-link"/></setting></block></xpath></field>
+    </record>
+    <record id="view_analytics_geoip_upload" model="ir.ui.view">
+        <field name="name">gl.showcase.analytics.geoip.form</field><field name="model">gl.showcase.analytics.geoip</field>
+        <field name="arch" type="xml"><form string="GeoIP-Stadtdatenbank"><group><div class="alert alert-info" colspan="2">Optional: entpackte GeoLite2-City.mmdb aus deinem MaxMind-Konto hochladen. Die Datenbank bleibt privat in Odoo; keine externe IP-Abfrage. Bitte regelmäßig aktualisieren und die Lizenzbedingungen beachten. Odoo GeoIP bleibt die erste Quelle.</div><field name="filename" invisible="1"/><field name="database_file" filename="filename"/></group><footer><button name="action_save" type="object" string="Datenbank speichern" class="btn-primary"/><button name="action_remove" type="object" string="Fallback entfernen" confirm="Die zusätzliche GeoIP-Datenbank entfernen?" class="btn-secondary"/><button special="cancel" string="Abbrechen" class="btn-secondary"/></footer></form></field>
+    </record>
+</odoo>

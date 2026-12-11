@@ -6,3 +6,5 @@ access_gl_showcase_photo_tag_editor,gl.showcase.photo.tag editor,model_gl_showca
 access_gl_showcase_document_editor,gl.showcase.document editor,model_gl_showcase_document,base.group_user,1,1,1,1
 access_gl_showcase_password_wizard,gl.showcase.password.wizard editor,model_gl_showcase_password_wizard,base.group_user,1,1,1,1
 access_gl_showcase_media_batch_wizard,gl.showcase.media.batch.wizard editor,model_gl_showcase_media_batch_wizard,base.group_user,1,1,1,1
+access_gl_showcase_analytics_credentials,gl.showcase.analytics.credentials,model_gl_showcase_analytics_credentials,base.group_user,1,1,1,1
+access_gl_showcase_analytics_geoip,gl.showcase.analytics.geoip admin,model_gl_showcase_analytics_geoip,base.group_system,1,1,1,1

@@ -153,3 +153,30 @@ in Odoo 19 weiterhin `groups` und wurden **nicht** geändert.
 
 Für ein reguläres Upgrade einfach den Modulordner ersetzen; Modul muss
 in der betroffenen Datenbank installiert/aktualisiert werden.
+
+## Version 19.0.1.8.0 – Projektbezogene Nutzungsstatistik
+
+### Upgrade auf Odoo.sh
+
+Den vorhandenen Modulordner `gl_project_showcase` im Git-Repository ersetzen (keinen zweiten Modulordner anlegen), auf Staging pushen und das bestehende Modul aktualisieren. Kein Deinstallieren oder Neuinstallieren. Bestehende Landingpages, Medien, Passwörter und Freigaben bleiben erhalten. Tracking ist für bestehende und neue Showcases zunächst aus.
+
+1. Projekt → Ergebnis-Landingpage → Tab **Statistik** → Nutzungsstatistik aktivieren und speichern.
+2. **Statistik-Zugang setzen / ändern**: eigenen Benutzernamen und Passwort (mindestens 12 Zeichen) speichern. Der Statistik-Login ist unabhängig vom Landingpage-Passwort und erfordert keinen Odoo-Benutzer. Der Link lautet `/showcase/<id>/statistics` (vollständige URL im Tab Statistik). Passwortwechsel beendet bestehende Statistik-Logins; Session läuft nach acht Stunden ab. Der Link bleibt auch bei deaktiviertem Tracking für historische Auswertungen gültig, solange die Statistik-Zugangsdaten bestehen. Ein Statistik-Login gewährt keinen Zugriff auf geschützte Showcase-Inhalte.
+3. Veröffentlichte Landingpage in einem anderen Browser öffnen, Statistik erlauben, mindestens 15 Sekunden verweilen, Vimeo-Video abspielen, Vorschau öffnen und Download auslösen. Statistikseite separat anmelden, ggf. Zeitraum ändern und aktualisieren.
+
+### Erfassungslogik
+
+- Nur nach freiwilliger Einwilligung. Die Zustimmung/Ablehnung gilt pro Showcase und Odoo-Browsersession maximal 24 Stunden; Widerruf über „Statistik-Einstellungen“. Die ursprüngliche Website bleibt auch bei Ablehnung vollständig nutzbar. Es werden keine neuen Analytics-Cookies, externen Trackingdienste oder Fingerprints eingesetzt. Die Session ist die bereits von Odoo verwaltete Browsersession. Bitte Datenschutzinformation auf eure Verarbeitung abstimmen; dies ist keine Zusicherung rechtlicher Konformität.
+- Seitenbesuch = ein Seitenaufruf mit aktiver Statistik; sichtbare Seitenzeit (nicht zwingend tatsächliche Aufmerksamkeit), alle zehn Sekunden und beim Verlassen aktualisiert. Hintergrundtabs zählen nicht zur Seitenzeit. Keine Besucheridentifikation oder rückwirkende Messung.
+- Vimeo: tatsächliche zeitlich plausible Wiedergabefortschritte, über die vorhandene Vimeo-Iframe-Schnittstelle. Pausen, Puffern und größere Sprünge werden nicht gezählt. Videoansichten zählen einmal je Video/Seitenbesuch ab einer gemessenen Sekunde; Wiederholungen erhöhen die Dauer. Browser-/Vimeo-Restriktionen, sehr kurze Ansichten und Verbindungsabbrüche können Messlücken verursachen. Die Wiedergabe selbst bleibt unabhängig von der Statistik. Kein Vimeo-Tracking außerhalb der Showcase-Seite.
+- Datei: geöffnete Bild-/PDF-Vorschauen zählen je Öffnung; PDF im separaten Fenster wird serverseitig bei `Sec-Fetch-Dest: document` gezählt, nicht jedes einzelne gerenderte PDF-Blatt. Vorschauöffnung ist keine Bestätigung, dass der gesamte Inhalt gelesen wurde. Downloads werden serverseitig nach Berechtigungs- und Dateiprüfung bei erlaubter Auslieferung gezählt (kein Nachweis vollständiger Übertragung oder lokaler Speicherung). Mehrere Downloads zählen mehrfach.
+- Statistik-Ansicht: Weltkarte (lokale Natural Earth-Karte, Public Domain), 7/30/90/180 Tage, Kennzahlen, Tabellen je Ort, je Medium und Kombination Medium/Ort; noch unbenutzte Videos und freigegebene Dateien werden mit 0 angezeigt. Geografische Herkunft = geschätzter Internetanschlussstandort, keine GPS-Position. Keine IP-Adresse in Statistikdatensätzen. Die Authentifizierungsdrosselung nutzt einen kurzlebigen HMAC-Schlüssel aus IP und Projekt, nicht die IP im Klartext; normale Odoo-/Proxy-Logs sind davon unabhängig. Ereignisse werden über Odoos Autovacuum nach 180 Tagen gelöscht (bis zum nächsten Lauf; pro Lauf max. 50.000 Datensätze).
+- Der Statistik-Login ist mit CSRF, Passwort-Hash und serverseitiger IP-/Projekt-Drosselung (10 Versuche pro 15-Minuten-Zeitfenster) geschützt; Odoo.sh-Proxy-Konfiguration bestimmt die effektive Client-IP. Die Statistikmodelle haben keine öffentliche ORM-ACL. Die öffentliche Sammelroute validiert Showcase-Zugriff, Einwilligung, Eventart und Medienzuordnung. Client-Messwerte können wie jede Browserstatistik manipuliert werden und sind kein Abrechnungsnachweis.
+
+### Stadtauflösung auf Odoo.sh (optional)
+
+Odoos `request.geoip` ist die erste Quelle. Falls eure Odoo.sh-Instanz keine Stadt/Koordinaten liefert, kann ein Administrator in **Projekt → Konfiguration → Einstellungen → Groundlift Showcase – Statistik → City-MMDB verwalten** eine entpackte `GeoLite2-City.mmdb` (MaxMind-Konto, Lizenz beachten) oder kompatible City-MMDB hochladen. Es wird keine externe IP-Lookup-API verwendet. Die Datei wird als private Odoo-Anlage gespeichert und je Worker lokal gelesen; der Upload benötigt das in üblichen Odoo-Installationen vorhandene Paket `maxminddb`. Falls dieses fehlt, `maxminddb` in die requirements.txt im Git-Root aufnehmen, ohne bestehende Abhängigkeiten zu entfernen. Die Datei regelmäßig aktualisieren; ist keine Stadtdatenbank verfügbar oder kann eine IP nicht aufgelöst werden, wird ein Land bzw. „Unbekannt“ ausgewiesen. VPNs, Mobilfunk und Unternehmensgateways können andere Orte ergeben. Odoo-Dokumentation: https://www.odoo.com/documentation/19.0/administration/on_premise/geo_ip.html
+
+### Prüfung
+
+Python- und JavaScript-Syntax, XML-Wohlgeformtheit, Manifest und ZIP werden lokal geprüft. Zusätzliche Odoo-TransactionCase-Tests befinden sich unter `tests/test_analytics.py`. Ein vollständiger Odoo-19-SH-Integrationstest mit echter Vimeo-Wiedergabe und GeoIP ist in einer Staging-Instanz erforderlich.

@@ -11,7 +11,7 @@
                                         </div>
                                     </div>
                                     <div class="gl-document-actions">
-                                        <details t-if="doc.has_preview" class="gl-document-preview">
+                                        <details t-if="doc.has_preview" class="gl-document-preview" t-att-data-analytics-document="doc.id">
                                             <summary t-esc="labels['document_preview']"/>
                                             <div class="gl-preview-body" t-if="doc.mime_type == 'application/pdf'">
                                                 <iframe loading="lazy" allowfullscreen="allowfullscreen" allow="fullscreen" t-att-title="labels['aria_pdf_preview']" t-att-src="'/showcase/%s/document/%s/preview' % (show.id, doc.id)"/>
@@ -38,6 +38,7 @@
                     <style t-out="'@font-face { font-family: GroundliftCustom; src: url(/showcase/%s/brand/font) format(woff2); font-display: swap; }' % show.id"/>
                 </t>
                 <script defer="defer" src="/gl_project_showcase/static/src/js/showcase.js"/>
+                <t t-if="show.published and show.analytics_enabled"><link rel="stylesheet" href="/gl_project_showcase/static/src/css/analytics.css"/><script defer="defer" src="/gl_project_showcase/static/src/js/analytics.js"/></t>
             </head>
             <body class="gl-showcase" t-att-style="show.gl_css_variables">
                 <a class="gl-skip" href="#gl-main" t-esc="labels['skip_link']"/>
@@ -82,7 +83,7 @@
                         <div class="gl-video-grid">
                             <t t-foreach="show.video_ids" t-as="video">
                                 <article class="gl-video-card">
-                                    <div class="gl-player" t-att-data-vimeo-url="video.embed_url" t-att-data-vimeo-title="video.name">
+                                    <div class="gl-player" t-att-data-analytics-video="video.id" t-att-data-vimeo-url="video.embed_url" t-att-data-vimeo-title="video.name">
                                         <button class="gl-video-consent" type="button" t-att-aria-label="labels['video_start'] or 'Video auf Vimeo laden'">
                                             <img class="gl-video-thumbnail" loading="eager" decoding="async" alt="" t-if="video.thumbnail_custom or video.thumbnail_vimeo" t-att-src="'/showcase/%s/video/%s/thumbnail' % (show.id, video.id)"/><span class="gl-play-icon gl-video-overlay" aria-hidden="true">▶</span>
                                             <span t-esc="labels['video_start']" class="gl-video-overlay" t-if="labels['video_start']"/>
@@ -127,6 +128,14 @@
                         </div>
                     </div>
                 </footer>
+                <section t-if="show.published and show.analytics_enabled" id="gl-analytics-consent" class="gl-analytics-consent" t-att-data-base="'/showcase/%s/analytics' % show.id" t-att-data-csrf="request.csrf_token()" t-att-data-choice="'yes' if analytics_consent is True else ('no' if analytics_consent is False else '')" aria-label="Nutzungsstatistik">
+                    <div class="gl-analytics-options" t-att-hidden="'hidden' if analytics_consent is not None else None">
+                        <strong>Freiwillige Nutzungsstatistik</strong><p>Mit deiner Zustimmung messen wir Seitenzeit, Video-Wiedergabe, Dateiansichten und Downloads sowie den ungefähr zugeordneten Ort über IP-Geolokalisierung. Die IP-Adresse wird nicht in den Statistikdaten gespeichert. Die Daten werden nach 180 Tagen gelöscht. Die Auswahl ändert nicht deinen Zugang zu den Inhalten.</p>
+                        <p t-if="show.privacy_url"><a t-att-href="show.privacy_url" target="_blank" rel="noopener noreferrer">Datenschutzhinweise</a></p>
+                        <div class="gl-analytics-buttons"><button type="button" data-choice="yes">Statistik erlauben</button><button type="button" data-choice="no">Ablehnen / widerrufen</button></div><p class="gl-analytics-status" role="status"/>
+                    </div>
+                    <button class="gl-analytics-settings" type="button">Statistik-Einstellungen</button>
+                </section>
                 <dialog class="gl-lightbox" t-att-aria-label="labels['aria_lightbox']" aria-modal="true">
                     <button type="button" class="gl-lightbox-close" t-att-aria-label="labels['lightbox_close']">✕</button>
                     <div class="gl-lightbox-layout">
