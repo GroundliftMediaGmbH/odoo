@@ -24,6 +24,13 @@ Odoo 19 SH Modul für Gästelisten in der Veranstaltungsapp.
   - kein Maximum (`seats_max = 0`, Odoo-Logik: unbegrenzt)
   - Spalte `Registration` zeigt die Summe der verbindlichen Gästelistenplätze ohne Warteliste
   - nicht verkaufbar (`sale_available = False`) und nicht für Preisoptionen auswählbar
+- Teilnehmeranzeige in Kanban-Karten und im bestehenden Teilnehmer-Smartbutton:
+  - `Verkaufte + Gratis = Gesamt Teilnehmer` (z. B. `120 + 18 = 138 Teilnehmer`)
+  - Verkaufte = aktive reguläre Odoo-Registrierungen (Status `open` oder `done`) + aktive, verbindliche Gästelistenplätze ohne Gratis-Kennzeichnung.
+  - Gratis = aktive, verbindliche Gästelistenplätze mit `price_option_id.is_free`.
+  - Die technische Gästelisten-Summenzeile wird nicht zusätzlich gezählt; Warteliste, archivierte Gäste und stornierte/unbestätigte Registrierungen bleiben unberücksichtigt.
+  - Die Anzeige wird auch bei null Teilnehmern ausgegeben und beim Speichern/Neuladen neu berechnet. Der Smartbutton öffnet weiterhin die originalen Odoo-Registrierungen; Gästelistenplätze stehen im Tab Gästeliste.
+  - Keine Änderung an der Kapazitäts-, Check-in- oder Ausverkauft-Logik.
 - kein eigenes App-Menü und kein Desktop-Icon (`application = False`)
 
 ## Installation / Update auf Odoo SH

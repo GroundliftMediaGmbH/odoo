@@ -88,6 +88,37 @@ class EventEvent(models.Model):
         readonly=True,
     )
 
+    guestlist_attendee_display = fields.Char(
+        string='Teilnehmer',
+        compute='_compute_guestlist_attendee_display',
+        compute_sudo=True,
+        readonly=True,
+        help='Reguläre Registrierungen und kostenpflichtige Gästelistenplätze + Gratisplätze = Teilnehmer insgesamt (ohne Warteliste).',
+    )
+
+    @api.depends(
+        'seats_taken',
+        'guestlist_line_ids.quantity_int',
+        'guestlist_line_ids.active',
+        'guestlist_line_ids.is_waitlist',
+        'guestlist_line_ids.price_option_id',
+        'guestlist_line_ids.price_option_id.is_free',
+    )
+    def _compute_guestlist_attendee_display(self):
+        for event in self:
+            # Odoo's event-level seats_taken counts active, confirmed and
+            # checked-in registrations, not the technical guestlist ticket.
+            # Keep capacity and registration counters untouched.
+            lines = event._guestlist_counted_lines()
+            free_qty = sum(lines.filtered(lambda line: line.price_option_id.is_free).mapped('quantity_int'))
+            paid_qty = event.seats_taken + sum(lines.mapped('quantity_int')) - free_qty
+            event.guestlist_attendee_display = _(
+                '%(paid)s + %(free)s = %(total)s Teilnehmer',
+                paid=paid_qty,
+                free=free_qty,
+                total=paid_qty + free_qty,
+            )
+
     @api.depends('guestlist_access_token')
     def _compute_guestlist_public_url(self):
         for event in self:

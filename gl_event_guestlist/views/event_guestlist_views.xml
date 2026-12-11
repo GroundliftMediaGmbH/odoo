@@ -55,4 +55,43 @@
             </xpath>
         </field>
     </record>
+
+    <!-- Replace only the original attendee counter; the smart button action
+         and all other event fields remain unchanged. -->
+    <record id="view_event_form_guestlist_attendees_inherit" model="ir.ui.view">
+        <field name="name">event.event.form.guestlist.attendees.inherit</field>
+        <field name="model">event.event</field>
+        <field name="inherit_id" ref="event.view_event_form"/>
+        <field name="priority" eval="40"/>
+        <field name="arch" type="xml">
+            <!-- seats_taken is still needed by the original header's visibility rule. -->
+            <xpath expr="//sheet/div[@name='button_box']" position="before">
+                <field name="seats_taken" invisible="1"/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']//button/field[@name='seats_taken'][@widget='statinfo']" position="replace">
+                <field name="guestlist_attendee_display" widget="statinfo" nolabel="1" readonly="1"/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']//button[field[@name='guestlist_attendee_display']]" position="attributes">
+                <attribute name="help">Verkaufte Tickets + Gratistickets = Teilnehmer. Öffnet die regulären Odoo-Registrierungen; Gästelistenplätze stehen im Tab Gästeliste.</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_event_kanban_guestlist_attendees_inherit" model="ir.ui.view">
+        <field name="name">event.event.kanban.guestlist.attendees.inherit</field>
+        <field name="model">event.event</field>
+        <field name="inherit_id" ref="event.view_event_kanban"/>
+        <field name="priority" eval="40"/>
+        <field name="arch" type="xml">
+            <xpath expr="//kanban/templates" position="before">
+                <field name="seats_taken"/>
+            </xpath>
+            <xpath expr="//templates//div[field[@name='seats_taken']]" position="replace">
+                <div class="d-flex ps-1 align-items-baseline">
+                    <i class="fa fa-group mt-1 me-2 text-center flex-shrink-0" title="Verkaufte Tickets + Gratistickets = Teilnehmer"/>
+                    <field name="guestlist_attendee_display" class="text-wrap"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
 </odoo>
