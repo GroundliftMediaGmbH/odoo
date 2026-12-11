@@ -37,8 +37,8 @@
                 <t t-if="show.custom_font and show.font_choice == 'custom'">
                     <style t-out="'@font-face { font-family: GroundliftCustom; src: url(/showcase/%s/brand/font) format(woff2); font-display: swap; }' % show.id"/>
                 </t>
-                <script defer="defer" src="/gl_project_showcase/static/src/js/showcase.js"/>
-                <t t-if="show.published and show.analytics_enabled"><link rel="stylesheet" href="/gl_project_showcase/static/src/css/analytics.css"/><script defer="defer" src="/gl_project_showcase/static/src/js/analytics.js"/></t>
+                <script defer="defer" src="/gl_project_showcase/static/src/js/showcase.js?v=19.0.1.8.1"/>
+                <t t-if="show.published and show.analytics_enabled"><link rel="stylesheet" href="/gl_project_showcase/static/src/css/analytics.css"/><script defer="defer" src="/gl_project_showcase/static/src/js/analytics.js?v=19.0.1.8.1"/></t>
             </head>
             <body class="gl-showcase" t-att-style="show.gl_css_variables">
                 <a class="gl-skip" href="#gl-main" t-esc="labels['skip_link']"/>
@@ -83,11 +83,14 @@
                         <div class="gl-video-grid">
                             <t t-foreach="show.video_ids" t-as="video">
                                 <article class="gl-video-card">
-                                    <div class="gl-player" t-att-data-analytics-video="video.id" t-att-data-vimeo-url="video.embed_url" t-att-data-vimeo-title="video.name">
-                                        <button class="gl-video-consent" type="button" t-att-aria-label="labels['video_start'] or 'Video auf Vimeo laden'">
+                                    <div class="gl-player" t-att-data-analytics-video="video.id" t-att-data-gl-video-url="video.embed_url" t-att-data-gl-video-title="video.name">
+                                        <t t-set="is_youtube" t-value="(video.embed_url or '').startswith('https://www.youtube-nocookie.com/')"/>
+                                        <t t-set="start_label" t-value="'Video auf YouTube laden' if is_youtube and labels['video_start'] == 'Video auf Vimeo laden' else labels['video_start']"/>
+                                        <t t-set="privacy_label" t-value="'Beim Abspielen werden Daten an YouTube übertragen.' if is_youtube and labels['video_privacy'] == 'Beim Abspielen werden Daten an Vimeo übertragen.' else labels['video_privacy']"/>
+                                        <button class="gl-video-consent" type="button" t-att-aria-label="start_label or ('Video auf YouTube laden' if is_youtube else 'Video auf Vimeo laden')">
                                             <img class="gl-video-thumbnail" loading="eager" decoding="async" alt="" t-if="video.thumbnail_custom or video.thumbnail_vimeo" t-att-src="'/showcase/%s/video/%s/thumbnail' % (show.id, video.id)"/><span class="gl-play-icon gl-video-overlay" aria-hidden="true">▶</span>
-                                            <span t-esc="labels['video_start']" class="gl-video-overlay" t-if="labels['video_start']"/>
-                                            <small t-esc="labels['video_privacy']" class="gl-video-overlay" t-if="labels['video_privacy']"/>
+                                            <span t-esc="start_label" class="gl-video-overlay" t-if="labels['video_start']"/>
+                                            <small t-esc="privacy_label" class="gl-video-overlay" t-if="labels['video_privacy']"/>
                                         </button>
                                     </div>
                                     <div class="gl-card-info" t-if="(video.show_title and video.name) or video.description"><h3 t-esc="video.name" t-if="video.show_title"/><p t-if="video.description" t-esc="video.description"/></div>

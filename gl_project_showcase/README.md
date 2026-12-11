@@ -180,3 +180,14 @@ Odoos `request.geoip` ist die erste Quelle. Falls eure Odoo.sh-Instanz keine Sta
 ### Prüfung
 
 Python- und JavaScript-Syntax, XML-Wohlgeformtheit, Manifest und ZIP werden lokal geprüft. Zusätzliche Odoo-TransactionCase-Tests befinden sich unter `tests/test_analytics.py`. Ein vollständiger Odoo-19-SH-Integrationstest mit echter Vimeo-Wiedergabe und GeoIP ist in einer Staging-Instanz erforderlich.
+
+
+## 19.0.1.8.1 – Video-Tracking
+
+- Offizielle Vimeo Player SDK und YouTube IFrame Player API werden nur nach Statistik-Einwilligung und Laden eines einzelnen eingebetteten Videos nachgeladen. YouTube nutzt die youtube-nocookie.com-Einbettung mit enablejsapi und der aktuellen Origin.
+- Der Player wird jede Sekunde abgefragt; plausible tatsächliche Fortschritte werden in reale Wiedergabezeit umgerechnet. Pausen, große Sprünge und Puffer-/Zeitlücken zählen nicht; sehr kurze Wiedergaben, kleine Sprünge zwischen Abfragen, blockierte SDKs oder abgebrochene Verbindungen können zu Abweichungen führen.
+- Übermittlung wie zuvor alle 10 Sekunden, bei Zustandswechseln und beim Verlassen der Seite. Bereits erfasste Statistikdaten bleiben erhalten. Nicht erfasste historische Wiedergabezeit kann nicht rekonstruiert werden.
+- Einzelne YouTube-Links (watch, youtu.be, shorts, live, embed) werden neu unterstützt; das vorhandene technische Feld vimeo_url und die bisherigen Vimeo-Links bleiben bestehen. Die Vorschaubilder werden wie bisher serverseitig lokal gespeichert.
+- Vimeo-Sammlungen und Alben bleiben abspielbar, liefern aber keine Einzelvideo-Statistik. Einzelne Videos separat hinterlegen. Externe Wiedergabe außerhalb der Showcase-Seite wird nicht gemessen.
+- Staging-Test: Statistik erlauben, ein Einzelvideo mindestens 20 Sekunden abspielen, pausieren, vorspulen, erneut abspielen. Nach spätestens dem nächsten 10-Sekunden-Heartbeat die Statistik neu laden. Bei fehlenden Werten Browserkonsole und Netzwerk-Requests auf SDK-/Player-Blockaden sowie POST /analytics/collect prüfen.
+- Bei individuell angepassten Datenschutzhinweisen auch YouTube und die externen Player-SDKs berücksichtigen. Keine zusätzliche Odoo-Abhängigkeit.

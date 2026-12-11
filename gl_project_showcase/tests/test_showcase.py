@@ -2,7 +2,7 @@ import base64
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import TransactionCase
 
-from ..models.media import safe_mime, vimeo_embed
+from ..models.media import safe_mime, vimeo_embed, video_embed
 
 
 class TestProjectShowcase(TransactionCase):
@@ -64,6 +64,22 @@ class TestProjectShowcase(TransactionCase):
         self.assertFalse(vimeo_embed('https://evil.example/1234'))
         self.assertFalse(vimeo_embed('javascript:alert(1)'))
         self.assertFalse(vimeo_embed('https://vimeo.com.evil.example/123'))
+
+    def test_youtube_links(self):
+        expected = 'https://www.youtube-nocookie.com/embed/abcdefghI_1'
+        for url in ('https://www.youtube.com/watch?v=abcdefghI_1',
+                    'https://youtu.be/abcdefghI_1?si=test',
+                    'https://www.youtube.com/shorts/abcdefghI_1',
+                    'https://www.youtube-nocookie.com/embed/abcdefghI_1'):
+            self.assertEqual(video_embed(url), expected)
+        for url in ('https://www.youtube.com.evil.example/watch?v=abcdefghI_1',
+                    'https://youtube.com@evil.example/watch?v=abcdefghI_1',
+                    'https://youtube.com:444/watch?v=abcdefghI_1',
+                    'https://www.youtube.com/playlist?list=foo',
+                    'http://youtu.be/abcdefghI_1'):
+            self.assertFalse(video_embed(url))
+        self.assertEqual(video_embed('https://vimeo.com/123/abcdef1234'),
+                         'https://player.vimeo.com/video/123?h=abcdef1234')
 
     def test_unique_project(self):
         with self.assertRaises(Exception):
