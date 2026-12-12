@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <record id="event_form_calculation" model="ir.ui.view">
+    <field name="name">event.event.form.groundlift.calculation</field>
+    <field name="model">event.event</field>
+    <field name="inherit_id" ref="event.view_event_form"/>
+    <field name="priority">90</field>
+    <field name="arch" type="xml">
+      <xpath expr="//form/sheet/notebook" position="inside">
+        <page string="Kalkulationsautomatik" name="gl_calc_control_page">
+          <group>
+            <group string="Einstellungen">
+              <field name="gl_calc_enabled"/>
+              <field name="gl_calc_plan_frozen"/>
+              <field name="gl_calc_expected_people"/>
+              <field name="gl_calc_actual_people"/>
+              <field name="gl_calc_tax_rate"/>
+              <field name="gl_calc_bar_auto"/>
+              <button name="action_gl_calc_refresh" type="object" string="Quellen jetzt aktualisieren" class="oe_highlight"/>
+              <field name="gl_calc_last_refresh"/>
+            </group>
+            <group string="Manuelle Korrekturen">
+              <field name="gl_calc_reset_field"/>
+              <button name="action_gl_calc_lock" type="object" string="Feld manuell fixieren"/>
+              <button name="action_gl_calc_unlock" type="object" string="Automatik für Feld wiederherstellen"/>
+              <button name="action_gl_calc_clear_old_other" type="object" string="Sonstige Kosten: Altwert auf 0 setzen" confirm="Der ausgewählte Wert wird auf 0 gesetzt und die Folgeformeln werden neu berechnet. Die ursprüngliche Sicherung bleibt erhalten."/>
+              <field name="gl_calc_locked_text" nolabel="1" colspan="2"/>
+            </group>
+          </group>
+          <group string="Bar-Kassensitzungen" groups="point_of_sale.group_pos_manager">
+            <button name="action_gl_calc_sessions" type="object" string="Kassensitzungen zuordnen" class="oe_highlight"/>
+            <field name="gl_calc_session_ids" readonly="1" nolabel="1" colspan="2">
+              <list create="0" delete="0"><field name="name"/><field name="config_id"/><field name="start_at"/><field name="stop_at"/><field name="state"/><field name="gl_calc_assignment"/></list>
+            </field>
+          </group>
+          <group string="Datenquellen und Warnungen"><field name="gl_calc_status" nolabel="1" colspan="2"/></group>
+          <group string="Gesicherte Altwerte vor erster Berechnung"><field name="gl_calc_backup_text" nolabel="1" colspan="2"/></group>
+        </page>
+        <page string="Kalkulation (komplett)" name="gl_calc_values_page">
+          <group>
+            <group string="EINNAHMEN (PLANUNG)">
+              <field name="gl_calc_soll_gross"/>
+              <field name="gl_calc_soll_net"/>
+              <field name="gl_calc_soll_sponsor"/>
+              <field name="gl_calc_soll_recording"/>
+              <field name="gl_calc_soll_revenue"/>
+            </group>
+            <group string="EINNAHMEN (IST)">
+              <field name="gl_calc_ist_gross"/>
+              <field name="gl_calc_ist_net"/>
+              <field name="gl_calc_ist_sponsor"/>
+              <field name="gl_calc_ist_recording"/>
+              <field name="gl_calc_ist_revenue"/>
+            </group>
+          </group>
+          <group>
+            <group string="KOSTEN (PLANUNG)">
+              <field name="gl_calc_soll_deduct"/>
+              <field name="gl_calc_soll_artist"/>
+              <field name="gl_calc_soll_external_staff"/>
+              <field name="gl_calc_soll_tech"/>
+              <field name="gl_calc_soll_hotel"/>
+              <field name="gl_calc_soll_catering"/>
+              <field name="gl_calc_soll_marketing"/>
+              <field name="gl_calc_soll_gema"/>
+              <field name="gl_calc_soll_security"/>
+              <field name="gl_calc_soll_other"/>
+              <field name="gl_calc_soll_energy"/>
+              <field name="gl_calc_soll_cost"/>
+            </group>
+            <group string="KOSTEN (IST)">
+              <field name="gl_calc_ist_deduct"/>
+              <field name="gl_calc_ist_artist"/>
+              <field name="gl_calc_ist_external_staff"/>
+              <field name="gl_calc_ist_tech"/>
+              <field name="gl_calc_ist_hotel"/>
+              <field name="gl_calc_ist_catering"/>
+              <field name="gl_calc_ist_marketing"/>
+              <field name="gl_calc_ist_gema"/>
+              <field name="gl_calc_ist_security"/>
+              <field name="gl_calc_ist_other"/>
+              <field name="gl_calc_ist_energy"/>
+              <field name="gl_calc_ist_cost"/>
+            </group>
+          </group>
+          <group>
+            <group string="BARBETRIEB (PLANUNG)">
+              <field name="gl_calc_soll_bar"/>
+              <field name="gl_calc_soll_goods"/>
+              <field name="gl_calc_soll_staff"/>
+              <field name="gl_calc_soll_bar_result"/>
+            </group>
+            <group string="BARBETRIEB (IST)">
+              <field name="gl_calc_ist_bar"/>
+              <field name="gl_calc_ist_goods"/>
+              <field name="gl_calc_ist_staff"/>
+              <field name="gl_calc_ist_bar_result"/>
+            </group>
+          </group>
+          <group>
+            <group string="ERGEBNIS (PLANUNG)">
+              <field name="gl_calc_soll_margin"/>
+              <field name="gl_calc_soll_break_even"/>
+              <field name="gl_calc_soll_management"/>
+              <field name="gl_calc_soll_rent"/>
+              <field name="gl_calc_soll_internal"/>
+              <field name="gl_calc_soll_profit"/>
+            </group>
+            <group string="ERGEBNIS (IST)">
+              <field name="gl_calc_ist_margin"/>
+              <field name="gl_calc_ist_factor"/>
+              <field name="gl_calc_ist_management"/>
+              <field name="gl_calc_ist_rent"/>
+              <field name="gl_calc_ist_internal"/>
+              <field name="gl_calc_ist_profit"/>
+            </group>
+          </group>
+        </page>
+      </xpath>
+    </field>
+  </record>
+  <record id="pos_config_calculation" model="ir.ui.view">
+    <field name="name">pos.config.form.gl.calculation</field><field name="model">pos.config</field>
+    <field name="inherit_id" ref="point_of_sale.pos_config_view_form"/>
+    <field name="arch" type="xml"><xpath expr="//page[@name='configuration']" position="after">
+      <page name="gl_calc_bar" string="GROUNDLIFT Bar-Kalkulation"><group><field name="gl_calc_bar_enabled"/><field name="gl_calc_bar_category_ids" widget="many2many_tags"/></group></page>
+    </xpath></field>
+  </record>
+  <record id="product_template_calculation" model="ir.ui.view">
+    <field name="name">product.template.form.gl.calculation</field><field name="model">product.template</field>
+    <field name="inherit_id" ref="point_of_sale.product_template_form_view"/>
+    <field name="arch" type="xml"><xpath expr="//group[@name='pos']/field[@name='to_weight']" position="after"><field name="gl_calc_exclude_bar"/></xpath></field>
+  </record>
+  <record id="pos_session_assignment_list" model="ir.ui.view">
+    <field name="name">pos.session.gl.calculation.assignment.list</field><field name="model">pos.session</field>
+    <field name="priority">99</field>
+    <field name="arch" type="xml"><list editable="bottom" create="0" delete="0" string="Bar-Kassensitzungen zuordnen">
+      <field name="name" readonly="1"/><field name="config_id" readonly="1"/><field name="company_id" column_invisible="1"/><field name="start_at" readonly="1"/><field name="stop_at" readonly="1"/><field name="state" readonly="1"/>
+      <field name="gl_calc_event_id" domain="[('company_id','=',company_id)]" options="{'no_create':True}"/><field name="gl_calc_assignment"/>
+    </list></field>
+  </record>
+</odoo>
