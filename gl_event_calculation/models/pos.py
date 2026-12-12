@@ -8,7 +8,7 @@ _logger=logging.getLogger(__name__)
 class PosConfig(models.Model):
     _inherit='pos.config'
     gl_calc_bar_enabled=fields.Boolean(string='Bar-Kasse für Veranstaltungskalkulation', help='Nur ausdrücklich markierte Kassen werden automatisch zugeordnet. Mischbetrieb nur bei eindeutiger Sitzungszuordnung.')
-    gl_calc_bar_category_ids=fields.Many2many('pos.category',string='Bar-Produktkategorien', help='Nur diese POS-Kategorien (direkte Produktzuordnung); leer = alle geeigneten Produkte außer Tickets, Trinkgeld, Anzahlungen und explizit ausgeschlossenen Produkten.')
+    gl_calc_bar_category_ids=fields.Many2many('pos.category', relation='gl_calc_pos_config_bar_category_rel', column1='config_id', column2='category_id', string='Bar-Produktkategorien', help='Nur diese POS-Kategorien (direkte Produktzuordnung); leer = alle geeigneten Produkte außer Tickets, Trinkgeld, Anzahlungen und explizit ausgeschlossenen Produkten.')
 
 class ProductTemplate(models.Model):
     _inherit='product.template'

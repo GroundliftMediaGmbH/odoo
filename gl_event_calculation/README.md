@@ -4,7 +4,7 @@
 
 | Modul | Version | Aufgabe |
 |---|---|---|
-| `gl_event_calculation` | 19.0.1.0.0 | Neu: Kalkulationslogik, Felder, Quellenprüfung, Sperren, Bar-Zuordnung, Cron |
+| `gl_event_calculation` | 19.0.1.0.1 | Neu: Kalkulationslogik, Felder, Quellenprüfung, Sperren, Bar-Zuordnung, Cron |
 | `gl_home_assistant_control` | 19.0.1.8.2 | Update: Stromkosten aus Sonstige Kosten entkoppeln und unplausible Werte abweisen |
 | `gl_service_staff_event_costs` | 19.0.1.1.0 | Update: geplante und tatsächlich gestempelte Servicekosten trennen |
 | `gl_event_ticket_revenue_sync` | 19.0.1.2.0 | Update: exakte Brutto-/Nettoquellen inklusive eigenständiger POS-Tickets |
@@ -89,3 +89,7 @@ Manuelle Kosten positiv erfassen. Bei mehrwertsteuerfreien oder gemischt besteue
 ## Prüfstatus
 
 Die Pakete wurden aus den tatsächlich gelieferten Modulquellen erstellt. Python-Syntax, XML-Wohlgeformtheit, Manifestversionen, ZIP-Inhalt und 9 ausführbare Rechentests wurden geprüft. Odoo Enterprise 19, eine Groundlift-Datenbank, Studio-Metadaten, echte POS-/HA-Buchungen und ein laufender Odoo-Registry-Installationstest stehen hier nicht zur Verfügung. Die Staging-Abnahme ist daher zwingend; es wird keine Produktionsfreigabe behauptet.
+
+### Hotfix 19.0.1.0.1
+
+Eigene Many2many-Relation `gl_calc_pos_config_bar_category_rel` für Bar-Produktkategorien; vermeidet Konflikt mit `pos.config.iface_available_categ_ids`. Keine Änderung der Berechnungslogik.

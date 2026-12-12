@@ -1,6 +1,6 @@
 {
     'name': 'GROUNDLIFT Veranstaltungskalkulation',
-    'version': '19.0.1.0.0', 'category': 'Events', 'license': 'LGPL-3',
+    'version': '19.0.1.0.1', 'category': 'Events', 'license': 'LGPL-3',
     'author': 'GROUNDLIFT',
     'depends': ['event_sale','pos_event','pos_sale','hr_attendance','gl_event_guestlist',
                 'gl_home_assistant_control','gl_service_staff_event_costs','gl_event_ticket_revenue_sync'],
