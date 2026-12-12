@@ -1,0 +1,31 @@
+import json
+from datetime import timedelta
+from odoo import http, fields
+from odoo.http import request
+from ..models.manager import ACTIONS
+
+class GroundliftAPI(http.Controller):
+    @http.route('/groundlift/app/v1/catalog',type='http',auth='public',methods=['GET'],sitemap=False)
+    def catalog(self, **kw):
+        now=fields.Datetime.now()
+        cfg=request.env['gl.app.settings'].sudo().search([],order='id',limit=1)
+        rows=request.env['gl.app.content'].sudo().search([('published','=',True),'|',('publish_from','=',False),('publish_from','<=',now),'|',('publish_until','=',False),('publish_until','>',now)],limit=500)
+        result={'schema':1,'items':[r._public_data() for r in rows]}
+        result.update({k:bool(cfg[k]) if cfg else k!='analytics' for k in ('events','cinema','live','vouchers','analytics')})
+        return request.make_json_response(result,headers=[('Cache-Control','no-store')])
+
+    @http.route('/groundlift/app/v1/metric',type='http',auth='public',methods=['POST'],csrf=False,sitemap=False)
+    def metric(self,**kw):
+        cfg=request.env['gl.app.settings'].sudo().search([],order='id',limit=1)
+        if not cfg or not cfg.analytics: return request.make_json_response({'ok':False},status=403)
+        if not request.httprequest.content_length or request.httprequest.content_length>512: return request.make_json_response({'ok':False},status=400)
+        try: action=json.loads(request.httprequest.get_data())['action']
+        except (ValueError,TypeError,KeyError): return request.make_json_response({'ok':False},status=400)
+        if not isinstance(action,str) or action not in dict(ACTIONS): return request.make_json_response({'ok':False},status=400)
+        # Global ingestion cap; no IP/device identifiers persisted by this module.
+        request.env.cr.execute('SELECT pg_try_advisory_xact_lock(%s)',(613728410,))
+        if not request.env.cr.fetchone()[0]: return request.make_json_response({'ok':False},status=429)
+        model=request.env['gl.app.metric'].sudo()
+        if model.search_count([('create_date','>',fields.Datetime.now()-timedelta(minutes=1))])>=120: return request.make_json_response({'ok':False},status=429)
+        model.create({'action':action})
+        return request.make_json_response({'ok':True})

@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_content,gl.app.content,model_gl_app_content,group_app_manager,1,1,1,1
+access_settings,gl.app.settings,model_gl_app_settings,group_app_manager,1,1,0,0
+access_push,gl.app.push,model_gl_app_push,group_app_manager,1,1,1,1
+access_metric,gl.app.metric,model_gl_app_metric,group_app_manager,1,0,0,0
+access_content_admin,gl.app.content admin,model_gl_app_content,base.group_system,1,1,1,1
+access_settings_admin,gl.app.settings admin,model_gl_app_settings,base.group_system,1,1,0,0
+access_push_admin,gl.app.push admin,model_gl_app_push,base.group_system,1,1,1,1
+access_metric_admin,gl.app.metric admin,model_gl_app_metric,base.group_system,1,0,0,0
