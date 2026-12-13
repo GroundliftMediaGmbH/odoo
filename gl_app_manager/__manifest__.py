@@ -1,6 +1,6 @@
 {
- 'name': 'Groundlift App Manager', 'version': '19.0.1.3.1', 'category': 'Marketing',
+ 'name': 'Groundlift App Manager', 'version': '19.0.1.4.0', 'category': 'Marketing',
  'summary': 'Öffentliche App-Inhalte, Push und freiwillige Nutzungsstatistik',
- 'depends': ['base', 'web', 'event_sale', 'portal'], 'data': ['security/security.xml','security/ir.model.access.csv','data/cron.xml','views/views.xml','views/location.xml'],
+ 'depends': ['base', 'web', 'event_sale', 'website_event_sale', 'portal'], 'data': ['security/security.xml','security/ir.model.access.csv','data/cron.xml','views/views.xml','views/location.xml','views/moments.xml'],
  'application': True, 'installable': True, 'license': 'LGPL-3',
 }

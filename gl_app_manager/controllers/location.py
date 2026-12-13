@@ -133,16 +133,16 @@ class LocationAPI(http.Controller):
         return request.make_response(html, headers=headers)
 
     @http.route('/groundlift/app/location-map/data', type='http', auth='user', methods=['GET'], sitemap=False)
-    def map_data(self, kind='travel', event_id='', days='30', **kw):
+    def map_data(self, kind='travel', event_id='', days='30', channels='web,app', **kw):
         admin_only(); t=now(); c=cfg()
         if kind=='buyer':
             if not c or not c.buyer_origin_enabled:
                 return reply({'enabled':False,'cells':[],'events':[]})
-            try: period=max(1,min(365,int(days)))
+            try: period=None if days=='all' else max(1,min(365,int(days)))
             except (ValueError,TypeError): period=30
             try: eid=max(0,int(event_id or 0))
             except (ValueError,TypeError): eid=0
-            return reply(buyer_data(request.env,t,period,eid))
+            return reply(buyer_data(request.env,t,period,eid,tuple(x for x in ('web','app') if x in channels.split(','))))
         if kind not in ('travel','origin'): return reply({'ok':False},400)
         if not c or not c[kind+'_enabled']: return reply({'enabled':False,'cells':[],'events':[]})
         records=request.env['gl.app.travel.event'].sudo().search([('event_id.date_begin','>=',t-timedelta(minutes=30)),('event_id.date_begin','<=',t+timedelta(hours=3))],limit=100)

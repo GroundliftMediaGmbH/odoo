@@ -12,6 +12,7 @@ class GroundliftAPI(http.Controller):
         rows=request.env['gl.app.content'].sudo().search([('published','=',True),'|',('publish_from','=',False),('publish_from','<=',now),'|',('publish_until','=',False),('publish_until','>',now)],limit=500)
         result={'schema':1,'items':[r._public_data() for r in rows]}
         result.update({k:bool(cfg[k]) if cfg else k!='analytics' for k in ('events','cinema','live','vouchers','analytics')})
+        result['moments']=bool(cfg and cfg.moments_enabled and cfg.push)
         return request.make_json_response(result,headers=[('Cache-Control','no-store')])
 
     @http.route('/groundlift/app/v1/metric',type='http',auth='public',methods=['POST'],csrf=False,sitemap=False)
