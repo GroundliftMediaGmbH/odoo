@@ -203,7 +203,10 @@ class EventArtistPortalController(http.Controller):
 
         global_remaining = event._get_remaining_seats_after_guestlist()
         ticket_rows = []
-        total_sold = 0
+        # Match the backend participant total: event-level registrations
+        # (also without a ticket category) plus all binding guestlist places.
+        # The synthetic guestlist summary ticket must not be added separately.
+        total_visitors = (event.seats_taken or 0) + event._get_guestlist_counted_qty()
         total_portal_box_office = 0
         total_portal_guestlist = 0
 
@@ -215,7 +218,6 @@ class EventArtistPortalController(http.Controller):
 
         for ticket in real_tickets:
             sold = ticket.seats_taken or 0
-            total_sold += sold
             guestlist_qty = ticket._get_guestlist_counted_qty_for_ticket()
             portal_box_office_qty = sum(
                 active_lines.filtered(
@@ -281,7 +283,7 @@ class EventArtistPortalController(http.Controller):
             'box_office_rows': box_office_rows,
             'option_labels': option_labels,
             'portal_lines': portal_lines,
-            'total_sold': total_sold,
+            'total_visitors': total_visitors,
             'overall_remaining': overall_remaining,
             'total_portal_guestlist': total_portal_guestlist,
             'total_portal_box_office': total_portal_box_office,
