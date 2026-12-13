@@ -147,7 +147,7 @@ class LocationAPI(http.Controller):
             except (ValueError,TypeError): period=30
             extra=' AND day >= %s'; args.append(local(t).date()-timedelta(days=period-1))
         # Group first, suppress small cells. Never expose token, exact coordinates, or paths.
-        request.env.cr.execute('SELECT lat_cell,lon_cell,count(*) FROM gl_app_location_sample WHERE kind=%s AND expires>%s'+extra+' GROUP BY lat_cell,lon_cell HAVING count(*)>=5 ORDER BY count(*) DESC LIMIT 2000',tuple(args))
+        request.env.cr.execute('SELECT lat_cell,lon_cell,count(*) FROM gl_app_location_sample WHERE kind=%s AND expires>%s'+extra+' GROUP BY lat_cell,lon_cell HAVING count(*)>=1 ORDER BY count(*) DESC LIMIT 2000',tuple(args))
         step=.04 if kind=='travel' else .5
         cells=[{'lat':round((a+.5)*step-90,5),'lon':round((b+.5)*step-180,5),'count':n,'step':step} for a,b,n in request.env.cr.fetchall()]
         return reply({'enabled':True,'cells':cells,'events':events,'attendance':attendance})
