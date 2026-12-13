@@ -119,10 +119,11 @@ class LocationAPI(http.Controller):
     @http.route('/groundlift/app/location-map', type='http', auth='user', methods=['GET'], sitemap=False)
     def map_page(self, **kw):
         admin_only()
-        response=request.render('gl_app_manager.location_map', {}, lazy=False)
-        response.headers.update(NO_STORE)
-        response.headers['Referrer-Policy']='strict-origin-when-cross-origin'
-        return response
+        # Odoo 19 returns rendered HTML, not a Response, with lazy=False.
+        html=request.render('gl_app_manager.location_map', {}, lazy=False)
+        headers=[(key,value) for key,value in NO_STORE if key != 'Referrer-Policy']
+        headers += [('Referrer-Policy','strict-origin-when-cross-origin'), ('Content-Type','text/html; charset=utf-8')]
+        return request.make_response(html, headers=headers)
 
     @http.route('/groundlift/app/location-map/data', type='http', auth='user', methods=['GET'], sitemap=False)
     def map_data(self, kind='travel', event_id='', days='30', **kw):
@@ -160,9 +161,8 @@ class LocationAPI(http.Controller):
         for r in regs:
             start=r.event_begin_date or r.event_id.date_begin
             cards.append({'id':r.id,'title':r.event_id.name,'attendee':r.name or '', 'date':local(start).strftime('%d.%m.%Y · %H:%M Uhr') if start else '', 'today':bool(start and local(start).date()==local(t).date()),'used':r.state=='done','qr':bool(r.barcode)})
-        response=request.render('gl_app_manager.my_tickets_page',{'cards':cards,'maps_url':MAPS,'parking_notice':c._public_parking_notice()},lazy=False)
-        response.headers.update(NO_STORE)
-        return response
+        html=request.render('gl_app_manager.my_tickets_page',{'cards':cards,'maps_url':MAPS,'parking_notice':c._public_parking_notice()},lazy=False)
+        return request.make_response(html, headers=NO_STORE+[('Content-Type','text/html; charset=utf-8')])
 
     @http.route('/groundlift/app/my-tickets/qr/<int:registration_id>',type='http',auth='user',methods=['GET'],sitemap=False)
     def qr(self, registration_id, **kw):
