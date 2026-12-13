@@ -1,0 +1,174 @@
+import hashlib
+import json
+import math
+import re
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+from datetime import timezone
+from urllib.parse import quote
+from odoo import fields, http, SUPERUSER_ID
+from odoo.http import request
+from werkzeug.exceptions import Forbidden, NotFound
+from ..models.location import DEFAULT_PARKING_NOTICE
+
+BASE = '/groundlift/app/v1'
+MAPS = 'https://www.google.com/maps/dir/?api=1&destination=' + quote('Landsberger Straße 57, 82266 Inning am Ammersee, Alte Brauerei Stegen')
+NO_STORE = [('Cache-Control','private, no-store, max-age=0'), ('Referrer-Policy','no-referrer'), ('X-Content-Type-Options','nosniff')]
+BERLIN = ZoneInfo('Europe/Berlin')
+
+def now():
+    return fields.Datetime.now()
+
+def local(dt):
+    return dt.replace(tzinfo=timezone.utc).astimezone(BERLIN)
+
+def cfg():
+    return request.env['gl.app.settings'].sudo().search([],order='id',limit=1)
+
+def reply(data, status=200):
+    return request.make_json_response(data, status=status, headers=NO_STORE)
+
+def parse_body():
+    r=request.httprequest
+    if r.mimetype != 'application/json' or not r.content_length or r.content_length > 1024:
+        raise ValueError('body')
+    d=json.loads(r.get_data())
+    if not isinstance(d,dict): raise ValueError('body')
+    return d
+
+def digest(token, scope):
+    if not isinstance(token,str) or not re.fullmatch(r'[0-9a-f]{64}',token):
+        raise ValueError('token')
+    return hashlib.sha256((scope+':'+token).encode()).hexdigest()
+
+def window(e, t):
+    return bool(e and e.date_begin and e.date_begin-timedelta(hours=3)<=t<e.date_begin+timedelta(minutes=30))
+
+def cell(lat,lon,step):
+    if type(lat) not in (int,float) or type(lon) not in (int,float) or not math.isfinite(lat) or not math.isfinite(lon) or not -90<=lat<90 or not -180<=lon<180:
+        raise ValueError('position')
+    return math.floor((lat+90)/step),math.floor((lon+180)/step)
+
+def allowed_event(eid):
+    if type(eid) is not int or eid<=0: return request.env['event.event'].browse()
+    r=request.env['gl.app.travel.event'].sudo().search([('event_id','=',eid)],limit=1)
+    return r.event_id if r else request.env['event.event'].browse()
+
+def admin_only():
+    u=request.env.user
+    if not (u.has_group('gl_app_manager.group_app_manager') or u.has_group('base.group_system')):
+        raise Forbidden()
+
+def own_tickets():
+    # Exact purchasing partner only; never authorize by email or commercial parent.
+    return [('sale_order_id.partner_id','=',request.env.user.partner_id.id),('sale_order_id.state','=','sale'),('sale_status','=','sold'),('state','in',['open','done']),('sale_order_line_id.price_total','>',0),('active','=',True)]
+
+class LocationAPI(http.Controller):
+    @http.route(BASE+'/navigation/config', type='http', auth='public', methods=['GET'], sitemap=False, save_session=False)
+    def navigation_config(self, **kw):
+        c=cfg()
+        return reply({'parking_notice': c._public_parking_notice() if c else DEFAULT_PARKING_NOTICE})
+
+    @http.route(BASE+'/location/config', type='http', auth='public', methods=['GET'], sitemap=False, save_session=False)
+    def config(self, **kw):
+        c=cfg(); t=now(); rows=[]
+        if c and c.travel_enabled:
+            records=request.env['gl.app.travel.event'].sudo().search([('event_id.date_begin','>=',t-timedelta(minutes=30)),('event_id.date_begin','<=',t+timedelta(hours=3))],limit=100)
+            rows=[{'id':r.event_id.id,'title':r.event_id.name,'start':r.event_id.date_begin.isoformat()+'Z'} for r in records if window(r.event_id,t)]
+        return reply({'travel':bool(c and c.travel_enabled),'origin':bool(c and c.origin_enabled),'tickets':bool(c and c.tickets_enabled),'events':rows})
+
+    @http.route(BASE+'/location', type='http', auth='public', methods=['POST'], csrf=False, sitemap=False, save_session=False)
+    def location(self, **kw):
+        try:
+            d=parse_body(); kind=d.get('kind'); action=d.get('action','report'); t=now(); day=local(t).date()
+            if kind not in ('travel','origin') or action not in ('report','stop'): raise ValueError('kind')
+            eid=d.get('event_id') if kind=='travel' else None
+            if kind=='travel' and (type(eid) is not int or eid<=0): raise ValueError('event')
+            # Origin keys rotate on the client every day; server also scopes to current day.
+            key=digest(d.get('token'),f'travel:{eid}' if kind=='travel' else 'origin:'+str(day))
+            model=request.env['gl.app.location.sample'].with_user(SUPERUSER_ID).sudo()
+            request.env.cr.execute('SELECT pg_try_advisory_xact_lock(%s)', (613728411,))
+            if not request.env.cr.fetchone()[0]: return reply({'ok':False,'reason':'busy'},429)
+            row=model.search([('kind','=',kind),('token_hash','=',key)],limit=1)
+            if action=='stop':
+                row.unlink(); return reply({'ok':True})
+            c=cfg()
+            if not c or not c[kind+'_enabled']: return reply({'ok':False,'reason':'disabled'},403)
+            if row and row.write_date and row.write_date>t-timedelta(seconds=45): return reply({'ok':True})
+            if model.search_count([('write_date','>',t-timedelta(minutes=1))],limit=300)>=300: return reply({'ok':False,'reason':'busy'},429)
+            if kind=='travel':
+                e=allowed_event(eid)
+                if not window(e,t): return reply({'ok':False,'reason':'window'},403)
+                lat,lon=cell(d.get('lat'),d.get('lon'),.04)
+                expiry=min(t+timedelta(minutes=10),e.date_begin+timedelta(minutes=30))
+            else:
+                if row: return reply({'ok':True})
+                try:
+                    loc=request.geoip.location
+                    lat,lon=cell(loc.latitude,loc.longitude,.5)
+                except (AttributeError,TypeError,ValueError,OSError):
+                    return reply({'ok':False,'reason':'geoip_unavailable'},503)
+                expiry=t+timedelta(days=90)
+            vals={'kind':kind,'token_hash':key,'event_id':eid or False,'day':day,'lat_cell':lat,'lon_cell':lon,'expires':expiry}
+            if row: row.write(vals)
+            else: model.create(vals)
+            return reply({'ok':True})
+        except (ValueError,TypeError,KeyError,OverflowError):
+            return reply({'ok':False,'reason':'invalid'},400)
+
+    @http.route('/groundlift/app/location-map', type='http', auth='user', methods=['GET'], sitemap=False)
+    def map_page(self, **kw):
+        admin_only()
+        response=request.render('gl_app_manager.location_map', {}, lazy=False)
+        response.headers.update(NO_STORE)
+        response.headers['Referrer-Policy']='strict-origin-when-cross-origin'
+        return response
+
+    @http.route('/groundlift/app/location-map/data', type='http', auth='user', methods=['GET'], sitemap=False)
+    def map_data(self, kind='travel', event_id='', days='30', **kw):
+        admin_only(); t=now(); c=cfg()
+        if kind not in ('travel','origin'): return reply({'ok':False},400)
+        if not c or not c[kind+'_enabled']: return reply({'enabled':False,'cells':[],'events':[]})
+        records=request.env['gl.app.travel.event'].sudo().search([('event_id.date_begin','>=',t-timedelta(minutes=30)),('event_id.date_begin','<=',t+timedelta(hours=3))],limit=100)
+        events=[{'id':r.event_id.id,'title':r.event_id.name} for r in records if window(r.event_id,t)] if kind=='travel' else []
+        args=[kind,t]; extra=''; attendance=None
+        if kind=='travel':
+            try: eid=int(event_id)
+            except (TypeError,ValueError): eid=0
+            if eid not in [e['id'] for e in events]: return reply({'enabled':True,'cells':[],'events':events})
+            extra=' AND event_id=%s'; args.append(eid)
+            # Aggregate registration desk states separately; never cross-match locations to tickets.
+            registration=request.env['event.registration'].sudo()
+            base=[('event_id','=',eid),('active','=',True)]
+            attendance={'open':registration.search_count(base+[('state','=','open')]),'done':registration.search_count(base+[('state','=','done')])}
+        else:
+            try: period=max(1,min(90,int(days)))
+            except (ValueError,TypeError): period=30
+            extra=' AND day >= %s'; args.append(local(t).date()-timedelta(days=period-1))
+        # Group first, suppress small cells. Never expose token, exact coordinates, or paths.
+        request.env.cr.execute('SELECT lat_cell,lon_cell,count(*) FROM gl_app_location_sample WHERE kind=%s AND expires>%s'+extra+' GROUP BY lat_cell,lon_cell HAVING count(*)>=5 ORDER BY count(*) DESC LIMIT 2000',tuple(args))
+        step=.04 if kind=='travel' else .5
+        cells=[{'lat':round((a+.5)*step-90,5),'lon':round((b+.5)*step-180,5),'count':n,'step':step} for a,b,n in request.env.cr.fetchall()]
+        return reply({'enabled':True,'cells':cells,'events':events,'attendance':attendance})
+
+    @http.route('/groundlift/app/my-tickets',type='http',auth='user',methods=['GET'],sitemap=False)
+    def tickets(self, **kw):
+        c=cfg()
+        if not c or not c.tickets_enabled: raise NotFound()
+        regs=request.env['event.registration'].sudo().search(own_tickets()+[('event_id.date_end','>=',now()-timedelta(days=1))],limit=300,order='id desc')
+        cards=[]; t=now()
+        for r in regs:
+            start=r.event_begin_date or r.event_id.date_begin
+            cards.append({'id':r.id,'title':r.event_id.name,'attendee':r.name or '', 'date':local(start).strftime('%d.%m.%Y · %H:%M Uhr') if start else '', 'today':bool(start and local(start).date()==local(t).date()),'used':r.state=='done','qr':bool(r.barcode)})
+        response=request.render('gl_app_manager.my_tickets_page',{'cards':cards,'maps_url':MAPS,'parking_notice':c._public_parking_notice()},lazy=False)
+        response.headers.update(NO_STORE)
+        return response
+
+    @http.route('/groundlift/app/my-tickets/qr/<int:registration_id>',type='http',auth='user',methods=['GET'],sitemap=False)
+    def qr(self, registration_id, **kw):
+        c=cfg()
+        if not c or not c.tickets_enabled: raise NotFound()
+        r=request.env['event.registration'].sudo().search(own_tickets()+[('id','=',registration_id),('event_id.date_end','>=',now()-timedelta(days=1))],limit=1)
+        if not r or not r.barcode or r.state=='done': raise NotFound()
+        png=request.env['ir.actions.report'].sudo().barcode('QR',r.barcode,width=300,height=300,quiet=True)
+        return request.make_response(png, headers=NO_STORE+[('Content-Type','image/png')])

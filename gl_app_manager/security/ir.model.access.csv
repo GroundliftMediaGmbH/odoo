@@ -7,3 +7,5 @@ access_content_admin,gl.app.content admin,model_gl_app_content,base.group_system
 access_settings_admin,gl.app.settings admin,model_gl_app_settings,base.group_system,1,1,0,0
 access_push_admin,gl.app.push admin,model_gl_app_push,base.group_system,1,1,1,1
 access_metric_admin,gl.app.metric admin,model_gl_app_metric,base.group_system,1,0,0,0
+access_travel_event_manager,gl.app.travel.event manager,model_gl_app_travel_event,group_app_manager,1,1,1,1
+access_travel_event_admin,gl.app.travel.event admin,model_gl_app_travel_event,base.group_system,1,1,1,1
