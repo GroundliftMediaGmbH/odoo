@@ -10,6 +10,7 @@ from odoo import fields, http, SUPERUSER_ID
 from odoo.http import request
 from werkzeug.exceptions import Forbidden, NotFound
 from ..models.location import DEFAULT_PARKING_NOTICE
+from .buyer_stats import buyer_data, MIN_GROUP
 
 BASE = '/groundlift/app/v1'
 MAPS = 'https://www.google.com/maps/dir/?api=1&destination=' + quote('Landsberger Straße 57, 82266 Inning am Ammersee, Alte Brauerei Stegen')
@@ -96,6 +97,7 @@ class LocationAPI(http.Controller):
             if not c or not c[kind+'_enabled']: return reply({'ok':False,'reason':'disabled'},403)
             if row and row.write_date and row.write_date>t-timedelta(seconds=45): return reply({'ok':True})
             if model.search_count([('write_date','>',t-timedelta(minutes=1))],limit=300)>=300: return reply({'ok':False,'reason':'busy'},429)
+            grid_version=0; accuracy_km=0; region_label=False
             if kind=='travel':
                 e=allowed_event(eid)
                 if not window(e,t): return reply({'ok':False,'reason':'window'},403)
@@ -105,11 +107,16 @@ class LocationAPI(http.Controller):
                 if row: return reply({'ok':True})
                 try:
                     loc=request.geoip.location
-                    lat,lon=cell(loc.latitude,loc.longitude,.5)
+                    lat,lon=cell(loc.latitude,loc.longitude,.1)
+                    grid_version=1
+                    radius=getattr(loc,'accuracy_radius',None)
+                    if isinstance(radius,(int,float)) and math.isfinite(radius) and radius>0:
+                        accuracy_km=min(20000, max(10,math.ceil(radius/10)*10))
+                    region_label=(request.geoip.city.name or '')[:100]
                 except (AttributeError,TypeError,ValueError,OSError):
                     return reply({'ok':False,'reason':'geoip_unavailable'},503)
                 expiry=t+timedelta(days=90)
-            vals={'kind':kind,'token_hash':key,'event_id':eid or False,'day':day,'lat_cell':lat,'lon_cell':lon,'expires':expiry}
+            vals={'kind':kind,'token_hash':key,'event_id':eid or False,'day':day,'lat_cell':lat,'lon_cell':lon,'expires':expiry,'grid_version':grid_version,'accuracy_km':accuracy_km,'region_label':region_label}
             if row: row.write(vals)
             else: model.create(vals)
             return reply({'ok':True})
@@ -128,6 +135,14 @@ class LocationAPI(http.Controller):
     @http.route('/groundlift/app/location-map/data', type='http', auth='user', methods=['GET'], sitemap=False)
     def map_data(self, kind='travel', event_id='', days='30', **kw):
         admin_only(); t=now(); c=cfg()
+        if kind=='buyer':
+            if not c or not c.buyer_origin_enabled:
+                return reply({'enabled':False,'cells':[],'events':[]})
+            try: period=max(1,min(365,int(days)))
+            except (ValueError,TypeError): period=30
+            try: eid=max(0,int(event_id or 0))
+            except (ValueError,TypeError): eid=0
+            return reply(buyer_data(request.env,t,period,eid))
         if kind not in ('travel','origin'): return reply({'ok':False},400)
         if not c or not c[kind+'_enabled']: return reply({'enabled':False,'cells':[],'events':[]})
         records=request.env['gl.app.travel.event'].sudo().search([('event_id.date_begin','>=',t-timedelta(minutes=30)),('event_id.date_begin','<=',t+timedelta(hours=3))],limit=100)
@@ -146,11 +161,14 @@ class LocationAPI(http.Controller):
             try: period=max(1,min(90,int(days)))
             except (ValueError,TypeError): period=30
             extra=' AND day >= %s'; args.append(local(t).date()-timedelta(days=period-1))
-        # Group first, suppress small cells. Never expose token, exact coordinates, or paths.
-        request.env.cr.execute('SELECT lat_cell,lon_cell,count(*) FROM gl_app_location_sample WHERE kind=%s AND expires>%s'+extra+' GROUP BY lat_cell,lon_cell HAVING count(*)>=1 ORDER BY count(*) DESC LIMIT 2000',tuple(args))
-        step=.04 if kind=='travel' else .5
-        cells=[{'lat':round((a+.5)*step-90,5),'lon':round((b+.5)*step-180,5),'count':n,'step':step} for a,b,n in request.env.cr.fetchall()]
-        return reply({'enabled':True,'cells':cells,'events':events,'attendance':attendance})
+        # Old IP cells retain their original resolution; do not reinterpret historical data.
+        request.env.cr.execute('SELECT lat_cell,lon_cell,COALESCE(grid_version,0),count(*),max(accuracy_km),min(COALESCE(accuracy_km,0)),min(region_label),max(region_label) FROM gl_app_location_sample WHERE kind=%s AND expires>%s'+extra+' GROUP BY lat_cell,lon_cell,COALESCE(grid_version,0) HAVING count(*)>=%s ORDER BY count(*) DESC LIMIT 2000',tuple(args+[MIN_GROUP]))
+        cells=[]
+        for a,b,version,n,radius,min_radius,first,last in request.env.cr.fetchall():
+            step=.04 if kind=='travel' else (.1 if version==1 else .5)
+            cells.append({'lat':round((a+.5)*step-90,5),'lon':round((b+.5)*step-180,5),'count':n,'step':step,
+                          'accuracy_km':(radius or 0) if min_radius else 0,'label':first if first and first==last else ''})
+        return reply({'enabled':True,'cells':cells,'events':events,'attendance':attendance,'minimum':MIN_GROUP})
 
     @http.route('/groundlift/app/my-tickets',type='http',auth='user',methods=['GET'],sitemap=False)
     def tickets(self, **kw):

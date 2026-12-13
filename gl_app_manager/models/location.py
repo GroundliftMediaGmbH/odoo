@@ -7,6 +7,7 @@ class Settings(models.Model):
     _inherit = 'gl.app.settings'
     travel_enabled = fields.Boolean(string='Freiwillige Anreise-Meldungen', default=False)
     origin_enabled = fields.Boolean(string='Freiwillige IP-Einzugsgebiete', default=False)
+    buyer_origin_enabled = fields.Boolean(string='Käufer-Einzugsgebiete (PLZ) aktivieren', default=False, help='Nur nach Prüfung der zulässigen Nutzung von Bestelldaten aktivieren. Gruppen ab fünf unterschiedlichen Käuferkontakten.')
     tickets_enabled = fields.Boolean(string='Gekaufte Veranstaltungstickets im Kundenportal', default=False)
     parking_notice = fields.Text(string='Parkhinweis zur Anreise', default=DEFAULT_PARKING_NOTICE, required=True, help='Dieser öffentliche Hinweis erscheint vor der Navigation in der App und bei gekauften Tickets. Änderungen gelten ohne App-Update.')
 
@@ -31,6 +32,9 @@ class LocationSample(models.Model):
     day = fields.Date(required=True, index=True)
     lat_cell = fields.Integer(required=True)
     lon_cell = fields.Integer(required=True)
+    grid_version = fields.Integer(default=0, help='0 = bisheriges Raster; 1 = neue IP-Auflösung.')
+    accuracy_km = fields.Integer(default=0, help='Aufgerundeter GeoIP-Unsicherheitsradius, 0 = unbekannt.')
+    region_label = fields.Char()
     expires = fields.Datetime(required=True, index=True)
     _unique_token = models.Constraint('unique(kind, token_hash)', 'Meldung bereits vorhanden.')
 
