@@ -7,7 +7,7 @@ class Settings(models.Model):
     _inherit = 'gl.app.settings'
     travel_enabled = fields.Boolean(string='Freiwillige Anreise-Meldungen', default=False)
     origin_enabled = fields.Boolean(string='Freiwillige IP-Einzugsgebiete', default=False)
-    buyer_origin_enabled = fields.Boolean(string='Käufer-Einzugsgebiete (PLZ) aktivieren', default=False, help='Nur nach Prüfung der zulässigen Nutzung von Bestelldaten aktivieren. Gruppen ab fünf unterschiedlichen Käuferkontakten.')
+    buyer_origin_enabled = fields.Boolean(string='Käufer-Einzugsgebiete (PLZ) aktivieren', default=False, help='Nur nach Prüfung der zulässigen Nutzung von Bestelldaten aktivieren. Testversion: Gruppen ab einem Käuferkontakt. Nur mit eigenen Testdaten verwenden.')
     tickets_enabled = fields.Boolean(string='Gekaufte Veranstaltungstickets im Kundenportal', default=False)
     parking_notice = fields.Text(string='Parkhinweis zur Anreise', default=DEFAULT_PARKING_NOTICE, required=True, help='Dieser öffentliche Hinweis erscheint vor der Navigation in der App und bei gekauften Tickets. Änderungen gelten ohne App-Update.')
 

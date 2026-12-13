@@ -4,7 +4,7 @@ from math import asin, cos, radians, sin, sqrt
 
 from ..models.postcode import normalize_postcode
 
-MIN_GROUP = 5
+MIN_GROUP = 1  # Testversion: auch einzelne Meldungen/Käuferkontakte sichtbar.
 MAX_REGISTRATIONS = 100000
 VENUE_LAT, VENUE_LON = 48.08, 11.13  # approximate Stegen reference, not a routing distance
 
@@ -66,4 +66,4 @@ def buyer_data(env, t, period, event_id):
     cells.sort(key=lambda c:(-c['count'],c['label']))
     cells = cells[:2000]
     return {'enabled':True,'cells':cells,'events':options,'minimum':MIN_GROUP,
-            'message':'Nur PLZ-Gruppen ab fünf verschiedenen Käuferkontakten. Fehlende oder nicht zuordenbare PLZ werden nicht kartiert.'}
+            'message':f'PLZ-Gruppen ab {MIN_GROUP} Käuferkontakt(en). Fehlende oder nicht zuordenbare PLZ werden nicht kartiert.'}

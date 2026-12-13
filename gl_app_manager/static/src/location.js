@@ -27,7 +27,7 @@ $('fit').onclick=fit;
 const notes={origin:'Freiwillige IP-Regionen, Meldungstage statt eindeutiger Gäste. Neue Meldungen: 0,1°-Raster; historische Meldungen: 0,5°. IP-Ortung bleibt ungenau.',buyer:'Bestätigte kostenpflichtige Odoo-Tickets nach aktueller Rechnungs-PLZ, Zeitraum = Bestelldatum. Keine GPS-Daten.',travel:'Freiwillige ungefähre Standortmeldungen der letzten zehn Minuten. Keine Verknüpfung zu Ticketinhabern.'};
 async function load(fitAfter=false){
  let seq=++req,kind=$('kind').value;
- $('attendance').textContent='';$('detail').textContent='';$('explanation').textContent=notes[kind];
+ $('attendance').textContent='';$('detail').textContent='';$('explanation').textContent='Testversion – Mindestgruppengröße: 1. '+notes[kind];
  $('eventLabel').hidden=kind==='origin';$('daysLabel').hidden=kind==='travel';$('yearOption').disabled=kind!=='buyer';if(kind!=='buyer'&&$('days').value==='365')$('days').value='90';
  $('countLabel').textContent=kind==='buyer'?'Tickets / Käuferkontakte':'Meldungen';$('extraLabel').textContent=kind==='buyer'?'Luftlinie nach Stegen':'Genauigkeit';
  $('legend').textContent=kind==='buyer'?'PLZ-Mittelpunkte, keine einzelnen Käuferpositionen. Entfernungen sind ungefähre Luftlinien.':kind==='origin'?'IP-Schätzungen: Kreisgröße orientiert sich am GeoIP-Radius, sofern verfügbar; sonst am Raster, nicht an der Ortungsgenauigkeit.':'Anreise-Raster: ca. 3 × 4,5 km bei Stegen. Kein Nachweis eines Staus oder fehlender Ticketinhaber.';
@@ -45,7 +45,7 @@ async function load(fitAfter=false){
   $('rows').replaceChildren();
   for(const c of cells){const tr=document.createElement('tr');const desc=c.label||`${c.lat.toFixed(2)} / ${c.lon.toFixed(2)}`;const count=kind==='buyer'?`${c.count} / ${c.buyers}`:String(c.count);const extra=kind==='buyer'?`ca. ${c.distance_km} km`:kind==='origin'?(c.accuracy_km?`GeoIP-Radius ca. ${c.accuracy_km} km`:`Radius unbekannt · Raster ${c.step}°`):'Ungefähres Raster';for(const val of [desc,count,extra]){const td=document.createElement('td');td.textContent=val;tr.append(td);}$('rows').append(tr);}
   const total=cells.reduce((sum,c)=>sum+c.count,0);
-  $('status').textContent=!j.enabled?'Auswertung deaktiviert.':cells.length?`${cells.length} sichtbare Gruppen · ${total} ${kind==='buyer'?'Tickets':'Meldungen'} in diesen Gruppen`:'Keine sichtbaren Gruppen im gewählten Zeitraum (Mindestgröße: fünf).';
+  $('status').textContent=!j.enabled?'Auswertung deaktiviert.':cells.length?`${cells.length} sichtbare Gruppen · ${total} ${kind==='buyer'?'Tickets':'Meldungen'} in diesen Gruppen`:`Keine sichtbaren Gruppen im gewählten Zeitraum (Mindestgröße: ${j.minimum??1}).`;
   if(j.message)$('detail').textContent=j.message;
   if(kind==='buyer'&&total){const mean=Math.round(cells.reduce((sum,c)=>sum+c.count*c.distance_km,0)/total);$('detail').textContent+=' · Ticketgewichtete mittlere Luftlinie der sichtbaren Gruppen: ca. '+mean+' km.';}
   if(fitAfter)fit();else schedule();
