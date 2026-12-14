@@ -8,6 +8,25 @@ from odoo.exceptions import ValidationError, UserError
 CATEGORIES=[('events','Veranstaltungen'),('cinema','Kino'),('live','Livestream & TV'),('offers','Aktionen')]
 ACTIONS=[(x,x) for x in ('home','events','cinema','live','tickets','event_ticket','cinema_ticket','voucher','video')]
 
+def media_available(kind, published, url, start, end, publish_from, publish_until, now):
+    return bool(kind in ('live','video') and published and url
+                and (not publish_from or publish_from <= now)
+                and (not publish_until or now < publish_until)
+                and (not end or now < end)
+                and (kind != 'live' or not start or start <= now))
+
+
+def media_text(template, title):
+    return (template or '').replace('{title}', title or '')
+
+
+def media_payload(category, content_id=None, kind=None):
+    data={'category':category}
+    if content_id and kind in ('live','video'):
+        data.update(media_id=f'odoo-{content_id}',media_kind=kind)
+    return data
+
+
 def check_https(value):
     if value:
         u=urlparse(value)
@@ -33,6 +52,38 @@ class Content(models.Model):
     publish_from=fields.Datetime(string='Sichtbar ab')
     publish_until=fields.Datetime(string='Sichtbar bis')
     published=fields.Boolean(default=False,string='Veröffentlicht')
+    media_push_queued=fields.Boolean(default=False, readonly=True, copy=False, string='Auto-Push bereits eingeplant / Altbestand')
+    def _media_available(self, now):
+        self.ensure_one()
+        return media_available(self.kind,self.published,self.url,self.start,self.end,self.publish_from,self.publish_until,now)
+
+    @api.model
+    def _queue_media_pushes(self, cfg):
+        if not cfg or not cfg.push or not cfg.live:
+            return
+        kinds=[]
+        if cfg.live_push_auto: kinds.append('live')
+        if cfg.video_push_auto: kinds.append('video')
+        if not kinds: return
+        now=fields.Datetime.now()
+        domain=[('kind','in',kinds),('published','=',True),('url','!=',False),('media_push_queued','=',False),
+                '|',('publish_from','=',False),('publish_from','<=',now),
+                '|',('publish_until','=',False),('publish_until','>',now),
+                '|',('end','=',False),('end','>',now),
+                '|',('kind','=','video'),'|',('start','=',False),('start','<=',now)]
+        for r in self.sudo().search(domain,limit=100,order='id'):
+            # Keep flag and queue creation in the same transaction. Competing cron jobs skip locked rows.
+            self.env.cr.execute('SELECT id FROM gl_app_content WHERE id=%s FOR UPDATE SKIP LOCKED',(r.id,))
+            if not self.env.cr.fetchone(): continue
+            r.invalidate_recordset()
+            if r.media_push_queued or r.kind not in kinds or not r._media_available(now): continue
+            title=cfg.live_push_title if r.kind=='live' else cfg.video_push_title
+            body=cfg.live_push_body if r.kind=='live' else cfg.video_push_body
+            default_title='Groundlift ist live - schau rein' if r.kind=='live' else 'Neuer Content für dich!'
+            self.env['gl.app.push'].sudo().create({'name':media_text(title or default_title,r.name),
+                'body':media_text(body or '{title}',r.name),'category':'live','scheduled':now,'state':'queued',
+                'media_content_id':r.id,'media_kind':r.kind})
+            r.media_push_queued=True
     @api.constrains('url','embed_url','image_url','start','end','publish_from','publish_until','kind','source','published')
     def _validate_content(self):
         for r in self:
@@ -53,6 +104,12 @@ class Settings(models.Model):
     events=fields.Boolean(default=True); cinema=fields.Boolean(default=True); live=fields.Boolean(default=True); vouchers=fields.Boolean(default=True)
     analytics=fields.Boolean(default=False,string='Freiwillige Statistik aktivieren')
     push=fields.Boolean(default=False,string='Push-Versand aktivieren')
+    live_push_auto=fields.Boolean(default=True,string='Livestream-Start automatisch ankündigen')
+    live_push_title=fields.Char(default='Groundlift ist live - schau rein',string='Livestream: Push-Titel')
+    live_push_body=fields.Text(default='Jetzt live: {title}',string='Livestream: Push-Text')
+    video_push_auto=fields.Boolean(default=True,string='Neue Mediathekvideos automatisch ankündigen')
+    video_push_title=fields.Char(default='Neuer Content für dich!',string='Mediathek: Push-Titel')
+    video_push_body=fields.Text(default='{title} – jetzt in der Mediathek ansehen.',string='Mediathek: Push-Text')
 
 class Metric(models.Model):
     _name='gl.app.metric'
@@ -72,6 +129,8 @@ class Push(models.Model):
     scheduled=fields.Datetime(required=True,default=fields.Datetime.now,string='Senden am')
     state=fields.Selection([('draft','Entwurf'),('queued','Geplant'),('sending','Versand läuft / unklar'),('sent','An FCM übergeben'),('error','Fehler'),('cancel','Abgebrochen')],default='draft',readonly=True,required=True)
     error=fields.Char(readonly=True)
+    media_content_id=fields.Many2one('gl.app.content',string='Auto-Push: Medieninhalt',readonly=True,copy=False,ondelete='set null')
+    media_kind=fields.Selection([('live','Livestream'),('video','Mediathekvideo')],readonly=True,copy=False,string='Auto-Push: Inhaltstyp')
     def action_queue(self):
         for r in self:
             if r.state in ('draft','error','cancel'): r.write({'state':'queued','error':False})
@@ -82,6 +141,8 @@ class Push(models.Model):
     def _send_due(self):
         cfg=self.env['gl.app.settings'].sudo().search([],order='id',limit=1)
         if not cfg or not cfg.push: return
+        self.env['gl.app.content'].sudo()._queue_media_pushes(cfg)
+        if not self.sudo().search_count([('state','=','queued'),('scheduled','<=',fields.Datetime.now())],limit=1): return
         params=self.env['ir.config_parameter'].sudo()
         project=params.get_param('gl_app.firebase_project')
         raw=params.get_param('gl_app.firebase_service_account')
@@ -100,9 +161,25 @@ class Push(models.Model):
         for r in self.sudo().search([('state','=','queued'),('scheduled','<=',fields.Datetime.now())],limit=10,order='scheduled,id'):
             self.env.cr.execute('SELECT id FROM gl_app_push WHERE id=%s AND state=%s FOR UPDATE SKIP LOCKED',(r.id,'queued'))
             if not self.env.cr.fetchone(): continue
+            r.invalidate_recordset()
+            if r.media_kind:
+                c=r.media_content_id
+                auto_enabled=cfg.live and (cfg.live_push_auto if r.media_kind=='live' else cfg.video_push_auto)
+                if not auto_enabled or not c or c.kind!=r.media_kind or not c._media_available(fields.Datetime.now()):
+                    r.write({'state':'cancel','error':'Medieninhalt nicht mehr verfügbar oder Auto-Push deaktiviert.'})
+                    continue
             r.state='sending'; self.env.flush_all(); self.env.cr.commit()
             try:
-                resp=requests.post(f'https://fcm.googleapis.com/v1/projects/{project}/messages:send',headers={'Authorization':'Bearer '+creds.token},json={'message':{'topic':'gl_'+r.category,'notification':{'title':r.name,'body':r.body},'data':{'category':r.category}}},timeout=15)
+                message={'topic':'gl_'+r.category,'notification':{'title':r.name,'body':r.body},
+                         'data':media_payload(r.category,r.media_content_id.id,r.media_kind)}
+                if r.media_kind:
+                    # No late notifications for ended streams; the client revalidates the catalog on tap.
+                    c=r.media_content_id
+                    ttl=3600 if r.media_kind=='live' else 86400
+                    for deadline in (c.end,c.publish_until):
+                        if deadline: ttl=min(ttl,max(0,int((deadline-fields.Datetime.now()).total_seconds())))
+                    message['android']={'priority':'HIGH','ttl':f'{ttl}s'}
+                resp=requests.post(f'https://fcm.googleapis.com/v1/projects/{project}/messages:send',headers={'Authorization':'Bearer '+creds.token},json={'message':message},timeout=15)
                 r.write({'state':'sent' if resp.ok else 'error','error':False if resp.ok else f'FCM HTTP {resp.status_code}'})
             except requests.RequestException:
                 r.write({'state':'sending','error':'Netzwerkfehler: Zustellung unklar; nicht automatisch erneut senden.'})

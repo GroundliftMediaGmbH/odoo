@@ -15,7 +15,17 @@ class GroundliftAPI(http.Controller):
         result['moments']=bool(cfg and cfg.moments_enabled and cfg.push)
         return request.make_json_response(result,headers=[('Cache-Control','no-store')])
 
-    @http.route('/groundlift/app/v1/metric',type='http',auth='public',methods=['POST'],csrf=False,sitemap=False)
+    @http.route('/groundlift/app/v1/media/<int:content_id>',type='http',auth='public',methods=['GET'],sitemap=False)
+    def media(self, content_id, **kw):
+        now=fields.Datetime.now()
+        cfg=request.env['gl.app.settings'].sudo().search([],order='id',limit=1)
+        content=request.env['gl.app.content'].sudo().browse(content_id).exists()
+        headers=[('Cache-Control','no-store')]
+        if (cfg and not cfg.live) or not content or not content._media_available(now):
+            return request.make_json_response({'ok':False},status=404,headers=headers)
+        return request.make_json_response({'schema':1,'item':content._public_data()},headers=headers)
+
+    @http.route('/groundlift/app/v1/metric' ,type='http',auth='public',methods=['POST'],csrf=False,sitemap=False)
     def metric(self,**kw):
         cfg=request.env['gl.app.settings'].sudo().search([],order='id',limit=1)
         if not cfg or not cfg.analytics: return request.make_json_response({'ok':False},status=403)
