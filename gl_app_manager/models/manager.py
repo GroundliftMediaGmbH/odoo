@@ -16,6 +16,15 @@ def media_available(kind, published, url, start, end, publish_from, publish_unti
                 and (kind != 'live' or not start or start <= now))
 
 
+def media_due_at(kind, start, publish_from, now):
+    """Videos are announced on publication; streams when visible AND started."""
+    return max(v for v in (now, publish_from, start if kind == 'live' else None) if v)
+
+
+def media_window_valid(due, end, publish_until):
+    return all(not deadline or due < deadline for deadline in (end, publish_until))
+
+
 def media_text(template, title):
     return (template or '').replace('{title}', title or '')
 
@@ -57,6 +66,90 @@ class Content(models.Model):
         self.ensure_one()
         return media_available(self.kind,self.published,self.url,self.start,self.end,self.publish_from,self.publish_until,now)
 
+    media_push_ids=fields.One2many('gl.app.push','media_content_id',string='Push-Verlauf',readonly=True)
+    media_push_status=fields.Char(compute='_compute_media_push_status',string='Automatischer Push')
+
+    @api.depends('media_push_ids.state','media_push_ids.scheduled','media_push_queued','published','kind')
+    def _compute_media_push_status(self):
+        labels={'draft':'Entwurf','queued':'Geplant','sending':'Versand läuft / unklar','sent':'An Firebase übergeben','error':'Fehler – Versandliste prüfen','cancel':'Abgebrochen'}
+        for r in self:
+            last=r.media_push_ids.sorted('id',reverse=True)[:1]
+            r.media_push_status=labels.get(last.state,'') if last else ('Altbestand / bereits eingeplant' if r.media_push_queued else 'Noch nicht eingeplant')
+
+    def _media_push_enabled(self, cfg):
+        self.ensure_one()
+        return bool(cfg and cfg.push and cfg.live and (cfg.live_push_auto if self.kind=='live' else cfg.video_push_auto if self.kind=='video' else False))
+
+    def _plan_media_push(self, cfg, now, explicit=False):
+        self.ensure_one()
+        if self.kind not in ('live','video') or not self.published or not self.url:
+            return 'not_published'
+        due=media_due_at(self.kind,self.start,self.publish_from,now)
+        if not media_window_valid(due,self.end,self.publish_until):
+            return 'expired'
+        if not self._media_push_enabled(cfg):
+            return 'disabled'
+        # Caller holds the content-row lock. Existing sent/uncertain pushes are never repeated.
+        push=self.env['gl.app.push'].sudo()
+        existing=push.search([('media_content_id','=',self.id)],order='id desc')
+        if existing.filtered(lambda p:p.state in ('sent','sending')):
+            return 'already'
+        if existing and not explicit:
+            return 'already'
+        if self.media_push_queued and not explicit:
+            return 'already'
+        title=cfg.live_push_title if self.kind=='live' else cfg.video_push_title
+        body=cfg.live_push_body if self.kind=='live' else cfg.video_push_body
+        default_title='Groundlift ist live - schau rein' if self.kind=='live' else 'Neuer Content für dich!'
+        values={'name':media_text(title or default_title,self.name), 'body':media_text(body or '{title}',self.name),
+                'category':'live','scheduled':due,'state':'queued','error':False,'media_content_id':self.id,'media_kind':self.kind}
+        if existing:
+            # A cron may already be processing the push. Never overwrite a locked or sent row.
+            target=existing[0]
+            self.env.cr.execute("SELECT id FROM gl_app_push WHERE id=%s AND state IN ('draft','queued','error','cancel') FOR UPDATE SKIP LOCKED",(target.id,))
+            if not self.env.cr.fetchone():
+                return 'already'
+            target.invalidate_recordset()
+            target.write(values)
+        else:
+            push.create(values)
+        self.media_push_queued=True
+        return 'queued'
+
+    def action_publish_plan(self):
+        self.ensure_one()
+        # The Odoo form saves pending edits before calling an object button.
+        self.check_access('write')
+        self.env.cr.execute('SELECT id FROM gl_app_content WHERE id=%s FOR UPDATE',(self.id,))
+        self.invalidate_recordset()
+        if self.kind not in ('live','video'):
+            raise UserError(_('Diese Aktion ist für Livestreams und Mediathekvideos vorgesehen.'))
+        if not self.url:
+            raise ValidationError(_('Bitte zuerst eine öffentliche Ziel-/Stream-URL eingeben.'))
+        now=fields.Datetime.now()
+        due=media_due_at(self.kind,self.start,self.publish_from,now)
+        if not media_window_valid(due,self.end,self.publish_until):
+            raise ValidationError(_('Der Veröffentlichungs-/Sendezeitraum ist bereits abgelaufen oder widersprüchlich.'))
+        self.write({'published':True})
+        cfg=self.env['gl.app.settings'].sudo().search([],order='id',limit=1)
+        result=self._plan_media_push(cfg,now,explicit=True)
+        messages={'queued': _('Veröffentlichung gespeichert. Push eingeplant für %s (deine Odoo-Zeitzone).') % fields.Datetime.context_timestamp(self,due).strftime('%d.%m.%Y %H:%M'),
+                  'disabled': _('Veröffentlichung gespeichert. Kein Push: globaler Push, Live-Bereich oder Auto-Push ist deaktiviert.'),
+                  'already': _('Veröffentlichung gespeichert. Bereits versandte oder unklare Nachrichten werden nicht erneut gesendet.')}
+        return {'type':'ir.actions.client','tag':'display_notification','params':{'title':_('Veröffentlichen / planen'),'message':messages.get(result,_('Veröffentlichung gespeichert.')),'type':'warning' if result=='disabled' else 'success','sticky':result=='disabled','next':{'type':'ir.actions.client','tag':'reload'}}}
+
+    def action_unpublish(self):
+        self.ensure_one()
+        self.write({'published':False})
+        # Cancel a scheduled push immediately, unless a dispatcher already owns it.
+        # Never reset the historical flag or touch sent/uncertain rows.
+        for push in self.media_push_ids.filtered(lambda p:p.state=='queued'):
+            self.env.cr.execute("SELECT id FROM gl_app_push WHERE id=%s AND state='queued' FOR UPDATE SKIP LOCKED",(push.id,))
+            if self.env.cr.fetchone():
+                push.invalidate_recordset()
+                push.write({'state':'cancel','error':'Veröffentlichung zurückgenommen.'})
+        return True
+
     @api.model
     def _queue_media_pushes(self, cfg):
         if not cfg or not cfg.push or not cfg.live:
@@ -72,18 +165,11 @@ class Content(models.Model):
                 '|',('end','=',False),('end','>',now),
                 '|',('kind','=','video'),'|',('start','=',False),('start','<=',now)]
         for r in self.sudo().search(domain,limit=100,order='id'):
-            # Keep flag and queue creation in the same transaction. Competing cron jobs skip locked rows.
             self.env.cr.execute('SELECT id FROM gl_app_content WHERE id=%s FOR UPDATE SKIP LOCKED',(r.id,))
             if not self.env.cr.fetchone(): continue
             r.invalidate_recordset()
             if r.media_push_queued or r.kind not in kinds or not r._media_available(now): continue
-            title=cfg.live_push_title if r.kind=='live' else cfg.video_push_title
-            body=cfg.live_push_body if r.kind=='live' else cfg.video_push_body
-            default_title='Groundlift ist live - schau rein' if r.kind=='live' else 'Neuer Content für dich!'
-            self.env['gl.app.push'].sudo().create({'name':media_text(title or default_title,r.name),
-                'body':media_text(body or '{title}',r.name),'category':'live','scheduled':now,'state':'queued',
-                'media_content_id':r.id,'media_kind':r.kind})
-            r.media_push_queued=True
+            r._plan_media_push(cfg,now)
     @api.constrains('url','embed_url','image_url','start','end','publish_from','publish_until','kind','source','published')
     def _validate_content(self):
         for r in self:
@@ -162,11 +248,25 @@ class Push(models.Model):
             self.env.cr.execute('SELECT id FROM gl_app_push WHERE id=%s AND state=%s FOR UPDATE SKIP LOCKED',(r.id,'queued'))
             if not self.env.cr.fetchone(): continue
             r.invalidate_recordset()
+            if not r._gl_announcement_available(cfg, fields.Datetime.now()):
+                r.write({'state':'cancel','error':'Veranstaltung nicht mehr in der Ankündigungsphase, beendet oder Auto-Push deaktiviert.'})
+                continue
             if r.media_kind:
                 c=r.media_content_id
                 auto_enabled=cfg.live and (cfg.live_push_auto if r.media_kind=='live' else cfg.video_push_auto)
-                if not auto_enabled or not c or c.kind!=r.media_kind or not c._media_available(fields.Datetime.now()):
+                now=fields.Datetime.now()
+                if not auto_enabled or not c or c.kind!=r.media_kind or not c.published or not c.url:
                     r.write({'state':'cancel','error':'Medieninhalt nicht mehr verfügbar oder Auto-Push deaktiviert.'})
+                    continue
+                due=media_due_at(c.kind,c.start,c.publish_from,now)
+                if not media_window_valid(due,c.end,c.publish_until):
+                    r.write({'state':'cancel','error':'Medieninhalt abgelaufen oder ungültiger Zeitraum.'})
+                    continue
+                if due>now:
+                    r.scheduled=due
+                    continue
+                if not c._media_available(now):
+                    r.write({'state':'cancel','error':'Medieninhalt nicht mehr verfügbar.'})
                     continue
             r.state='sending'; self.env.flush_all(); self.env.cr.commit()
             try:

@@ -5,3 +5,5 @@ from . import postcode
 
 from . import purchase
 from . import moments
+
+from . import event_announcement
