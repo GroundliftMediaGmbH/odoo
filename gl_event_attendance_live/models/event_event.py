@@ -19,16 +19,13 @@ class EventEvent(models.Model):
         # The guestlist addon has separate line records; its synthetic ticket
         # has no generated registrations. Count actual registration records,
         # never the computed seats_taken of the synthetic ticket.
-        guest_rows = self.env['gl.event.guestlist.line']._read_group(
-            [('event_id', '=', self.id), ('active', '=', True)],
-            ['checked_in', 'is_waitlist'], ['quantity_int:sum'],
-        )
         present = registrations.get('done', 0)
         missing = registrations.get('open', 0)
-        for checked_in, is_waitlist, quantity in guest_rows:
-            if checked_in:
-                # A checked-in waiting-list guest is physically present.
-                present += quantity or 0
-            elif not is_waitlist:
-                missing += quantity or 0
+        for line in self.guestlist_line_ids.filtered('active'):
+            if line.checked_in:
+                # Presence is the union of reception check-in and ticket check-in.
+                present += line.quantity_int - line.gl_linked_done_qty
+                missing -= line.gl_linked_open_qty
+            elif not line.is_waitlist:
+                missing += line.gl_remaining_qty
         return {'present': present, 'missing': missing}

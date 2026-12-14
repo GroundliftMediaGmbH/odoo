@@ -14,7 +14,8 @@
                         Pro Ticket wird ein neutraler Name erzeugt; E-Mail und Telefon bleiben leer.
                         Ticketpreise, Bezahlung, Registrierungen und Kontingente laufen weiterhin
                         über Odoo. Bei individuellen Fragen oder einem ausgewählten Kunden gilt
-                        die normale Teilnehmerabfrage. Die Kassenoberfläche nach dem Ändern neu laden.
+                        die normale Teilnehmerabfrage. Erfolgreich verkaufte Veranstaltungstickets
+                        werden automatisch als teilgenommen markiert. Die Kassenoberfläche nach dem Ändern neu laden.
                     </div>
                 </setting>
             </xpath>

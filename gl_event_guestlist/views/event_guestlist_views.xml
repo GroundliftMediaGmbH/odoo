@@ -48,6 +48,8 @@
                             <field name="contact_data" string="Kontaktdaten"/>
                             <field name="note" string="Bemerkung"/>
                             <field name="checked_in" string="Da" optional="show"/>
+                            <field name="gl_paid_qty" string="Bezahlt (Kasse)" readonly="1" optional="show"/>
+                            <field name="gl_linked_qty" string="Zugeordnet" readonly="1" optional="hide"/>
                             <field name="checked_in_datetime" string="Eingecheckt am" optional="hide" readonly="1"/>
                         </list>
                     </field>
@@ -91,6 +93,19 @@
                     <i class="fa fa-group mt-1 me-2 text-center flex-shrink-0" title="Verkaufte Tickets + Gratistickets = Teilnehmer"/>
                     <field name="guestlist_attendee_display" class="text-wrap"/>
                 </div>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_registration_guestlist_link" model="ir.ui.view">
+        <field name="name">event.registration.guestlist.link</field>
+        <field name="model">event.registration</field>
+        <field name="inherit_id" ref="event.view_event_registration_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='event']/field[@name='event_ticket_id']" position="after">
+                <field name="pos_order_line_id" invisible="1"/>
+                <field name="gl_guestlist_line_id" invisible="not pos_order_line_id"
+                       domain="[('event_id', '=', event_id), ('active', '=', True), ('is_waitlist', '=', False), ('price_option_id.is_free', '=', False)]"
+                       options="{'no_create': True, 'no_open': True}"/>
             </xpath>
         </field>
     </record>

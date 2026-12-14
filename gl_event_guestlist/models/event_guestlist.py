@@ -58,7 +58,7 @@ class EventEvent(models.Model):
         readonly=True,
     )
     guestlist_reserved_qty = fields.Integer(
-        string='Verbindliche Gästelistenplätze',
+        string='Noch nicht in Tickets übernommene Gästelistenplätze',
         compute='_compute_guestlist_stats',
         readonly=True,
     )
@@ -93,12 +93,13 @@ class EventEvent(models.Model):
         compute='_compute_guestlist_attendee_display',
         compute_sudo=True,
         readonly=True,
-        help='Reguläre Registrierungen und kostenpflichtige Gästelistenplätze + Gratisplätze = Teilnehmer insgesamt (ohne Warteliste).',
+        help='Reguläre Registrierungen und noch nicht in Tickets übernommene kostenpflichtige Gästelistenplätze + Gratisplätze (ohne Warteliste).',
     )
 
     @api.depends(
         'seats_taken',
         'guestlist_line_ids.quantity_int',
+        'guestlist_line_ids.gl_remaining_qty',
         'guestlist_line_ids.active',
         'guestlist_line_ids.is_waitlist',
         'guestlist_line_ids.price_option_id',
@@ -108,10 +109,10 @@ class EventEvent(models.Model):
         for event in self:
             # Odoo's event-level seats_taken counts active, confirmed and
             # checked-in registrations, not the technical guestlist ticket.
-            # Keep capacity and registration counters untouched.
+            # Add only guest places not already represented by a registration.
             lines = event._guestlist_counted_lines()
             free_qty = sum(lines.filtered(lambda line: line.price_option_id.is_free).mapped('quantity_int'))
-            paid_qty = event.seats_taken + sum(lines.mapped('quantity_int')) - free_qty
+            paid_qty = event.seats_taken + event._get_guestlist_counted_qty() - free_qty
             event.guestlist_attendee_display = _(
                 '%(paid)s + %(free)s = %(total)s Teilnehmer',
                 paid=paid_qty,
@@ -149,6 +150,7 @@ class EventEvent(models.Model):
 
     @api.depends(
         'guestlist_line_ids.quantity',
+        'guestlist_line_ids.gl_remaining_qty',
         'guestlist_line_ids.checked_in',
         'guestlist_line_ids.active',
         'guestlist_line_ids.is_waitlist',
@@ -163,7 +165,7 @@ class EventEvent(models.Model):
             counted_lines = lines.filtered(lambda line: not line.is_waitlist)
             waitlist_lines = lines.filtered(lambda line: line.is_waitlist)
             total_qty = sum(lines.mapped('quantity_int'))
-            counted_qty = sum(counted_lines.mapped('quantity_int'))
+            counted_qty = sum(counted_lines.mapped('gl_remaining_qty'))
             waitlist_qty = sum(waitlist_lines.mapped('quantity_int'))
             checked_qty = sum(lines.filtered('checked_in').mapped('quantity_int'))
             event.guestlist_total_qty = total_qty
@@ -194,7 +196,7 @@ class EventEvent(models.Model):
 
     def _get_guestlist_counted_qty(self):
         self.ensure_one()
-        return sum(self._guestlist_counted_lines().mapped('quantity_int'))
+        return sum(self._guestlist_counted_lines().mapped('gl_remaining_qty'))
 
     def _get_guestlist_waitlist_qty(self):
         self.ensure_one()
@@ -324,6 +326,7 @@ class EventEvent(models.Model):
         'event_ticket_ids.sale_available',
         'event_ticket_ids.gl_is_guestlist_summary_ticket',
         'guestlist_line_ids.quantity_int',
+        'guestlist_line_ids.gl_remaining_qty',
         'guestlist_line_ids.active',
         'guestlist_line_ids.is_waitlist',
         'guestlist_line_ids.price_option_id.is_waitlist',
@@ -368,6 +371,7 @@ class EventEvent(models.Model):
         'seats_limited',
         'seats_max',
         'guestlist_line_ids.quantity_int',
+        'guestlist_line_ids.gl_remaining_qty',
         'guestlist_line_ids.active',
         'guestlist_line_ids.is_waitlist',
         'guestlist_line_ids.price_option_id.is_waitlist',
@@ -515,7 +519,7 @@ class EventEvent(models.Model):
     def _check_guestlist_capacity(self):
         for event in self:
             lines = event._guestlist_counted_lines()
-            guest_qty = sum(lines.mapped('quantity_int'))
+            guest_qty = sum(lines.mapped('gl_remaining_qty'))
 
             if event.seats_limited and event.seats_max and guest_qty > event.seats_available:
                 raise ValidationError(_(
@@ -530,7 +534,7 @@ class EventEvent(models.Model):
             for ticket in event.event_ticket_ids.filtered(lambda ticket: not ticket.gl_is_guestlist_summary_ticket):
                 if not ticket.seats_max:
                     continue
-                ticket_guest_qty = sum(lines.filtered(lambda line: line.price_option_id.ticket_id == ticket).mapped('quantity_int'))
+                ticket_guest_qty = sum(lines.filtered(lambda line: line.price_option_id.ticket_id == ticket).mapped('gl_remaining_qty'))
                 if ticket_guest_qty > ticket.seats_available:
                     raise ValidationError(_(
                         'Die Gästeliste überbucht die Ticketart "%(ticket)s".\n'
@@ -591,6 +595,7 @@ class EventEventTicket(models.Model):
         'registration_ids.active',
         'gl_is_guestlist_summary_ticket',
         'event_id.guestlist_line_ids.quantity_int',
+        'event_id.guestlist_line_ids.gl_remaining_qty',
         'event_id.guestlist_line_ids.checked_in',
         'event_id.guestlist_line_ids.active',
         'event_id.guestlist_line_ids.is_waitlist',
@@ -600,7 +605,7 @@ class EventEventTicket(models.Model):
         super()._compute_seats()
         for ticket in self.filtered('gl_is_guestlist_summary_ticket'):
             lines = ticket.event_id._guestlist_counted_lines()
-            total_qty = sum(lines.mapped('quantity_int'))
+            total_qty = sum(lines.mapped('gl_remaining_qty'))
             ticket.seats_reserved = total_qty
             ticket.seats_used = 0
             ticket.seats_taken = total_qty
@@ -615,7 +620,7 @@ class EventEventTicket(models.Model):
     def _get_guestlist_counted_qty_for_ticket(self):
         self.ensure_one()
         lines = self.event_id._guestlist_counted_lines().filtered(lambda line: line.price_option_id.ticket_id == self)
-        return sum(lines.mapped('quantity_int'))
+        return sum(lines.mapped('gl_remaining_qty'))
 
     @api.depends(
         'seats_limited',
@@ -623,6 +628,7 @@ class EventEventTicket(models.Model):
         'event_id.event_registrations_sold_out',
         'gl_is_guestlist_summary_ticket',
         'event_id.guestlist_line_ids.quantity_int',
+        'event_id.guestlist_line_ids.gl_remaining_qty',
         'event_id.guestlist_line_ids.active',
         'event_id.guestlist_line_ids.is_waitlist',
         'event_id.guestlist_line_ids.price_option_id',
@@ -644,6 +650,7 @@ class EventEventTicket(models.Model):
         'seats_max',
         'gl_is_guestlist_summary_ticket',
         'event_id.guestlist_line_ids.quantity_int',
+        'event_id.guestlist_line_ids.gl_remaining_qty',
         'event_id.guestlist_line_ids.active',
         'event_id.guestlist_line_ids.is_waitlist',
         'event_id.guestlist_line_ids.price_option_id',
@@ -661,26 +668,72 @@ class EventEventTicket(models.Model):
 class EventRegistration(models.Model):
     _inherit = 'event.registration'
 
+    gl_guestlist_line_id = fields.Many2one(
+        'gl.event.guestlist.line', string='Zugeordneter Gästelistenplatz',
+        copy=False, index=True, ondelete='restrict',
+    )
+    gl_guestlist_ref = fields.Integer(string='Gästelisten-Referenz (POS)', copy=False)
+
+    @api.model
+    def _load_pos_data_fields(self, config):
+        return super()._load_pos_data_fields(config) + ['gl_guestlist_ref']
+
+    @api.model
+    def _gl_normalize_guestlist_vals(self, vals):
+        vals = dict(vals)
+        if 'gl_guestlist_line_id' in vals:
+            vals['gl_guestlist_ref'] = vals['gl_guestlist_line_id'] or 0
+        elif vals.get('gl_guestlist_ref'):
+            vals['gl_guestlist_line_id'] = vals['gl_guestlist_ref']
+        # A stale POS payload with 0 must not undo a manual backend correction.
+        else:
+            vals.pop('gl_guestlist_ref', None)
+        return vals
+
     @api.model_create_multi
     def create(self, vals_list):
+        vals_list = [self._gl_normalize_guestlist_vals(vals) for vals in vals_list]
+        self.env['gl.event.guestlist.line']._gl_lock_ids(
+            [vals.get('gl_guestlist_line_id') for vals in vals_list])
         registrations = super().create(vals_list)
+        registrations._gl_validate_guestlist_links()
         affected_events = registrations.mapped('event_id')
         affected_events._check_guestlist_capacity()
         affected_events._sync_guestlist_sold_out_status()
         return registrations
 
     def write(self, vals):
+        vals = self._gl_normalize_guestlist_vals(vals)
         events_before = self.mapped('event_id')
+        capacity_fields = {'event_id', 'event_ticket_id', 'event_slot_id', 'state', 'active', 'gl_guestlist_line_id', 'pos_order_line_id'}
+        affected = bool(capacity_fields.intersection(vals))
+        if affected:
+            self.env['gl.event.guestlist.line']._gl_lock_ids(
+                self.sudo().mapped('gl_guestlist_line_id').ids + [vals.get('gl_guestlist_line_id')])
         res = super().write(vals)
-        capacity_fields = {'event_id', 'event_ticket_id', 'event_slot_id', 'state', 'active'}
-        if capacity_fields.intersection(vals):
+        if affected:
+            self._gl_validate_guestlist_links()
             affected_events = events_before | self.mapped('event_id')
             affected_events._check_guestlist_capacity()
             affected_events._sync_guestlist_sold_out_status()
         return res
 
+    def _gl_validate_guestlist_links(self):
+        linked = self.sudo().filtered('gl_guestlist_line_id')
+        for reg in linked.filtered(lambda reg: reg.active and reg.state != 'cancel'):
+            line = reg.gl_guestlist_line_id
+            pos_line = reg.pos_order_line_id
+            if not (line.event_id == reg.event_id and line.price_option_id
+                    and not line.price_option_id.is_free and not line.is_waitlist
+                    and pos_line and pos_line.event_ticket_id == reg.event_ticket_id
+                    and pos_line.qty > 0 and not pos_line.refunded_orderline_id
+                    and pos_line.price_unit > 0 and pos_line.discount < 100):
+                raise ValidationError(_('Nur kostenpflichtige Abendkassentickets derselben Veranstaltung können einem zahlenden Gästelisteneintrag zugeordnet werden.'))
+        linked.mapped('gl_guestlist_line_id')._gl_check_link_capacity()
+
     def unlink(self):
         events = self.mapped('event_id')
+        self.env['gl.event.guestlist.line']._gl_lock_ids(self.sudo().mapped('gl_guestlist_line_id').ids)
         res = super().unlink()
         events._check_guestlist_capacity()
         events._sync_guestlist_sold_out_status()
@@ -741,6 +794,42 @@ class GuestlistLine(models.Model):
     checked_in = fields.Boolean(string='Da')
     checked_in_datetime = fields.Datetime(string='Eingecheckt am', readonly=True)
     checked_by_user_id = fields.Many2one('res.users', string='Eingecheckt von', readonly=True)
+
+    gl_registration_ids = fields.One2many('event.registration', 'gl_guestlist_line_id', copy=False)
+    gl_linked_qty = fields.Integer(string='Zugeordnete Tickets', compute='_gl_compute_link_quantities', compute_sudo=True)
+    gl_paid_qty = fields.Integer(string='Davon bezahlt', compute='_gl_compute_link_quantities', compute_sudo=True)
+    gl_remaining_qty = fields.Integer(string='Noch nicht zugeordnet', compute='_gl_compute_link_quantities', compute_sudo=True)
+    gl_linked_open_qty = fields.Integer(compute='_gl_compute_link_quantities', compute_sudo=True)
+    gl_linked_done_qty = fields.Integer(compute='_gl_compute_link_quantities', compute_sudo=True)
+
+    @api.depends('quantity_int', 'gl_registration_ids', 'gl_registration_ids.state',
+                 'gl_registration_ids.active', 'gl_registration_ids.pos_order_id.state')
+    def _gl_compute_link_quantities(self):
+        for line in self:
+            regs = line.gl_registration_ids.filtered(lambda reg: reg.active and reg.state in ('open', 'done'))
+            line.gl_linked_open_qty = len(regs.filtered(lambda reg: reg.state == 'open'))
+            line.gl_linked_done_qty = len(regs.filtered(lambda reg: reg.state == 'done'))
+            line.gl_linked_qty = len(regs)
+            line.gl_paid_qty = len(regs.filtered(lambda reg: reg.pos_order_id.state in ('paid', 'done', 'invoiced')))
+            line.gl_remaining_qty = max(line.quantity_int - len(regs), 0)
+
+    @api.model
+    def _gl_lock_ids(self, ids):
+        ids = sorted(set(int(i) for i in ids if i))
+        if ids:
+            # A real row update serializes competing assignments even under
+            # PostgreSQL repeatable-read. Odoo can retry serialization failures.
+            for line_id in ids:
+                self.env.cr.execute("UPDATE gl_event_guestlist_line SET write_date = write_date WHERE id = %s", [line_id])
+
+    def _gl_check_link_capacity(self):
+        Registration = self.env['event.registration'].sudo().with_context(active_test=False)
+        for line in self.sudo():
+            # Include draft POS records in the assignment limit as well.
+            regs = Registration.search([('gl_guestlist_line_id', '=', line.id),
+                                        ('active', '=', True), ('state', '!=', 'cancel')])
+            if regs and (len(regs) > line.quantity_int or not line.active):
+                raise ValidationError(_('Für %(name)s sind bereits %(qty)s Tickets zugeordnet. Bitte prüfe die Gästeliste bzw. löse zuerst die Zuordnung.', name=line.name, qty=len(regs)))
 
     @api.depends('ordered_by')
     def _compute_ordered_by_label(self):
@@ -804,6 +893,8 @@ class GuestlistLine(models.Model):
 
     def write(self, vals):
         events_before = self.mapped('event_id')
+        if {'event_id', 'quantity', 'price_option_id', 'active'}.intersection(vals):
+            self._gl_lock_ids(self.ids)
         if vals.get('checked_in') and 'checked_in_datetime' not in vals:
             vals = dict(vals, checked_in_datetime=fields.Datetime.now())
         elif vals.get('checked_in') is False:
@@ -812,6 +903,8 @@ class GuestlistLine(models.Model):
         capacity_fields = {'event_id', 'quantity', 'price_option_id', 'active'}
         affected_events = events_before | self.mapped('event_id')
         if capacity_fields.intersection(vals):
+            self._gl_check_link_capacity()
+            self.sudo().mapped('gl_registration_ids')._gl_validate_guestlist_links()
             affected_events._sync_guestlist_summary_ticket()
             affected_events._check_guestlist_capacity()
             affected_events._sync_guestlist_sold_out_status()

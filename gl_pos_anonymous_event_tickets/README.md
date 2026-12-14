@@ -72,4 +72,24 @@ ursprüngliche Odoo-19-Teilnehmerabfrage wieder aktiv. **Keine Datenmigration**.
   **nicht verändert**.
 
 Technische Stelle: Patch von `@pos_event/app/components/popup/event_registration_popup/event_registration_popup`
-auf den Odoo-19.0-Stand; kein Patch von `ProductScreen`, `pos.order` oder `event.registration`.
+auf den Odoo-19.0-Stand; seit 19.0.1.0.1 zusätzlich serverseitige Erweiterungen von `pos.order` und `event.registration` für den Check-in. Kein Patch von `ProductScreen`.
+
+
+## 19.0.1.0.1 – Automatischer Check-in
+
+In Kassen mit aktivierter Option „Anonyme Abendkassen-Tickets“ werden bei erfolgreich abgeschlossener POS-Zahlung alle aktiven, registrierten Veranstaltungstickets der positiven Verkaufspositionen über die Odoo-Standardaktion als teilgenommen markiert (auch bei namentlichen Verkäufen). Keine Änderung von Online-Tickets, Gästeliste, Fonio oder anderen Kassen. Rückerstattungen folgen weiterhin dem Odoo-Standard. Der Check-in bleibt beim Kassenabschluss bzw. bei Rechnungsstellung erhalten. Bereits abgeschlossene Altverkäufe werden nicht rückwirkend verändert. Bei Offline-Verkäufen erfolgt der Check-in erst bei der Serversynchronisierung.
+
+Update: bestehenden Modulordner ersetzen, committen und das Modul aktualisieren. Der Live-Anwesenheitszähler bleibt unverändert.
+
+## 19.0.1.1.0 – Zuordnung zur Gästeliste
+
+Basiert auf 19.0.1.0.1 mit automatischem POS-Check-in. Benötigt `gl_event_guestlist` 19.0.1.4.0 und für die korrekte Live-Anzeige `gl_event_attendance_live` 19.0.1.1.0.
+
+Ablauf in der Kasse mit aktivierter Option „Anonyme Abendkassen-Tickets“:
+1. Veranstaltung und Anzahl/Art der Tickets wie bisher wählen.
+2. Falls bereits eingecheckte zahlende Gäste mit offenen Zuordnungen vorhanden sind, erscheint pro neuem kostenpflichtigem Ticket eine Auswahl. Den konkreten Gast wählen oder „Keine Gästeliste – reguläre Abendkasse“. Bei mehreren Tickets kann dieselbe Gruppe bis zur reservierten Personenanzahl ausgewählt werden; gemischte Bestellungen sind möglich.
+3. Zahlung wie gewohnt abschließen. Es entsteht eine normale POS-Registrierung mit einer zusätzlichen Referenz auf den Gästelisteneintrag. Weder ein neuer CRM-Kontakt noch ein zusätzlicher Verkauf wird für die Zuordnung erzeugt.
+
+Die vorherigen Funktionen zur Anonymisierung, Zahlung, Druck, Steuern, Fiskalisierung und Check-in werden beibehalten. Der neue ProductScreen-Patch ruft die native Implementierung über `super` auf, statt sie zu kopieren. Der Online-Abruf enthält nur den Namen, die Ticketkategorie, die interne Referenz und die offene Anzahl; keine Kontaktinformationen.
+
+Offline / Abruffehler: Der reguläre Verkauf bleibt möglich, es erscheint eine Warnung. Die Zuordnung muss später im Odoo-Backend vorgenommen werden. Bei gleichzeitig konkurrierenden Zuordnungen verhindert die Serverprüfung eine Überschreitung der reservierten Anzahl; bei einer veralteten Auswahl kann die Serversynchronisierung einen Zuordnungsfehler melden. Vor erneuter Zahlung zuerst den vorhandenen Auftrag prüfen und im Staging insbesondere parallele Kassen testen. Die Anzeige im POS muss nach dem Update vollständig neu geladen werden.

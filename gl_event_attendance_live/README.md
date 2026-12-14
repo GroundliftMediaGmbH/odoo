@@ -47,3 +47,7 @@ ersten Fehler ein Gedankenstrich statt einer falschen Null).
 Python-, JS- und XML-Syntax sowie Zähllogik wurden lokal geprüft. Eine echte
 Odoo-19-SH-Installation und der Asset-Build sind hier nicht ausführbar;
 Staging-Abnahme erforderlich.
+
+## 19.0.1.1.0 – Gästeliste / POS-Zuordnungen
+
+Benötigt `gl_event_guestlist` 19.0.1.4.0. Der Live-Zähler zählt bei zugeordneten Registrierungen den Empfangs- und Ticket-Check-in als dieselbe Person. Teilweise bezahlte Gruppen werden personengenau zusammengeführt. Bei einer eingecheckten Gästelistenperson ist ein noch offenes zugeordnetes Ticket kein fehlender Besucher. Die bestehende Wartelistenlogik bleibt unverändert. Polling, UI und Platzierung sind unverändert.

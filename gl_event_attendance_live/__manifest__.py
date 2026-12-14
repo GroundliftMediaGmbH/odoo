@@ -1,6 +1,6 @@
 {
     'name': 'Groundlift – Live-Anwesenheitszähler',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Marketing/Events',
     'summary': 'Live-Anzeige von anwesenden und fehlenden Teilnehmern inkl. Gästeliste',
     'author': 'Groundlift Media GmbH',

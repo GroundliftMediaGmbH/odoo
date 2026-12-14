@@ -46,3 +46,13 @@ Beim Modul-Update wird automatisch für bestehende Veranstaltungen die Summenzei
 ## Hinweise
 
 Die öffentliche Check-in-Seite ist nicht loginpflichtig, aber über einen Veranstaltungstoken geschützt. Wer den Link oder QR-Code besitzt, kann die Gästeliste sehen und Check-ins setzen.
+
+## 19.0.1.4.0 – Gästeliste / Abendkasse ohne Doppelzählung
+
+- Eine POS-Registrierung kann genau einem Gästelisteneintrag derselben Veranstaltung zugeordnet werden. Die Anzahl zugeordneter Registrierungen ist je Eintrag auf dessen Personenzahl begrenzt. Gratis- und Wartelisteneinträge sind von der Zuordnung ausgeschlossen. Bestehende Gästelistendaten, Empfangs-Check-in und POS-Belege bleiben unverändert erhalten.
+- Im Event-Tab Gästeliste zeigt `Bezahlt (Kasse)` die Anzahl der gültigen zugeordneten Registrierungen aus abgeschlossenen POS-Aufträgen. `Zugeordnet` ist eine optionale zusätzliche Spalte und umfasst auch zugeordnete offene Registrierungen. Die ursprüngliche Personenanzahl bleibt stehen.
+- Teilnehmer, Ticket-Summenzeile, globale und ticketbezogene Kapazität sowie das Künstlerportal verwenden nur noch Gästelisten-Restplätze zusätzlich zu Odoo-Registrierungen. Die Gastliste selbst zeigt weiterhin die ursprüngliche reservierte Personenzahl.
+- Der Live-Anwesenheitszähler benötigt gleichzeitig Version 19.0.1.1.0; die anonyme Abendkasse benötigt Version 19.0.1.1.0. Die Gästeliste hängt nun zusätzlich von Odoos Standardmodul `pos_event` ab.
+- Manuelle Zuordnung / Korrektur: Event → Teilnehmer → konkrete POS-Registrierung öffnen → Feld „Zugeordneter Gästelistenplatz“ wählen bzw. leeren. Dabei werden nur gültige, positive POS-Tickets derselben Veranstaltung und passende Gästelistenplätze akzeptiert. Einträge mit aktiven Zuordnungen können nicht gelöscht oder archiviert werden; zunächst Zuordnung lösen. Keine automatische Rückwärtszuordnung alter anonym verkaufter Tickets.
+- Rückerstattung: Odoo storniert die betroffenen POS-Registrierungen nach Standardlogik; stornierte bzw. archivierte Registrierungen werden nicht mehr abgezogen. Der ursprüngliche Gästelisteneintrag bleibt bestehen. Ein Empfangs-Check-in ist eine separate Information und wird durch die Rückerstattung nicht zurückgenommen.
+- Bestehende Alt-Doppelzählungen nur nach überprüfter manueller Zuordnung korrigieren. Namen anonymer Tickets enthalten keine zuverlässigen Identitätsinformationen.
