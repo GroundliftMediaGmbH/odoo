@@ -13,10 +13,11 @@ function draw(){const w=map.clientWidth,h=map.clientHeight,[cx,cy]=project(...ce
  // A heat spot is schematic, not an address or observed route. IP radius uses provider uncertainty where available.
  const size=Math.max(24,Math.min(2*Math.hypot(w,h),2*radiusKm*1000/metersPerPx));
  if(px+size<0||px-size>w||py+size<0||py-size>h)continue;
- const bubble=(diam,cls)=>{let d=document.createElement('div');d.className='bubble '+cls;Object.assign(d.style,{left:`${px}px`,top:`${py}px`,width:`${diam}px`,height:`${diam}px`});overlay.append(d);return d;};
+ const tooltip = c.label ? `${c.count} · ${c.label}` : String(c.count);
+ const bubble=(diam,cls)=>{let d=document.createElement('div');d.className='bubble '+cls;d.title=tooltip;Object.assign(d.style,{left:`${px}px`,top:`${py}px`,width:`${diam}px`,height:`${diam}px`});overlay.append(d);return d;};
  if(mode==='heat'){let d=bubble(size,'heat');d.style.setProperty('--strength',String(.35+.55*Math.sqrt(c.count/peak)));}
  else {if(kind!=='buyer')bubble(size,'uncertainty');bubble(Math.min(54,24+Math.sqrt(c.count)*3),'groups');}
- let label=document.createElement('div');label.className='bubble-label';Object.assign(label.style,{left:`${px}px`,top:`${py}px`});label.textContent=z>=10&&c.label?`${c.count} · ${c.label}`:String(c.count);overlay.append(label);
+ let label=document.createElement('div');label.className='bubble-label count-only';Object.assign(label.style,{left:`${px}px`,top:`${py}px`});label.textContent=String(c.count);label.title=tooltip;overlay.append(label);
  }}
 function schedule(){if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;draw();});}}
 function view(lat,lon,zoom){center=[lat,lon];z=Math.max(1,Math.min(14,zoom));schedule();}
@@ -33,7 +34,7 @@ async function load(fitAfter=false){
  $('legend').textContent=kind==='buyer'?'PLZ-Mittelpunkte, keine einzelnen Käuferpositionen. Entfernungen sind ungefähre Luftlinien.':kind==='origin'?'IP-Schätzungen: Kreisgröße orientiert sich am GeoIP-Radius, sofern verfügbar; sonst am Raster, nicht an der Ortungsgenauigkeit.':'Anreise-Raster: ca. 3 × 4,5 km bei Stegen. Kein Nachweis eines Staus oder fehlender Ticketinhaber.';
  try{
   const p=new URLSearchParams({kind,event_id:$('event').value,days:$('days').value,channels:['web','app'].filter(k=>$(k).checked).join(',')});
-  const r=await fetch('/groundlift/app/location-map/data?'+p,{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error();const j=await r.json();if(seq!==req)return;
+  const r=await fetch('/groundlift/app/location-map/data?'+p,{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(seq!==req)return;
   if(kind!=='origin'){
    const old=$('event').value,events=j.events||[]; $('event').replaceChildren(new Option(kind==='buyer'?'Alle Veranstaltungen':'Bitte auswählen',''),...events.map(e=>new Option(e.title,String(e.id))));
    if(events.some(e=>String(e.id)===old))$('event').value=old;
@@ -47,9 +48,10 @@ async function load(fitAfter=false){
   const total=cells.reduce((sum,c)=>sum+c.count,0);
   $('status').textContent=!j.enabled?'Auswertung deaktiviert.':cells.length?`${cells.length} sichtbare Gruppen · ${total} ${kind==='buyer'?'eindeutige Käufer':'Meldungen'} in diesen Gruppen`:`Keine sichtbaren Gruppen im gewählten Zeitraum (Mindestgröße: ${j.minimum??1}).`;
   if(j.message)$('detail').textContent=j.message;
+  if(kind==='buyer'&&j.diagnostics){const d=j.diagnostics; const refs=Object.entries(d.reference_countries||{}).map(([k,v])=>`${k}: ${v}`).join(', ')||'keine'; $('detail').textContent+=` · Diagnose: ${d.sale_lines} bestätigte Ticketpositionen insgesamt; ${d.selected_tickets??'nicht ausgewertet'} Tickets in Auswahl; PLZ-Referenz: ${refs}; ${d.missing_zip} ohne PLZ; ${d.unknown_zip} ohne Referenztreffer; ${d.inferred_de} mit angenommener DE-Zuordnung (Land fehlt); ${d.without_registration} ohne Registrierung; ${d.without_buyer} ohne Käufer.`;}
   if(kind==='buyer'&&total){const mean=Math.round(cells.reduce((sum,c)=>sum+c.count*c.distance_km,0)/total);$('detail').textContent+=' · Käufergewichtete mittlere Luftlinie der sichtbaren Gruppen: ca. '+mean+' km.';}
   if(fitAfter)view(48.08,11.13,10);else schedule();
- }catch(e){if(seq===req){cells=[];$('rows').replaceChildren();$('status').textContent='Daten konnten nicht geladen werden.';schedule();}}
+ }catch(e){if(seq===req){cells=[];$('rows').replaceChildren();$('status').textContent='Daten konnten nicht geladen werden. '+(e.message||'')+' Bitte Odoo.sh-Log prüfen.';schedule();}}
 }
 $('kind').onchange=()=>{cells=[];$('event').replaceChildren(new Option('Bitte auswählen',''));$('days').value=$('kind').value==='buyer'?'all':'30';schedule();load(true);};$('event').onchange=()=>load(true);$('days').onchange=()=>load(true);$('mode').onchange=schedule;$('web').onchange=$('app').onchange=()=>load(false);$('refresh').onclick=()=>load(false);new ResizeObserver(schedule).observe(map);load(true);setInterval(()=>{if(!document.hidden&&$('kind').value==='travel')load(false);},30000);
 })();

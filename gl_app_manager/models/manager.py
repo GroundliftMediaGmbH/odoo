@@ -25,17 +25,18 @@ class Content(models.Model):
     description=fields.Text(string='Beschreibung')
     image_url=fields.Char(string='Öffentliche Bild-URL')
     url=fields.Char(string='Öffentliche Ziel-/Stream-URL')
-    source=fields.Selection([('browser','Browser (YouTube/Vimeo/Website)'),('direct','Direktvideo (HLS/MP4)')],default='browser',required=True)
+    embed_url=fields.Char(string='Offizielle Player-/Embed-URL (optional)', help='Für freigegebene Senderplayer die offizielle HTTPS-Embed-URL eintragen, nicht den gesamten iframe-Code. Bei YouTube/Vimeo reicht meist die normale Video-URL.')
+    source=fields.Selection([('browser','In-App-Player (YouTube/Vimeo/Website)'),('direct','Direktvideo (HLS/MP4)')],default='browser',required=True)
     date_label=fields.Char(string='Anzeige Datum / Spielzeit')
     start=fields.Datetime(string='Beginn des Streams / Termins')
     end=fields.Datetime(string='Ende des Streams / Termins')
     publish_from=fields.Datetime(string='Sichtbar ab')
     publish_until=fields.Datetime(string='Sichtbar bis')
     published=fields.Boolean(default=False,string='Veröffentlicht')
-    @api.constrains('url','image_url','start','end','publish_from','publish_until','kind','source','published')
+    @api.constrains('url','embed_url','image_url','start','end','publish_from','publish_until','kind','source','published')
     def _validate_content(self):
         for r in self:
-            check_https(r.url);check_https(r.image_url)
+            check_https(r.url);check_https(r.image_url);check_https(r.embed_url)
             if r.start and r.end and r.end<=r.start: raise ValidationError(_('Ende muss nach Beginn liegen.'))
             if r.publish_from and r.publish_until and r.publish_until<=r.publish_from: raise ValidationError(_('Sichtbarkeit: Ende muss nach Beginn liegen.'))
             if r.published and r.kind in ('film','feature','live','video') and not r.url: raise ValidationError(_('Ziel-URL erforderlich.'))
@@ -43,7 +44,7 @@ class Content(models.Model):
     def _public_data(self):
         self.ensure_one()
         iso=lambda v: v.isoformat()+'Z' if v else ''
-        return {'id':f'odoo-{self.id}','title':self.name,'kind':self.kind,'category':self.category or '', 'description':self.description or '', 'image':self.image_url or '', 'url':self.url or '', 'source':self.source, 'date':self.date_label or '', 'start':iso(self.start), 'end':iso(self.end)}
+        return {'id':f'odoo-{self.id}','title':self.name,'kind':self.kind,'category':self.category or '', 'description':self.description or '', 'image':self.image_url or '', 'url':self.url or '', 'source':self.source, 'embed_url':self.embed_url or '', 'date':self.date_label or '', 'start':iso(self.start), 'end':iso(self.end)}
 
 class Settings(models.Model):
     _name='gl.app.settings'

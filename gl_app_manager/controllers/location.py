@@ -137,7 +137,7 @@ class LocationAPI(http.Controller):
         admin_only(); t=now(); c=cfg()
         if kind=='buyer':
             if not c or not c.buyer_origin_enabled:
-                return reply({'enabled':False,'cells':[],'events':[]})
+                return reply({'enabled':False,'cells':[],'events':[],'message':'Käufer-Einzugsgebiete sind deaktiviert. Bitte im App Manager unter Einstellungen aktivieren.'})
             try: period=None if days=='all' else max(1,min(365,int(days)))
             except (ValueError,TypeError): period=30
             try: eid=max(0,int(event_id or 0))
