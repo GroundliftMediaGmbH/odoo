@@ -191,3 +191,10 @@ Python- und JavaScript-Syntax, XML-Wohlgeformtheit, Manifest und ZIP werden loka
 - Vimeo-Sammlungen und Alben bleiben abspielbar, liefern aber keine Einzelvideo-Statistik. Einzelne Videos separat hinterlegen. Externe Wiedergabe außerhalb der Showcase-Seite wird nicht gemessen.
 - Staging-Test: Statistik erlauben, ein Einzelvideo mindestens 20 Sekunden abspielen, pausieren, vorspulen, erneut abspielen. Nach spätestens dem nächsten 10-Sekunden-Heartbeat die Statistik neu laden. Bei fehlenden Werten Browserkonsole und Netzwerk-Requests auf SDK-/Player-Blockaden sowie POST /analytics/collect prüfen.
 - Bei individuell angepassten Datenschutzhinweisen auch YouTube und die externen Player-SDKs berücksichtigen. Keine zusätzliche Odoo-Abhängigkeit.
+
+
+## 19.0.1.8.2 – Editierbares Datenschutz-Popup
+
+- Projekt → Ergebnis-Landingpage → Statistik → Datenschutz-Popup: Überschrift, mehrzeiliger Text, Datenschutzlink-Beschriftung und drei Buttons individuell bearbeiten.
+- Projekt → Konfiguration → Einstellungen → Groundlift Project Showcase – Standardtexte → Datenschutz-Popup (Nutzungsstatistik): globale Standardtexte. Leere Projektfelder erben globale Werte; leere globale Werte verwenden den bisherigen Modultext.
+- Nur Klartext, automatisch HTML-escaped. Der Link nutzt weiterhin die bestehende Datenschutz-URL. Die Einwilligung, ihre Gültigkeit, das Tracking und vorhandene Daten bleiben unverändert. Bei inhaltlichen Änderungen an der Datenverarbeitung die Einwilligungsanforderungen separat prüfen.

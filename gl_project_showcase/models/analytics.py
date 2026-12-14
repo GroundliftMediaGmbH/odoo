@@ -11,6 +11,13 @@ from odoo.exceptions import ValidationError
 class ShowcaseAnalyticsConfig(models.Model):
     _inherit = 'gl.project.showcase'
 
+    gl_text_analytics_title = fields.Char(string='Überschrift', help="Leer lassen = globaler Standard.")
+    gl_text_analytics_body = fields.Text(string='Datenschutztext', help="Leer lassen = globaler Standard.")
+    gl_text_analytics_privacy_link = fields.Char(string='Link zur Datenschutzerklärung', help="Leer lassen = globaler Standard.")
+    gl_text_analytics_accept = fields.Char(string='Button: Zustimmung', help="Leer lassen = globaler Standard.")
+    gl_text_analytics_decline = fields.Char(string='Button: Ablehnung / Widerruf', help="Leer lassen = globaler Standard.")
+    gl_text_analytics_settings = fields.Char(string='Button: Einstellungen', help="Leer lassen = globaler Standard.")
+
     analytics_enabled = fields.Boolean(string='Nutzungsstatistik aktivieren', default=False, copy=False)
     analytics_username = fields.Char(string='Statistik-Benutzername', copy=False)
     analytics_password_hash = fields.Char(copy=False, groups='base.group_user')

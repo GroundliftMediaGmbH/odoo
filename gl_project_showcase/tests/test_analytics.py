@@ -47,3 +47,33 @@ class TestShowcaseAnalytics(TransactionCase):
             (fields.Datetime.now()-timedelta(days=181),'retention'))
         self.event._gc_analytics_events()
         self.assertFalse(self.event.search([('event_key','=','retention')]))
+
+    def test_privacy_popup_defaults_and_project_overrides(self):
+        from ..models.texts import CONFIG_PREFIX, SHOWCASE_TEXTS
+        params = self.env['ir.config_parameter'].sudo()
+        keys = ('analytics_title', 'analytics_body', 'analytics_privacy_link',
+                'analytics_accept', 'analytics_decline', 'analytics_settings')
+        for key in keys:
+            params.set_param(CONFIG_PREFIX + key, False)
+            self.assertEqual(self.show.gl_get_texts()[key], SHOWCASE_TEXTS[key][1])
+            params.set_param(CONFIG_PREFIX + key, 'Global ' + key)
+            self.assertEqual(self.show.gl_get_texts()[key], 'Global ' + key)
+            self.show.write({'gl_text_' + key: 'Individuell ' + key})
+            self.assertEqual(self.show.gl_get_texts()[key], 'Individuell ' + key)
+            self.assertEqual(self.other.gl_get_texts()[key], 'Global ' + key)
+            self.show.write({'gl_text_' + key: False})
+            self.assertEqual(self.show.gl_get_texts()[key], 'Global ' + key)
+        self.show.gl_text_analytics_body = 'Absatz 1\n\nAbsatz 2 <script>'
+        self.assertEqual(self.show.gl_get_texts()['analytics_body'], 'Absatz 1\n\nAbsatz 2 <script>')
+        self.assertFalse(self.show.analytics_enabled)
+
+    def test_privacy_global_multiline_settings(self):
+        from ..models.texts import CONFIG_PREFIX
+        settings = self.env['res.config.settings'].create({
+            'gl_text_analytics_body': 'Globaler Text\n\nZweiter Absatz',
+        })
+        settings.set_values()
+        self.assertEqual(self.env['ir.config_parameter'].sudo().get_param(
+            CONFIG_PREFIX + 'analytics_body'), 'Globaler Text\n\nZweiter Absatz')
+        self.assertEqual(settings.get_values()['gl_text_analytics_body'], 'Globaler Text\n\nZweiter Absatz')
+        self.assertEqual(self.other.gl_get_texts()['analytics_body'], 'Globaler Text\n\nZweiter Absatz')

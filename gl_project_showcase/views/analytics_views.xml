@@ -14,6 +14,15 @@
                         <field name="analytics_password_set" readonly="1" string="Statistik-Passwort gesetzt"/>
                         <button name="action_analytics_credentials" type="object" string="Statistik-Zugang setzen / ändern" class="btn-primary"/>
                     </group>
+                    <group string="Datenschutz-Popup" name="analytics_privacy_texts">
+                        <div class="text-muted" colspan="2">Individuelle Texte für dieses Showcase. Leere Felder verwenden den globalen Standard aus den Projekteinstellungen.</div>
+                        <field name="gl_text_analytics_title" placeholder="Freiwillige Nutzungsstatistik"/>
+                        <field name="gl_text_analytics_body" placeholder="Mit deiner Zustimmung messen wir Seitenzeit, Video-Wiedergabe, Dateiansichten und Downloads sowie den ungefähr zugeordneten Ort über IP-Geolokalisierung. Die IP-Adresse wird nicht in den Statistikdaten gespeichert. Die Daten werden nach 180 Tagen gelöscht. Die Auswahl ändert nicht deinen Zugang zu den Inhalten."/>
+                        <field name="gl_text_analytics_privacy_link" placeholder="Datenschutzhinweise"/>
+                        <field name="gl_text_analytics_accept" placeholder="Statistik erlauben"/>
+                        <field name="gl_text_analytics_decline" placeholder="Ablehnen / widerrufen"/>
+                        <field name="gl_text_analytics_settings" placeholder="Statistik-Einstellungen"/>
+                    </group>
                     <div class="alert alert-info" role="alert">Die Statistik erfasst nach freiwilliger Einwilligung sichtbare Seitenzeit, Video-Wiedergabe, geöffnete Dateivorschauen und serverseitig ausgelieferte Downloads. Die Herkunft wird über Odoo GeoIP geschätzt. IP-Adressen werden nicht in den Nutzungsdaten gespeichert. Keine historischen Daten; automatische Löschung nach 180 Tagen. Der Statistik-Login ist unabhängig vom Showcase-Zugang.</div>
                 </page>
             </xpath>

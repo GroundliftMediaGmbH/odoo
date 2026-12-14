@@ -1,6 +1,6 @@
 {
     'name': 'Groundlift Project Showcase',
-    'version': '19.0.1.8.1',
+    'version': '19.0.1.8.2',
     'summary': 'Projektgebundene Kunden-Landingpages mit Vimeo, Dokumenten und Fotogalerie',
     'author': 'Groundlift',
     'website': 'https://www.groundlift.de',
