@@ -20,10 +20,40 @@ def paid_amount(txs,currency,allow_test=False):
     return sum((-abs(t.amount) if t.operation=='refund' else t.amount) for t in txs if t.state=='done' and t.operation!='validation' and t.currency_id==currency and (allow_test or t.is_live))
 
 
-def slot_open(event,slot,now):
-    if not event.active or event.kanban_state=='cancel' or event.is_multi_slots or not event.date_begin or not event.date_end or now<event.date_begin-timedelta(hours=2) or now>=event.date_end:
+SLOTS = {
+    'before': 'Vor der Veranstaltung',
+    'pause': 'Für die Pause',
+    'during': 'Jetzt / während der Veranstaltung',
+}
+
+
+def slot_end(event, slot, cfg):
+    """Last permitted instant is exclusive, including the final event boundary."""
+    if not (cfg and cfg.preorder_enabled and event.active and event.kanban_state!='cancel'
+            and not event.is_multi_slots and event.date_begin and event.date_end):
+        return None
+    if slot=='before':
+        return min(event.date_begin,event.date_end)
+    policy=event.gl_preorder_during or 'inherit'
+    during=policy=='allow' or (policy=='inherit' and cfg.preorder_during_enabled)
+    if slot=='pause' and event.gl_preorder_break:
+        return min(event.gl_preorder_break,event.date_end) if during else min(event.date_begin,event.date_end)
+    if slot=='during' and during:
+        return event.date_end
+    return None
+
+
+def slot_open(event,slot,now,cfg):
+    end=slot_end(event,slot,cfg)
+    if not end or now>=end or (event.gl_preorder_open_from and now<event.gl_preorder_open_from):
         return False
-    return now<event.date_begin if slot=='before' else bool(slot=='pause' and event.gl_preorder_break and now<event.gl_preorder_break)
+    # Orders placed months ahead may target entry or the planned intermission.
+    # Immediate collection is only offered while the event is actually running.
+    return slot!='during' or now>=event.date_begin
+
+
+def available_slots(event,now,cfg):
+    return [(key,label) for key,label in SLOTS.items() if slot_open(event,key,now,cfg)]
 
 
 class Settings(models.Model):
@@ -32,6 +62,7 @@ class Settings(models.Model):
     arrival_push_title=fields.Char(default='Navigation zu Groundlift',required=True)
     arrival_push_body=fields.Text(default='{title} – Anreise & Parken',required=True)
     preorder_enabled=fields.Boolean(default=False,string='Getränke-/Snack-Vorbestellung aktivieren')
+    preorder_during_enabled=fields.Boolean(default=True,string='Bestellungen während laufender Veranstaltungen',help='Standard für Events ohne abweichende Einstellung. Nur bis Veranstaltungsende.')
     preorder_push_enabled=fields.Boolean(default=False,string='Vorbestell-Push 2 Stunden vor Beginn')
     preorder_push_title=fields.Char(default='Getränk vorbestellen',required=True)
     preorder_push_body=fields.Text(default='Bestelle jetzt für {title}.',required=True)
@@ -62,12 +93,16 @@ class Event(models.Model):
     _inherit='event.event'
     gl_arrival_push_excluded=fields.Boolean(string='Keine Anreise-Erinnerung')
     gl_preorder_products=fields.Many2many('product.product','gl_event_preorder_product_rel','event_id','product_id',string='App-Vorbestellprodukte',domain="[('sale_ok','=',True),('type','=','consu')]")
+    gl_preorder_open_from=fields.Datetime(string='Vorbestellbar ab (optional)',help='Leer: unmittelbar nach der Ticketbuchung. Die 2-Stunden-Erinnerung bleibt davon unabhängig.')
+    gl_preorder_during=fields.Selection([('inherit','Globale Einstellung'),('allow','Erlauben'),('deny','Nicht erlauben')],default='inherit',required=True,string='Bestellungen während der Veranstaltung',help='Erlaubt neue Bestellungen ab Beginn bis Veranstaltungsende (auch für eine noch bevorstehende Pause). Bereits bezahlte Vorbestellungen bleiben gültig.')
     gl_preorder_break=fields.Datetime(string='Pause: Beginn',help='Optional. Bis zu diesem Zeitpunkt können Kunden für die Pause bestellen.')
     gl_preorder_break_prepare=fields.Datetime(string='Pause: Zubereitung ab',help='Optionaler früherer Zubereitungszeitpunkt. Ohne Angabe beginnt die Zubereitung zum Pausenbeginn.')
     gl_preorder_push_excluded=fields.Boolean(string='Keine Vorbestell-Erinnerung')
-    @api.constrains('gl_preorder_break','gl_preorder_break_prepare','date_begin','date_end')
+    @api.constrains('gl_preorder_break','gl_preorder_break_prepare','gl_preorder_open_from','date_begin','date_end')
     def _check_gl_preorder_break(self):
         for r in self:
+            if r.gl_preorder_open_from and r.date_end and r.gl_preorder_open_from>=r.date_end:
+                raise ValidationError('Der Bestellstart muss vor dem Veranstaltungsende liegen.')
             if r.gl_preorder_break and (not r.date_begin or not r.date_end or not r.date_begin<r.gl_preorder_break<r.date_end):
                 raise ValidationError('Die Pause muss zwischen Veranstaltungsbeginn und -ende liegen.')
             if r.gl_preorder_break_prepare and (not r.gl_preorder_break or not r.date_begin<=r.gl_preorder_break_prepare<=r.gl_preorder_break):
@@ -77,7 +112,7 @@ class Event(models.Model):
 class Order(models.Model):
     _inherit='sale.order'
     gl_preorder_event_id=fields.Many2one('event.event',index=True,copy=False,ondelete='restrict',readonly=True)
-    gl_preorder_slot=fields.Selection([('before','Vor der Veranstaltung'),('pause','Pause')],copy=False,readonly=True)
+    gl_preorder_slot=fields.Selection([('before','Vor der Veranstaltung'),('pause','Pause'),('during','Während der Veranstaltung')],copy=False,readonly=True)
     gl_preorder_number=fields.Char(copy=False,readonly=True,index=True)
     gl_preorder_ready=fields.Boolean(copy=False,readonly=True)
     gl_preorder_ready_at=fields.Datetime(copy=False,readonly=True)
@@ -99,7 +134,8 @@ class Order(models.Model):
         self.ensure_one(); now=now or fields.Datetime.now(); event=self.gl_preorder_event_id
         if not event or not event.active or event.kanban_state=='cancel' or not event.date_end or now>=event.date_end or not self._gl_preorder_paid():return False
         if self.gl_preorder_slot=='pause' and (not event.gl_preorder_break or now<(event.gl_preorder_break_prepare or event.gl_preorder_break)):return False
-        if self.gl_preorder_slot not in ('before','pause'):return False
+        if self.gl_preorder_slot=='during' and (not event.date_begin or now<event.date_begin):return False
+        if self.gl_preorder_slot not in SLOTS:return False
         return bool(self.env['event.registration'].sudo().search_count(ticket_domain(self.partner_id,event,checked=True),limit=1))
 
 
@@ -172,7 +208,7 @@ class VisitDelivery(models.Model):
             # No stale reminder: allow a 30-minute scheduler recovery window.
             if cfg.arrival_push_enabled and not event.gl_arrival_push_excluded and 9000<dt<=10800:
                 send(event,buyers,'arrival','arrival',cfg.arrival_push_title.replace('{title}',event.name),cfg.arrival_push_body.replace('{title}',event.name),{'category':'arrival','event_id':str(event.id)},dt)
-            if cfg.preorder_enabled and cfg.preorder_push_enabled and event.gl_preorder_products and not event.gl_preorder_push_excluded and 5400<dt<=7200:
+            if cfg.preorder_enabled and cfg.preorder_push_enabled and event.gl_preorder_products and available_slots(event,now,cfg) and not event.gl_preorder_push_excluded and 5400<dt<=7200:
                 send(event,buyers,'preorder','preorder',cfg.preorder_push_title.replace('{title}',event.name),cfg.preorder_push_body.replace('{title}',event.name),{'category':'preorder','event_id':str(event.id)},dt)
         if cfg.preorder_enabled and cfg.preorder_ready_push and remaining>0:
             orders=self.env['sale.order'].sudo().search([('gl_preorder_event_id','!=',False),('gl_preorder_ready','=',True),('gl_preorder_collected_at','=',False),('gl_preorder_ready_at','>=',now-timedelta(hours=6)),('gl_preorder_event_id.date_end','>',now),('state','=','sale')],order='gl_preorder_ready_at desc',limit=500)

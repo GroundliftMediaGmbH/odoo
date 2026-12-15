@@ -8,10 +8,10 @@ from odoo import http, fields, Command
 from odoo.http import request
 from odoo.exceptions import ValidationError
 from werkzeug.exceptions import Forbidden, NotFound, BadRequest
-from .location import NO_STORE, reply, local
+from .location import NO_STORE, reply, local, MAPS
 from .moments import hashed, HEX
 from .paywall import MediaPayment
-from ..models.preorder import settings, ticket_domain, slot_open
+from ..models.preorder import settings, ticket_domain, slot_open, slot_end, available_slots, SLOTS
 
 BASE='/groundlift/app/visit'
 API='/groundlift/app/v1/visit/device'
@@ -36,7 +36,8 @@ def own_order(oid):
     return o
 
 def html_page(title,body,refresh=False,embedded=False):
-    markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=1">'+('<meta http-equiv="refresh" content="15">' if refresh else '')+'</head><body><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>'
+    seconds=15 if refresh is True else int(refresh)
+    markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=1">'+('<meta http-equiv="refresh" content="'+str(seconds)+'">' if seconds else '')+'</head><body><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>'
     return request.make_response(markup,headers=NO_STORE+[('Content-Type','text/html; charset=utf-8'),('X-Frame-Options','SAMEORIGIN' if embedded else 'DENY'),('Content-Security-Policy',"default-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors "+("'self'" if embedded else "'none'"))])
 
 def csrf():return '<input type="hidden" name="csrf_token" value="'+esc(request.csrf_token())+'">'
@@ -58,7 +59,7 @@ def order_card(o,customer=True):
     is_paid=o._gl_preorder_paid()
     state='Abgeholt' if is_paid and o.gl_preorder_collected_at else 'Deine Bestellung ist abholbereit' if is_paid and o.gl_preorder_ready else 'Bezahlt' if is_paid else 'Storniert / keine gültige Zahlung' if o.state=='cancel' else 'Zahlung noch nicht bestätigt'
     lines=''.join('<li><strong>'+esc('%g'%l.product_uom_qty)+' ×</strong> '+esc(l.product_id.display_name)+'</li>' for l in o.order_line if not l.display_type and not l.is_downpayment)
-    slot='Vor der Veranstaltung' if o.gl_preorder_slot=='before' else 'Pause'
+    slot=SLOTS.get(o.gl_preorder_slot,'Abholung')
     return '<article><div class="number">'+esc(o.gl_preorder_number)+'</div><h2>'+esc(state)+'</h2><p>'+esc(o.gl_preorder_event_id.name)+' · '+esc(slot)+'</p><ul>'+lines+'</ul><p>'+money(o.amount_total,o.currency_id)+'</p>'+((link(BASE+'/order/'+str(o.id),'Bestellung öffnen')) if customer else '')+'</article>'
 
 class Visit(http.Controller):
@@ -105,18 +106,45 @@ class Visit(http.Controller):
             return request.redirect(BASE+'/events',code=303)
         return html_page('Konto verbinden','<p>Du bist als <strong>'+esc(request.env.user.name)+'</strong> angemeldet. Verbinde dieses Gerät für persönliche Anreise-, Vorbestell- und Abholhinweise. Die einzelnen Hinweise sind in der App abschaltbar.</p>'+form(BASE+'/connect','Gerät verbinden','<input type="hidden" name="code" value="'+esc(code)+'">')+link(BASE+'/events','Ohne Verbindung weiter'))
 
+    @http.route(BASE+'/availability',type='http',auth='public',methods=['GET'],sitemap=False,save_session=False)
+    def availability(self,**kw):
+        if request.env.user._is_public():return reply({'schema':1,'events':[]})
+        now=fields.Datetime.now(); c=cfg()
+        rows=[]
+        if c and c.preorder_enabled:
+            events=regs().mapped('event_id').filtered(lambda e:e.date_end and e.date_end>now)
+            for e in events:
+                if not products(e) or not available_slots(e,now,c):continue
+                # Latest deadline for any currently open ordering option.
+                until=max(slot_end(e,key,c) for key in SLOTS if slot_end(e,key,c))
+                rows.append({'id':e.id,'until':until.isoformat()+'Z'})
+        return reply({'schema':1,'events':rows})
+
+    @http.route(BASE+'/arrival',type='http',auth='public',methods=['GET'],sitemap=False)
+    def arrival(self,**kw):
+        c=cfg()
+        from ..models.location import DEFAULT_PARKING_NOTICE
+        notice=c._public_parking_notice() if c else DEFAULT_PARKING_NOTICE
+        body='<p>'+esc(notice)+'</p>'+link(MAPS,'Navigation starten')+'<h2>Alternative Parkmöglichkeiten</h2>'
+        for label,url in [('5 Minuten Fußweg','https://maps.app.goo.gl/F4ZzRPUjrym64dtC9'),('3 Minuten Fußweg','https://maps.app.goo.gl/DJyKkFLKyrcTKFp17'),('10 Minuten Fußweg','https://maps.app.goo.gl/N1LDHQees4AtmPzN9')]:
+            body+=link(url,label)
+        return html_page('Anreise & Parken',body+link(BASE+'/events','Zurück'))
+
     @http.route(BASE+'/events',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def my_events(self,q='',**kw):
-        now=fields.Datetime.now(); events=regs().mapped('event_id').filtered(lambda e:e.date_end and e.date_end>=now).sorted(lambda e:(e.date_begin,e.id))
+        now=fields.Datetime.now(); c=cfg(); events=regs().mapped('event_id').filtered(lambda e:e.date_end and e.date_end>now).sorted(lambda e:(e.date_begin,e.id))
         if q:events=events.filtered(lambda e:str(q).casefold() in e.name.casefold())
         body=''
         for e in events:
             body+='<article><h2>'+esc(e.name)+'</h2><p>'+esc(when(e))+'</p>'
             if regs(e).filtered(lambda r:r.sale_order_id and r.sale_status=='sold' and r.sale_order_line_id.price_total>0):body+=link('/groundlift/app/my-tickets?event_id='+str(e.id),'Meine Tickets')
-            if cfg() and cfg().preorder_enabled and (products(e) or request.env['sale.order'].sudo().search_count([('gl_preorder_event_id','=',e.id),('partner_id','=',require_customer().id)],limit=1)):
-                body+=link(BASE+'/event/'+str(e.id),'Getränke & Snacks / Bestellungen')
+            body+=link(BASE+'/arrival','Anfahrt')
+            if products(e) and available_slots(e,now,c):
+                body+=link(BASE+'/event/'+str(e.id),'Getränke/Snacks vorbestellen')
+            elif request.env['sale.order'].sudo().search_count([('gl_preorder_event_id','=',e.id),('partner_id','=',require_customer().id)],limit=1):
+                body+=link(BASE+'/event/'+str(e.id),'Meine Vorbestellungen')
             body+='</article>'
-        return html_page('Meine Events',(body or '<p>Keine kommenden Veranstaltungen mit bestätigten Tickets in diesem Kundenkonto.</p>')+link(BASE+'/orders','Meine Vorbestellungen'))
+        return html_page('Meine Events',(body or '<p>Keine kommenden Veranstaltungen mit bestätigten Tickets in diesem Kundenkonto.</p>')+link(BASE+'/orders','Meine Vorbestellungen'),refresh=60)
 
     @http.route(BASE+'/orders',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def my_orders(self,**kw):
@@ -129,7 +157,7 @@ class Visit(http.Controller):
         order_model=request.env['sale.order'].sudo().with_company(company); domain=[('gl_preorder_event_id','=',e.id),('partner_id','=',partner.id)]
         if request.httprequest.method=='POST':
             slot=kw.get('slot')
-            if not c or not c.preorder_enabled or not slot_open(e,slot,now):raise ValidationError('Vorbestellung für diesen Zeitpunkt nicht mehr möglich.')
+            if not c or not c.preorder_enabled or not slot_open(e,slot,now,c):raise ValidationError('Vorbestellung für diesen Zeitpunkt nicht mehr möglich.')
             allowed=products(e); quantities=[]
             for p in allowed:
                 raw=kw.get('p_'+str(p.id),'0')
@@ -137,6 +165,9 @@ class Visit(http.Controller):
                 if int(raw):quantities.append((p,int(raw)))
             if not quantities or sum(q for p,q in quantities)>40:raise ValidationError('Bitte 1–40 Produkte auswählen.')
             request.env.cr.execute('SELECT id FROM event_event WHERE id=%s FOR UPDATE',(e.id,))
+            e.invalidate_recordset(); c.invalidate_recordset()
+            if not regs(e) or not slot_open(e,slot,fields.Datetime.now(),c) or any(p not in products(e) for p,q in quantities):
+                raise ValidationError('Vorbestellung ist nicht mehr verfügbar. Bitte aktualisieren.')
             # Reuse exact unpaid quotation; block a second checkout while payment is pending.
             drafts=order_model.search(domain+[('gl_preorder_slot','=',slot),('state','in',['draft','sent'])])
             pending=drafts.filtered(lambda o:o.transaction_ids.filtered(lambda t:t.state in ('pending','authorized','done')))
@@ -156,12 +187,16 @@ class Visit(http.Controller):
         if existing:body+='<h2>Deine Bestellungen</h2>'+''.join(order_card(o) for o in existing)
         allowed=products(e)
         if c and c.preorder_enabled and allowed:
-            slots=[(key,label) for key,label in [('before','Vor der Veranstaltung'),('pause','Für die Pause')] if slot_open(e,key,now)]
+            slots=available_slots(e,now,c)
             if slots:
                 select='<label>Abholung <select name="slot">'+''.join('<option value="'+key+'">'+label+'</option>' for key,label in slots)+'</select></label>'
                 items=''.join('<label class="product"><span>'+esc(p.display_name)+'<small>'+money(product_price(p,company,partner),company.currency_id)+' inkl. MwSt.</small></span><input aria-label="Menge '+esc(p.display_name)+'" type="number" min="0" max="20" step="1" value="0" name="p_'+str(p.id)+'"></label>' for p in allowed)
                 body+='<h2>Getränke &amp; Snacks vorbestellen</h2>'+form(BASE+'/event/'+str(e.id),'Weiter zur Zahlung',select+items)
-            else:body+='<p>Vorbestellungen sind ab zwei Stunden vor Beginn und bis zum jeweiligen Abholzeitpunkt möglich.</p>'
+            else:
+                if e.date_end and now>=e.date_end:body+='<p>Die Veranstaltung ist beendet. Neue Bestellungen sind nicht mehr möglich.</p>'
+                elif e.gl_preorder_open_from and now<e.gl_preorder_open_from:body+='<p>Vorbestellbar ab '+esc(local(e.gl_preorder_open_from).strftime('%d.%m.%Y um %H:%M Uhr'))+'.</p>'
+                else:body+='<p>Für diese Veranstaltung sind momentan keine neuen Bestellungen möglich.</p>'
+        else:body+='<p>Für diese Veranstaltung sind momentan keine neuen Bestellungen möglich.</p>'
         return html_page(e.name,body+link(BASE+'/events','Meine Events'))
 
     @http.route(BASE+'/order/<int:oid>',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
@@ -169,7 +204,7 @@ class Visit(http.Controller):
         o=own_order(oid); paid=o._gl_preorder_paid(); body=order_card(o,False)
         if paid:
             body+='<p>Diese Bestellung wurde bereits abgeholt.</p>' if o.gl_preorder_collected_at else '<p>Bitte zeige diese Bestätigung mit deiner Abholnummer vor.</p>'
-        elif o.state in ('draft','sent') and slot_open(o.gl_preorder_event_id,o.gl_preorder_slot,fields.Datetime.now()):
+        elif o.state in ('draft','sent') and slot_open(o.gl_preorder_event_id,o.gl_preorder_slot,fields.Datetime.now(),cfg()):
             body+=link(o.get_portal_url(query_string='&allow_payment=yes'),'Zahlungsstatus / Zahlung')
         return html_page('Deine Bestellung',body+link(BASE+'/orders','Meine Vorbestellungen')+link(BASE+'/events','Meine Events'),refresh=not o.gl_preorder_collected_at and o.state!='cancel' and bool(o.gl_preorder_event_id.date_end and o.gl_preorder_event_id.date_end>fields.Datetime.now()))
 
@@ -216,8 +251,9 @@ class VisitPayment(MediaPayment):
         if order and order.gl_preorder_event_id:
             if request.env.user._is_public() or order.partner_id!=request.env.user.partner_id:raise Forbidden()
             event=owned_event(order.gl_preorder_event_id.id); c=cfg()
-            request.env.cr.execute('SELECT id FROM sale_order WHERE id=%s FOR NO KEY UPDATE',(order.id,));order.invalidate_recordset()
-            if not c or not c.preorder_enabled or not slot_open(event,order.gl_preorder_slot,fields.Datetime.now()) or order.state not in ('draft','sent') or order.is_expired or order.transaction_ids.filtered(lambda t:t.state in ('pending','authorized','done')):raise ValidationError('Vorbestellung ist nicht mehr zahlbar oder eine Zahlung läuft bereits.')
+            request.env.cr.execute('SELECT id FROM sale_order WHERE id=%s FOR NO KEY UPDATE',(order.id,));order.invalidate_recordset();event.invalidate_recordset()
+            if c:c.invalidate_recordset()
+            if not regs(event) or not c or not c.preorder_enabled or not slot_open(event,order.gl_preorder_slot,fields.Datetime.now(),c) or order.state not in ('draft','sent') or order.is_expired or order.transaction_ids.filtered(lambda t:t.state in ('pending','authorized','done')):raise ValidationError('Vorbestellung ist nicht mehr zahlbar oder eine Zahlung läuft bereits.')
             if not order.order_line.filtered(lambda l:not l.display_type) or any(l.product_id not in products(event) for l in order.order_line if not l.display_type):raise ValidationError('Die Produktauswahl wurde geändert.')
             try:amount=float(kwargs.get('amount'))
             except (TypeError,ValueError):raise ValidationError('Ungültiger Zahlungsbetrag.')
