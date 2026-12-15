@@ -48,7 +48,7 @@ class Content(models.Model):
     _order='sequence, id'
     name=fields.Char(required=True, string='Titel')
     sequence=fields.Integer(default=10)
-    kind=fields.Selection([('banner','Startseitenbanner / Werbeaktion'),('feature','Event hervorheben (Ticket-URL)'),('film','Filmhinweis'),('live','Kostenloser Livestream'),('video','Kostenloses Mediathekvideo')],required=True,default='banner')
+    kind=fields.Selection([('banner','Startseitenbanner / Werbeaktion'),('feature','Event hervorheben (Ticket-URL)'),('film','Filmhinweis'),('live','Livestream'),('video','Mediathekvideo')],required=True,default='banner')
     category=fields.Char(string='Kategorie')
     description=fields.Text(string='Beschreibung')
     image_url=fields.Char(string='Öffentliche Bild-URL')

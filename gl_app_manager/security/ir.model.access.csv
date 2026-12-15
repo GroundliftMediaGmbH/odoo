@@ -11,3 +11,4 @@ access_travel_event_manager,gl.app.travel.event manager,model_gl_app_travel_even
 access_travel_event_admin,gl.app.travel.event admin,model_gl_app_travel_event,base.group_system,1,1,1,1
 access_postcode_admin,gl.app.postcode.dataset admin,model_gl_app_postcode_dataset,base.group_system,1,1,1,1
 access_gl_moment_delivery_admin,gl.app.moment.delivery admin,model_gl_app_moment_delivery,base.group_system,1,0,0,0
+access_media_preview_admin,gl.app.media.preview admin,model_gl_app_media_preview,base.group_system,1,0,0,0
