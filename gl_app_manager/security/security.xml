@@ -1,1 +1,1 @@
-<odoo><record id="group_app_manager" model="res.groups"><field name="name">Groundlift App Manager</field></record></odoo>
+<odoo><record id="group_app_manager" model="res.groups"><field name="name">Groundlift App Manager</field></record><record id="group_app_kitchen" model="res.groups"><field name="name">Groundlift App – Zubereitung</field></record></odoo>

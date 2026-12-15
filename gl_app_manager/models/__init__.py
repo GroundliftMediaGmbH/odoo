@@ -11,3 +11,7 @@ from . import event_announcement
 from . import paywall
 
 from . import thumbnail
+
+from . import preorder
+
+from . import preorder_display

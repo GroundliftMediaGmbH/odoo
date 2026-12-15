@@ -174,7 +174,12 @@ class LocationAPI(http.Controller):
     def tickets(self, **kw):
         c=cfg()
         if not c or not c.tickets_enabled: raise NotFound()
-        regs=request.env['event.registration'].sudo().search(own_tickets()+[('event_id.date_end','>=',now()-timedelta(days=1))],limit=300,order='id desc')
+        domain=own_tickets()+[('event_id.date_end','>=',now()-timedelta(days=1))]
+        if kw.get('event_id'):
+            if not str(kw['event_id']).isdigit(): raise NotFound()
+            domain.append(('event_id','=',int(kw['event_id'])))
+        t=now()
+        regs=request.env['event.registration'].sudo().search(domain).sorted(lambda r:(bool(r.event_id.date_end and r.event_id.date_end<t),r.event_begin_date or r.event_id.date_begin or t,r.id))[:300]
         cards=[]; t=now()
         for r in regs:
             start=r.event_begin_date or r.event_id.date_begin
