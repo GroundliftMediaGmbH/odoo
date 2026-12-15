@@ -1,4 +1,5 @@
 import secrets
+from math import ceil
 from datetime import timedelta
 from html import escape
 from odoo import http, fields, Command
@@ -51,13 +52,13 @@ def form(r,action,label,auto=False):
 def page(r,body,seconds=0,auto=False):
     html=('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
           '<meta name="color-scheme" content="dark"><meta name="robots" content="noindex,nofollow"><title>Groundlift</title>'
-          '<link rel="stylesheet" href="/gl_app_manager/static/src/paywall.css?v=1"></head><body><main>'
+          '<link rel="stylesheet" href="/gl_app_manager/static/src/paywall.css?v=2"></head><body><main>'
           +body+f'</main><div id="gl-watch" data-seconds="{max(0,int(seconds))}" data-return="{BASE}{r.id}" data-auto="{int(auto)}"></div>'
-          '<script src="/gl_app_manager/static/src/paywall.js?v=1" defer></script></body></html>')
+          '<script src="/gl_app_manager/static/src/paywall.js?v=2" defer></script></body></html>')
     return request.make_response(html,headers=[(k,v) for k,v in NO_STORE if k!='Referrer-Policy']+[('Content-Type','text/html; charset=utf-8'),('Referrer-Policy','strict-origin-when-cross-origin'),('X-Frame-Options','DENY'),('Content-Security-Policy',"default-src 'self'; frame-src https://player.vimeo.com https://vimeo.com; style-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")])
 
-def player(url):
-    return '<iframe id="gl-player" title="Videoplayer" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="'+escape(url,quote=True)+'"></iframe>'
+def player(url, timed=False):
+    return '<iframe id="gl-player" title="Videoplayer" allow="autoplay; fullscreen; encrypted-media; picture-in-picture ' + ("'none'" if timed else "*") + '" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="'+escape(url,quote=True)+'"></iframe>'
 
 class Watch(http.Controller):
     @http.route(BASE+'<int:cid>',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
@@ -70,15 +71,17 @@ class Watch(http.Controller):
             offset=p.seconds if p and p.expires<=now and r.kind=='video' and kw.get('resume')=='1' else 0
             seconds=0
             deadlines=[d for d in (r.end,r.publish_until,order.gl_media_until if order.gl_media_mode=='once' else None) if d]
-            if deadlines: seconds=max(1,int((min(deadlines)-now).total_seconds()))
-            return page(r,player(vimeo_embed(r.embed_url or r.url,offset)),seconds)
+            if deadlines: seconds=max(1,ceil((min(deadlines)-now).total_seconds()))
+            return page(r,player(vimeo_embed(r.url,offset),timed=bool(seconds)),seconds)
         gross,currency=r._paywall_price()
         price=('{:,.2f}'.format(gross).replace(',','X').replace('.',',').replace('X','.'))+' '+('€' if currency.name=='EUR' else currency.name)
         buy=form(r,'buy','Jetzt kaufen – '+price)
         if r.preview_minutes and p and p.expires>now:
-            return page(r,player(vimeo_embed(r.preview_url))+title+'<p>Gratis-Vorschau · danach '+escape(price)+'</p>'+buy,max(1,int((p.expires-now).total_seconds())))
+            deadline=min([p.expires]+[d for d in (r.end,r.publish_until) if d])
+            return page(r,player(vimeo_embed(r.url),timed=True)+title+'<p>Gratis-Vorschau · noch <strong id="gl-remaining"></strong> · danach '+escape(price)+'</p>'+buy,max(1,ceil((deadline-now).total_seconds())))
         offer=title+'<p>Einmalig '+escape(price)+' inkl. MwSt.</p><p>'+('Dauerhaft ansehen, solange der Inhalt angeboten wird.' if r.paywall_mode=='forever' else 'Eine Wiedergabesitzung (bis zu 6 Stunden).')+'</p>'
-        if r.preview_minutes and not p: offer+=form(r,'preview',f'{r.preview_minutes} Minuten gratis reinschnuppern')
+        if r.preview_minutes and not p and kw.get('resume')!='1':
+            return page(r,offer+form(r,'preview',f'{r.preview_minutes} Minuten gratis reinschnuppern',True)+buy,auto=True)
         if p: offer+='<p>Die Gratis-Vorschau ist beendet.</p>'
         if kw.get('resume')=='1': offer+='<p>Die Zahlung ist noch nicht bestätigt. Bitte später erneut öffnen.</p>'
         return page(r,offer+buy)
@@ -86,7 +89,8 @@ class Watch(http.Controller):
     @http.route(BASE+'<int:cid>/preview',type='http',auth='user',website=True,methods=['POST'],sitemap=False)
     def start_preview(self,cid,**kw):
         r=media(cid); lock(r)
-        if not r.preview_minutes or not vimeo_embed(r.preview_url): raise Forbidden()
+        if not r.preview_minutes or not vimeo_embed(r.url): raise Forbidden()
+        if usable(r)[0]: return request.redirect(BASE+str(cid),code=303)
         if not preview(r):
             now=fields.Datetime.now(); seconds=r.preview_minutes*60
             end=min([now+timedelta(seconds=seconds)]+[d for d in (r.end,r.publish_until) if d])

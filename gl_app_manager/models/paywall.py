@@ -26,6 +26,41 @@ def vimeo_embed(value, offset=0):
     except (ValueError,TypeError): return ''
 
 
+def vimeo_url_error(value):
+    """Explain unsupported input without exposing private URLs or changing the allowlist."""
+    if vimeo_embed(value):
+        return ''
+    if not value or not value.strip():
+        return _('Keine URL eingetragen. Bitte die Vimeo-Video- oder Player-URL eintragen.')
+    if value.lstrip().startswith('<'):
+        return _('HTML-/iframe-Code erkannt. Bitte nur die HTTPS-Adresse aus dem src-Attribut eintragen.')
+    try:
+        u = urlsplit(value)
+        host = u.hostname or ''
+        port = u.port
+    except (ValueError, TypeError):
+        return _('Ungültige URL. Bitte eine vollständige HTTPS-Adresse aus Vimeo kopieren.')
+    if u.scheme != 'https' or not host or u.username or u.password or port not in (None, 443):
+        return _('Nur vollständige HTTPS-URLs ohne Zugangsdaten und ohne abweichenden Port sind zulässig.')
+    if host in ('youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtu.be', 'youtube-nocookie.com', 'www.youtube-nocookie.com'):
+        return _('YouTube ist nur für kostenlose Inhalte zugelassen. Für die Paywall bitte Vimeo verwenden.')
+    if host not in ('vimeo.com', 'www.vimeo.com', 'player.vimeo.com'):
+        return _('Dieser Anbieter wird für die Paywall nicht unterstützt. Bitte eine direkte Vimeo-Video- oder Event-Embed-URL verwenden.')
+    path = u.path.rstrip('/')
+    if re.match(r'^/(?:showcase|album)(?:/|$)', path):
+        return _('Vimeo-Showcase erkannt (Videosammlung). Die Paywall unterstützt keine Showcase- oder Playlist-URLs. Bitte ein einzelnes Video aus dem Showcase öffnen oder den offiziellen Live-Event-Player verwenden.')
+    if re.match(r'^/event(?:/|$)', path):
+        return _('Vimeo-Live-Event erkannt, aber kein unterstütztes Player-Format. In Vimeo den Event öffnen, Embed / Player only wählen und die src-Adresse aus dem iframe kopieren. Unterstütztes Format: https://vimeo.com/event/123456/embed.')
+    return _('Vimeo-URL erkannt, aber kein unterstützter Einzelvideo-Link. Beispiele: https://vimeo.com/123456 oder https://player.vimeo.com/video/123456. Bei nicht gelisteten Videos den von Vimeo bereitgestellten Hash beibehalten.')
+
+
+def paywall_url_errors(url, published):
+    """One effective source for all paid playback, including the timed preview."""
+    if (published or url) and not vimeo_embed(url):
+        return [_('Ziel-/Stream-URL: %s') % vimeo_url_error(url)]
+    return []
+
+
 def access_state(mode, started, session_match, expires, now):
     if mode=='forever': return 'full'
     if mode!='once': return 'used'
@@ -43,8 +78,8 @@ class Content(models.Model):
     paywall_product_id=fields.Many2one('product.product',string='Paywall: Odoo-Produkt',domain="[('sale_ok','=',True),('type','=','service')]",ondelete='restrict')
     paywall_company_id=fields.Many2one('res.company',string='Verkaufsgesellschaft',default=lambda self:self.env.company)
     paywall_mode=fields.Selection([('forever','Dauerhaft / beliebig oft'),('once','Eine Wiedergabesitzung (bis 6 Stunden)')],default='forever',required=True,string='Kaufberechtigung')
-    preview_minutes=fields.Integer(default=0,string='Gratis-Vorschau (Minuten)',help='0 = Zahlung vor Beginn. Vorschau benötigt einen separaten Vimeo-Clip bzw. separaten Vorschau-Stream.')
-    preview_url=fields.Char(string='Separate Vimeo-Vorschau-Embed-URL')
+    preview_minutes=fields.Integer(default=0,string='Gratis-Vorschau (Minuten)',help='0 = Zahlung vor Beginn. Ab 1 Minute läuft derselbe Vimeo-Player bis zum Ablauf der einmaligen Gratis-Zeit pro Kundenkonto. Auch Pausen zählen.')
+    preview_url=fields.Char(string='Alte Vorschau-URL (nicht mehr verwendet)', readonly=True, copy=False)
     paywall_currency_id=fields.Many2one('res.currency',related='paywall_company_id.currency_id')
     paywall_gross=fields.Monetary(string='Bruttopreis',compute='_compute_paywall_gross',currency_field='paywall_currency_id')
 
@@ -62,19 +97,17 @@ class Content(models.Model):
         total=taxes.compute_all(product.lst_price,currency=currency,quantity=1,product=product)['total_included']
         return currency.round(total),currency
 
-    @api.constrains('paywall_product_id','paywall_company_id','paywall_mode','preview_minutes','preview_url','url','embed_url','kind','source','published')
+    @api.constrains('paywall_product_id','paywall_company_id','paywall_mode','preview_minutes','url','embed_url','kind','source','published')
     def _validate_paywall(self):
         for r in self:
             if not r.paywall_product_id: continue
-            if r.kind not in ('live','video') or r.source!='browser': raise ValidationError(_('Paywall nur für eingebettete Medien.'))
+            if r.kind not in ('live','video') or r.source!='browser': raise ValidationError(_('Paywall nur für eingebettete Vimeo-Livestreams oder Vimeo-Mediathek-Videos. Bitte als Quelle In-App-Player wählen.'))
             if not r.paywall_company_id or not r.paywall_product_id.sale_ok or r.paywall_product_id.type!='service': raise ValidationError(_('Bitte ein verkaufbares Dienstleistungsprodukt und eine Gesellschaft wählen.'))
             if r.paywall_product_id.company_id and r.paywall_product_id.company_id!=r.paywall_company_id: raise ValidationError(_('Produkt und Verkaufsgesellschaft stimmen nicht überein.'))
             if r.preview_minutes<0 or r.preview_minutes>180: raise ValidationError(_('Vorschau: 0 bis 180 Minuten.'))
-            full=vimeo_embed(r.embed_url or r.url)
-            if (r.published or r.embed_url or r.url) and not full: raise ValidationError(_('Kostenpflichtige Wiedergabe nur über Vimeo. YouTube untersagt eine Paywall für eingebettete Videos. Bei Vimeo Live die offizielle Event-Embed-URL eintragen.'))
-            if r.preview_minutes and (r.published or r.preview_url):
-                preview=vimeo_embed(r.preview_url)
-                if not preview or (full and urlsplit(preview).path==urlsplit(full).path): raise ValidationError(_('Bitte eine separate, auf die Vorschau begrenzte Vimeo-Quelle angeben. Nicht die vollständige Video-/Stream-URL verwenden.'))
+            errors = paywall_url_errors(r.url, r.published)
+            if errors:
+                raise ValidationError(_('Paywall: Bitte folgende Videoquellen korrigieren:') + '\n\n' + '\n\n'.join(errors))
             if r._paywall_price()[0]<=0: raise ValidationError(_('Der Bruttopreis muss positiv sein.'))
 
     def action_publish_plan(self):

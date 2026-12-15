@@ -9,3 +9,5 @@ from . import moments
 from . import event_announcement
 
 from . import paywall
+
+from . import thumbnail

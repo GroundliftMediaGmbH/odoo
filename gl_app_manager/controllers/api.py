@@ -40,3 +40,25 @@ class GroundliftAPI(http.Controller):
         if model.search_count([('create_date','>',fields.Datetime.now()-timedelta(minutes=1))])>=120: return request.make_json_response({'ok':False},status=429)
         model.create({'action':action})
         return request.make_json_response({'ok':True})
+
+    @http.route('/groundlift/app/v1/thumbnail/<int:content_id>',type='http',auth='public',methods=['GET'],sitemap=False)
+    def thumbnail(self, content_id, **kw):
+        import base64
+        from io import BytesIO
+        from PIL import Image
+        from werkzeug.exceptions import NotFound
+        now=fields.Datetime.now()
+        content=request.env['gl.app.content'].sudo().with_context(bin_size=False).browse(content_id).exists()
+        if (not content or content.kind!='video' or not content.published or
+                (content.publish_from and content.publish_from>now) or
+                (content.publish_until and content.publish_until<=now) or not content.thumbnail_upload):
+            raise NotFound()
+        try:
+            data=base64.b64decode(content.thumbnail_upload,validate=True)
+            if len(data)>8*1024*1024: raise ValueError('size')
+            with Image.open(BytesIO(data)) as im:
+                if im.width*im.height>1280*1280: raise ValueError('size')
+                out=BytesIO(); im.convert('RGB').save(out,format='JPEG',quality=88)
+        except (ValueError,OSError,TypeError):
+            raise NotFound() from None
+        return request.make_response(out.getvalue(),headers=[('Content-Type','image/jpeg'),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff')])
