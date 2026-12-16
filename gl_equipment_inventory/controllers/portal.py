@@ -91,7 +91,7 @@ def render_shell(csrf, can_edit, can_test, can_manage, can_link_product=False):
   <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
   <meta name="referrer" content="no-referrer">
   <title>GROUNDLIFT | Inventar</title>
-  <link rel="stylesheet" href="/gl_equipment_inventory/static/src/app.css?v=19.0.1.0.6">
+  <link rel="stylesheet" href="/gl_equipment_inventory/static/src/app.css?v=19.0.1.0.7">
 </head>
 <body>
   <div id="app" data-csrf="{token}" data-edit="{edit}" data-test="{test}" data-manage="{manage}" data-link-product="{int(can_link_product)}">
@@ -100,7 +100,7 @@ def render_shell(csrf, can_edit, can_test, can_manage, can_link_product=False):
     <div id="notice" role="status" aria-live="polite"></div>
     <noscript>Bitte JavaScript aktivieren, um das Inventar zu verwenden.</noscript>
   </div>
-  <script src="/gl_equipment_inventory/static/src/app.js?v=19.0.1.0.6" defer></script>
+  <script src="/gl_equipment_inventory/static/src/app.js?v=19.0.1.0.7" defer></script>
 </body>
 </html>'''
 
