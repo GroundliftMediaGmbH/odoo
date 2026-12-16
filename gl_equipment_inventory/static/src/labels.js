@@ -22,7 +22,7 @@
         ]],
     ];
     const keys = groups.flatMap(g => g[1].map(f => f[0]));
-    let builtins, presets, name, timer, tail = Promise.resolve(), revision = 0, pending = false, busy = false, older = null, lastUrl = null;
+    let preview, builtins, presets, name, timer, tail = Promise.resolve(), revision = 0, pending = false, busy = false, older = null, lastUrl = null;
     async function api(action, data = {}) {
         const response = await fetch(endpoint, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({csrf_token:root.dataset.csrf,action,payload:JSON.stringify(data)})});
         let body;
@@ -43,6 +43,7 @@
             const field=$('f_'+key);
             if (field.value.trim()==='' || !Number.isFinite(Number(field.value)) || Number(field.value)<Number(field.min) || Number(field.value)>Number(field.max)) throw new Error('Bitte gültige Layoutwerte eingeben.');
             d[key]=Number(field.value);
+            if((key==='cols'||key==='rows')&&!Number.isInteger(d[key])) throw new Error('Spalten und Zeilen müssen ganzzahlig sein.');
         }
         return d;
     }
@@ -69,15 +70,9 @@
     }
     function draw() {
         let d;
-        try { d=readLayout(); } catch (_) { $('sheet').innerHTML=''; $('capacity').textContent='–'; $('range').textContent='–'; return; }
+        try { d=readLayout(); } catch (_) { preview.render(null); $('capacity').textContent='–'; $('range').textContent='–'; return; }
         const total=d.rows*d.cols;
-        let shapes='';
-        if(total<=200) for(let row=0; row<d.rows; row++) for(let col=0; col<d.cols; col++){
-            const x=d.left+col*d.pitch_x,y=d.top+row*d.pitch_y;
-            const fx=x+d.field_x+d.offset_x,fy=y+d.field_y+d.offset_y;
-            shapes+=`<rect x="${x}" y="${y}" width="${d.label_w}" height="${d.label_h}" rx=".25" fill="#e9edf0" stroke="#a4adb8" stroke-width=".28"/><rect x="${fx}" y="${fy}" width="${d.field_w}" height="${d.field_h}" fill="#b9e65a" fill-opacity=".72" stroke="#4c711a" stroke-width=".28"/>`;
-        }
-        $('sheet').innerHTML=shapes;
+        preview.render(d);
         $('capacity').textContent=total<=200?total+' Etiketten / Bogen':'Max. 200 Etiketten';
         const s=$('start').value,n=Number($('count').value);
         const ok=/^[0-9]{1,6}$/.test(s)&&Number.isInteger(n)&&n>=1&&n<=1000&&Number(s)+n-1<=999999&&total>0&&total<=200;
@@ -132,7 +127,7 @@
           <section><h2>1. Etikettenbogen einstellen</h2>
           <label for="preset">Vorlage / gespeichertes Preset</label><select id="preset"></select>
           <div class="layoutstatus"><strong id="layoutname">${esc(name)}</strong><small id="saved">Persönliches Layout geladen.</small></div>
-          ${groups.map(([title,fields])=>`<fieldset><legend>${title}</legend><div class="fields">${fields.map(([key,label,min,max,step])=>`<label class="field">${label}<input type="number" id="f_${key}" value="${esc(data.layout[key])}" min="${min}" max="${max}" step="${step||0.01}" required inputmode="decimal"></label>`).join('')}</div></fieldset>`).join('')}
+          ${groups.map(([title,fields])=>`<fieldset><legend>${title}</legend><div class="fields">${fields.map(([key,label,min,max,step])=>`<label class="field dim-field" data-dim="${key}">${label}<input type="number" id="f_${key}" value="${esc(data.layout[key])}" min="${min}" max="${max}" step="${step||0.01}" required inputmode="decimal"></label>`).join('')}</div></fieldset>`).join('')}
           <p class="muted">Rasterabstand = Abstand zwischen zwei Etikettenanfängen. Alle Maße in mm. Positive Korrektur verschiebt nur den Druck nach rechts bzw. unten.</p>
           <div class="actionrow"><button id="test">Testdruck mit Rahmen</button></div>
           <p class="muted">Test immer auf Normalpapier drucken und mit dem Etikettenbogen vergleichen. Startmaße bei Bedarf korrigieren. Testdruck verbraucht keine Nummern.</p>
@@ -146,10 +141,19 @@
             <p class="muted">Neue Nummern werden als Druckauftrag gespeichert. Für dieselben Nummern bitte „Wieder drucken“ verwenden. Es werden dabei keine Inventarobjekte angelegt.</p>
           </section>
         </div><aside>
-          <section class="preview"><h2>Bogenvorschau</h2><p id="capacity" class="muted"></p><svg id="sheet" viewBox="0 0 210 297" role="img" aria-label="A4 Etikettenraster"></svg><div class="legend"><span><i></i> Etikett</span><span><i class="green"></i> Druckfeld</span></div><small>Schematisch, nicht maßstabsgetreu am Bildschirm. Maßhaltiges PDF im Testdruck.</small></section>
+          <section class="preview"><div class="preview-head"><h2>Bogenvorschau</h2><small id="capacity"></small></div>
+          <div class="dim-status"><p id="dim-hint"></p><button id="dim-clear" type="button" hidden aria-label="Auswahl aufheben">×</button></div>
+          <svg id="sheet" viewBox="-16 -16 232 319" role="img" aria-label="A4 Etikettenraster mit anwählbaren Maßlinien"></svg>
+          <div id="sheet-dimensions" class="dim-chips" aria-label="Maße des Bogens"></div>
+          <h3 class="detail-title">Detail · erstes Etikett</h3>
+          <svg id="sheet-detail" viewBox="0 0 330 195" role="img" aria-label="Vergrößertes Druckfeld mit Maßlinien"></svg>
+          <div id="detail-dimensions" class="dim-chips" aria-label="Maße des Druckfelds"></div>
+          <div class="legend"><span><i></i> Etikett</span><span><i class="green"></i> Druckfeld</span><span><i class="dashed"></i> Sollposition</span></div>
+          <small>Schematische Vorschau; maßhaltiges PDF im Testdruck. Maßschaltflächen sind auch bei überlappenden Kanten und 0 mm eindeutig anwählbar.</small></section>
           <section><h2>PDF-Ausgabe</h2><p>Im Druckdialog:</p><ul><li>A4, Hochformat</li><li>100 % / tatsächliche Größe</li><li>Keine Anpassung an Seitenränder</li></ul><p class="muted">Der Browser meldet nicht, ob der Drucker tatsächlich gedruckt hat. Die Historie dokumentiert erzeugte PDFs.</p><div class="actionrow"><a id="pdf" class="button" target="_blank" rel="noopener" hidden>PDF öffnen</a><a id="download" class="button" hidden>PDF herunterladen</a></div><div id="notice" role="status" aria-live="polite"></div></section>
         </aside></div>
         <section><div class="historyhead"><h2>3. Druckhistorie</h2><button id="refresh">Aktualisieren</button></div><p class="muted">Druckaufträge dieser Firma. Wiederholungen verwenden das gespeicherte Original-PDF – unabhängig von der aktuellen Kalibrierung.</p><div class="tablewrap"><table><thead><tr><th>Nummern</th><th>Layout</th><th>Erzeugt am</th><th>Wiederholungen</th><th></th></tr></thead><tbody id="historyrows"></tbody></table></div><button id="older" hidden>Weitere Aufträge anzeigen</button></section>`;
+        preview=window.GLLabelPreview.mount(root);
         presetOptions(); draw(); renderHistory(data.history);
         for(const key of keys) $('f_'+key).addEventListener('input',()=>{draw();scheduleSave();});
         $('preset').addEventListener('change',()=>{

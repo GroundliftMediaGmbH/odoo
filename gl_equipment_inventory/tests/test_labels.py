@@ -23,6 +23,11 @@ class TestLabelPrint(HttpCase):
         response = self.url_open(self.url)
         self.assertEqual(response.status_code,200)
         self.assertIn('noindex',response.headers['X-Robots-Tag'])
+        scripts=html.fromstring(response.text).xpath('//script/@src')
+        preview=next(i for i,src in enumerate(scripts) if '/labels_preview.js?' in src)
+        main=next(i for i,src in enumerate(scripts) if '/labels.js?' in src)
+        self.assertLess(preview,main)
+        self.assertEqual(self.url_open(scripts[preview]).status_code,200)
         self.token=html.fromstring(response.text).get_element_by_id('labels').get('data-csrf')
         def call(action, payload=None, expected=200):
             r=self.url_open(self.url+'/api',data={'csrf_token':self.token,'action':action,'payload':json.dumps(payload or {})})
