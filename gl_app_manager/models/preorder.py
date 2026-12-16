@@ -3,6 +3,7 @@ from datetime import timedelta
 import requests
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
+from .preorder_bars import bar_menus, order_bar_name, ready_text
 
 
 def settings(env):
@@ -68,7 +69,7 @@ class Settings(models.Model):
     preorder_push_body=fields.Text(default='Bestelle jetzt für {title}.',required=True)
     preorder_ready_push=fields.Boolean(default=True,string='Abholbereit-Push aktivieren')
     preorder_ready_title=fields.Char(default='Deine Bestellung ist abholbereit',required=True)
-    preorder_ready_body=fields.Text(default='Bestellung {number} · {title}',required=True)
+    preorder_ready_body=fields.Text(default='Abholung: {bar} · Bestellung {number} · {title}',required=True)
 
     @api.constrains('arrival_push_title','arrival_push_body','preorder_push_title','preorder_push_body','preorder_ready_title','preorder_ready_body')
     def _check_visit_templates(self):
@@ -208,15 +209,16 @@ class VisitDelivery(models.Model):
             # No stale reminder: allow a 30-minute scheduler recovery window.
             if cfg.arrival_push_enabled and not event.gl_arrival_push_excluded and 9000<dt<=10800:
                 send(event,buyers,'arrival','arrival',cfg.arrival_push_title.replace('{title}',event.name),cfg.arrival_push_body.replace('{title}',event.name),{'category':'arrival','event_id':str(event.id)},dt)
-            if cfg.preorder_enabled and cfg.preorder_push_enabled and event.gl_preorder_products and available_slots(event,now,cfg) and not event.gl_preorder_push_excluded and 5400<dt<=7200:
+            if cfg.preorder_enabled and cfg.preorder_push_enabled and bar_menus(event) and available_slots(event,now,cfg) and not event.gl_preorder_push_excluded and 5400<dt<=7200:
                 send(event,buyers,'preorder','preorder',cfg.preorder_push_title.replace('{title}',event.name),cfg.preorder_push_body.replace('{title}',event.name),{'category':'preorder','event_id':str(event.id)},dt)
         if cfg.preorder_enabled and cfg.preorder_ready_push and remaining>0:
             orders=self.env['sale.order'].sudo().search([('gl_preorder_event_id','!=',False),('gl_preorder_ready','=',True),('gl_preorder_collected_at','=',False),('gl_preorder_ready_at','>=',now-timedelta(hours=6)),('gl_preorder_event_id.date_end','>',now),('state','=','sale')],order='gl_preorder_ready_at desc',limit=500)
             for o in orders:
                 if remaining<=0:break
-                if not o._gl_preorder_paid() or not o.gl_preorder_event_id.active or o.gl_preorder_event_id.kanban_state=='cancel':continue
-                event=o.gl_preorder_event_id; fmt=lambda s:s.replace('{title}',event.name).replace('{number}',o.gl_preorder_number)
-                send(event,[o.partner_id.id],f'ready-{o.id}','ready',fmt(cfg.preorder_ready_title),fmt(cfg.preorder_ready_body),{'category':'preorder_ready','event_id':str(event.id),'order_id':str(o.id)},max(0,(event.date_end-now).total_seconds()))
+                if not o._gl_preorder_preparable(now):continue
+                event=o.gl_preorder_event_id; bar=order_bar_name(o)
+                fmt=lambda s,append=False:ready_text(s,event.name,o.gl_preorder_number,bar,append)
+                send(event,[o.partner_id.id],f'ready-{o.id}','ready',fmt(cfg.preorder_ready_title),fmt(cfg.preorder_ready_body,True),{'category':'preorder_ready','event_id':str(event.id),'order_id':str(o.id)},max(0,(event.date_end-now).total_seconds()))
 
     @api.model
     def _purge_visit(self):

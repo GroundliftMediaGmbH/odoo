@@ -13,3 +13,9 @@ access_postcode_admin,gl.app.postcode.dataset admin,model_gl_app_postcode_datase
 access_gl_moment_delivery_admin,gl.app.moment.delivery admin,model_gl_app_moment_delivery,base.group_system,1,0,0,0
 access_media_preview_admin,gl.app.media.preview admin,model_gl_app_media_preview,base.group_system,1,0,0,0
 access_visit_delivery_admin,gl.app.visit.delivery admin,model_gl_app_visit_delivery,base.group_system,1,0,0,0
+access_preorder_bar_user,gl.app.preorder.bar user,model_gl_app_preorder_bar,base.group_user,1,0,0,0
+access_preorder_bar_manager,gl.app.preorder.bar manager,model_gl_app_preorder_bar,group_app_manager,1,1,1,0
+access_preorder_bar_admin,gl.app.preorder.bar admin,model_gl_app_preorder_bar,base.group_system,1,1,1,0
+access_preorder_menu_event,gl.app.preorder.menu event user,model_gl_app_preorder_menu,event.group_event_user,1,1,1,1
+access_preorder_menu_manager,gl.app.preorder.menu manager,model_gl_app_preorder_menu,group_app_manager,1,1,1,1
+access_preorder_menu_admin,gl.app.preorder.menu admin,model_gl_app_preorder_menu,base.group_system,1,1,1,1

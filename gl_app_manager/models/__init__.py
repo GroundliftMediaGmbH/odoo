@@ -12,6 +12,7 @@ from . import paywall
 
 from . import thumbnail
 
+from . import preorder_bars
 from . import preorder
 
 from . import preorder_display

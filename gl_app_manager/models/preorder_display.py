@@ -1,5 +1,4 @@
-"""Optional companion panel for the existing Groundlift Sudhaus display.
-The path and display ID match the gl_background_music integration in Production.
+"""Optional location-selectable companion panel for Odoo preparation displays.
 No enterprise private OWL imports, no POS order writes.
 """
 import logging
@@ -10,8 +9,8 @@ from .preorder import settings
 
 _logger=logging.getLogger(__name__)
 MARKER=b'gl_app_manager/static/src/preorder_display.js'
-ASSETS=(b'<link rel="stylesheet" href="/gl_app_manager/static/src/preorder_display.css?v=1"/>'
-        b'<script defer="defer" src="/gl_app_manager/static/src/preorder_display.js?v=1"></script>')
+ASSETS=(b'<link rel="stylesheet" href="/gl_app_manager/static/src/preorder_display.css?v=2"/>'
+        b'<script defer="defer" src="/gl_app_manager/static/src/preorder_display.js?v=2"></script>')
 
 class IrHttp(models.AbstractModel):
     _inherit='ir.http'
@@ -19,7 +18,7 @@ class IrHttp(models.AbstractModel):
     def _dispatch(cls,endpoint):
         response=super()._dispatch(endpoint)
         req=request.httprequest
-        if req.method!='GET' or req.path.rstrip('/')!='/pos_preparation_display/web' or req.args.get('display_id')!='1':return response
+        if req.method!='GET' or req.path.rstrip('/')!='/pos_preparation_display/web':return response
         try:
             if not request.session.uid or not any(request.env.user.has_group(g) for g in ('gl_app_manager.group_app_kitchen','gl_app_manager.group_app_manager','base.group_system')):return response
             c=settings(request.env)
