@@ -16,7 +16,8 @@ patch(OrderSummary.prototype, {
             !line.event_ticket_id && !line.event_registration_ids?.length &&
             !line.is_reward_line && !line.isTipLine() && !line.isGlobalDiscountLine() &&
             !line.refunded_orderline_id && !line.order_id.isRefund &&
-            !line.order_id.preset_id?.is_return && line.getQuantity() > 0 &&
+            !line.order_id.preset_id?.is_return && Number.isFinite(line.getQuantity()) &&
+            line.getQuantity() > 0 &&
             line.product_id?.tracking !== "serial";
     },
 
@@ -26,17 +27,47 @@ patch(OrderSummary.prototype, {
     },
 
     glTouchCanSupplyQuantity(line) {
-        // Only ordinary, fresh sale lines are eligible. Fiscalized or already
-        // saved positions must retain the full native cancellation dialogue.
+        // A numeric database ID or a nonzero savedQuantity is not a reason to
+        // ask for the same quantity again. Odoo's updateQuantityNumber handles
+        // saved quantities through its native cancellation/decrease lines.
+        // Leave complex products and preparation/kitchen lines to Odoo's
+        // original dialogs.
         const prep = line?.order_id?.last_order_preparation_change?.lines || {};
+        const saved = line?.uiState?.savedQuantity;
+        const decreaseUuid = line?.uiState?.decreaseLineUuid;
+        const decrease = decreaseUuid && line.order_id.lines.find((item) => item.uuid === decreaseUuid);
         return this.glTouchQuantityAllowed(line) &&
             !line.combo_line_ids?.length && !line.gift_code &&
             !line._e_wallet_program_id && !line.getEWalletGiftCardProgramType?.() &&
             line.product_id?.tracking === "none" &&
-            typeof line.id === "string" && line.uiState?.savedQuantity === 0 &&
-            !line.uiState?.decreaseLineUuid &&
+            Number.isFinite(saved) && saved >= 0 &&
+            (!decreaseUuid || (decrease && decrease.product_id === line.product_id &&
+                Number.isFinite(decrease.getQuantity()) && decrease.getQuantity() <= 0)) &&
             !Object.entries(prep).some(([key, value]) =>
                 key === line.uuid || value?.uuid === line.uuid);
+    },
+
+    glTouchQuantityPlan(line, action) {
+        const originalQuantity = line.getQuantity();
+        const decrease = line.order_id.lines.find(
+            (item) => item.uuid === line.uiState?.decreaseLineUuid
+        );
+        const offset = decrease?.getQuantity() || 0;
+        const effectiveQuantity = Math.max(0, originalQuantity + offset);
+        // Increasing the original line leaves any existing native cancellation
+        // line intact. When going below savedQuantity the native method expects
+        // the desired effective quantity instead of the original line quantity.
+        let quantity;
+        if (action === "plus") {
+            quantity = originalQuantity + 1;
+        } else if (action === "remove" || effectiveQuantity <= 1) {
+            quantity = 0;
+        } else if (originalQuantity - 1 >= line.uiState.savedQuantity) {
+            quantity = originalQuantity - 1;
+        } else {
+            quantity = effectiveQuantity - 1;
+        }
+        return { originalQuantity, offset, quantity };
     },
 
     async _showDecreaseQuantityPopup(...args) {
@@ -54,11 +85,13 @@ patch(OrderSummary.prototype, {
         }
         if (!this.glTouchCanSupplyQuantity(line) ||
             typeof this.updateQuantityNumber !== "function" ||
-            line.getQuantity() !== request.originalQuantity) {
+            line.getQuantity() !== request.originalQuantity ||
+            this.glTouchQuantityPlan(line, request.action).offset !== request.offset) {
             return super._showDecreaseQuantityPopup(...args);
         }
         // This is the same native method called after confirming NumberPopup.
         // Never disable disallowLineQuantityChange or call line.delete directly.
+        this.numberBuffer.reset();
         return await this.updateQuantityNumber(request.quantity);
     },
 
@@ -92,8 +125,8 @@ patch(OrderSummary.prototype, {
                 this.glTouchQuantityRequest = {
                     orderUuid: order.uuid,
                     lineUuid: target.uuid,
-                    originalQuantity: quantity,
-                    quantity: remove ? 0 : nextQuantity,
+                    action,
+                    ...this.glTouchQuantityPlan(target, action),
                 };
             }
             // Keep the entire native update chain (restaurant, loyalty,

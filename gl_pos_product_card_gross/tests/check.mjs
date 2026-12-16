@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const src = await readFile(new URL('../static/src/app/card_price.js', import.meta.url), 'utf8');
-const {cardPrice, isTicketProduct} = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
+const {cardPrice, isTicketProduct, ticketGrossUnit} = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 const currency = {round: n => Math.round((n + Number.EPSILON) * 100) / 100};
 const fiscalPosition = {rate: .07};
 const context = {currency, pricelist: false, fiscalPosition: false};
@@ -39,4 +39,17 @@ const combo = {isCombo:()=>true,getComboTaxDetails:()=>({total_included:9.99})};
 assert.deepEqual(cardPrice(combo,context), {amount:9.99,kind:'base'});
 const configurable = item(5); configurable.isConfigurable=()=>true;
 assert.deepEqual(cardPrice(configurable,context), {amount:5.95,kind:'base'});
+// The event popup now uses exactly the same function as event cards.
+assert.equal(ticketGrossUnit({product_id,price:20}, context),23.8);
+assert.equal(ticketGrossUnit({product_id,price:20}, {...context,fiscalPosition}),21.4);
+assert.equal(ticketGrossUnit({product_id,price:20}, {...context,pricelist:{factor:.8}}),19.04);
+assert.equal(ticketGrossUnit({product_id,price:0}, context),0);
+const alreadyGross = item(12,.07,true,true).product_variant_ids[0];
+assert.equal(ticketGrossUnit({product_id:alreadyGross,price:12},context),12);
+const tax7 = item(10,.07,false,true).product_variant_ids[0];
+assert.equal(ticketGrossUnit({product_id:tax7,price:20},context),21.4);
+const currencyProduct = item(10).product_variant_ids[0];
+currencyProduct.getTaxDetails = () => ({total_included:5,total_included_currency:11.90});
+assert.equal(ticketGrossUnit({product_id:currencyProduct,price:10},context),11.90);
+assert.throws(()=>ticketGrossUnit({product_id,price:undefined},context));
 console.log('PASS: display-logic cases (mocked Odoo APIs).');

@@ -1,6 +1,6 @@
 {
     'name': 'GROUNDLIFT POS – Bruttopreise und Ticketkarten',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.0.1',
     'category': 'Sales/Point of Sale',
     'summary': 'Brutto-Stueckpreise auf POS-Produktkarten und lesbare Veranstaltungstitel',
     'author': 'GROUNDLIFT',

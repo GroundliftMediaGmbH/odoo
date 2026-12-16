@@ -1,6 +1,41 @@
 # GROUNDLIFT POS – Touch-Mengensteuerung
 
-Odoo 19.0 / Odoo.sh · Version 19.0.1.0.2
+Odoo 19.0 / Odoo.sh · Version 19.0.1.0.3
+
+## Update 19.0.1.0.3 – Direktbedienung
+
+- Plus, Minus und Mülleimer geben bei gewöhnlichen, offenen Verkaufszeilen
+  die gewählte Menge an Odoos native Mengenfunktion weiter, auch wenn die
+  Zeilen-ID bereits numerisch ist oder Odoo eine gespeicherte Menge führt.
+  Das numerische Eingabefenster bleibt nur bei normalen Ziffernblockaktionen
+  bzw. besonderen Positionen bestehen. Keine Abschaltung der Odoo-Restriktion.
+- Bereits gespeicherte Mengen werden über Odoos eigene negative
+  Korrekturzeilen reduziert; der ursprüngliche Eintrag bleibt für die
+  Storno-Historie erhalten. Wiederholte Plus-/Minus-Aktionen berücksichtigen
+  die bestehende Korrekturzeile. Noch nicht gespeicherte Positionen lassen sich
+  direkt vollständig entfernen. Bereits an Vorbereitung/Küche übermittelte
+  Zeilen und Sonderpositionen behalten ihre bisherige native Behandlung.
+- Direkt unter dem Ziffernblock erscheint **Stornieren**. Es handelt sich
+  ausschließlich um die Stornierung der aktuell offenen Bestellung über
+  `pos.onDeleteOrder`, nicht um eine Erstattung bezahlter Bons. Die native
+  Rollenprüfung (kein Minimal-Kassierer), Bestätigung und Synchronisation
+  bleiben bestehen. Die bisherige Menüaktion bleibt als Alternative verfügbar.
+- Trinkgeld erscheint als erstes Element der Zahlungsarten im nativen
+  Zahlungsbildschirm (Desktop und Mobil). Die ursprüngliche Aktion, die
+  Anzeige des Trinkgeldbetrags und die Kassenkonfiguration bleiben erhalten;
+  keine Änderung an Trinkgeldberechnung oder Zahlungsabwicklung.
+- Deutsche Übersetzungen für die neuen Texte liegen in `i18n/de.po`.
+- Keine neuen Abhängigkeiten, Felder oder Datenmigrationen.
+
+**Lokale Tests:** `node tests/check.cjs` sowie optional
+`node tests/check.cjs /pfad/zu/odoo/addons/point_of_sale/static/src/app/screens/product_screen/order_summary/order_summary.js`.
+Der zweite Test prüft die Erweiterung mit der echten öffentlichen Odoo-19.0-
+Mengenlogik und simulierten POS-Datensätzen. Beide Tests wurden erfolgreich
+ausgeführt. XML-XPaths wurden gegen die Odoo-19.0-Vorlagen geprüft.
+Auf Staging mit tatsächlicher Fiskalisierung/TSE, gespeicherten Bestellungen,
+vorbereiteten Positionen und Zahlungen verifizieren; keine Live-Abnahme
+oder TSE-Zertifizierungsprüfung durchgeführt.
+
 
 ## Update 19.0.1.0.2 – Mengen-Dialog in fiskalisierten Kassen
 
@@ -31,8 +66,8 @@ Bei installiertem Modul: gesamten Ordner im bestehenden GitHub-Pfad überschreib
 - Es ist nicht erforderlich, die Position vorher zu markieren. Die Aktion setzt den normalen Mengenmodus, nicht Preis oder Rabatt.
 - Buttons sind 44 × 44 CSS-Pixel groß. Bei schmalen Kassenansichten können sie auf die nächste Zeile umbrechen.
 - Die Funktionen verwenden den normalen Odoo-Ziffernblock-Einstiegspunkt `OrderSummary.updateSelectedOrderline`; die Odoo-Preisberechnung wird nicht ersetzt. Andere Module können die Bearbeitung weiterhin einschränken.
-- Wenn Odoo die direkte Mengenänderung einschränkt, wird bei gewöhnlichen, ungespeicherten Positionen der bereits durch den Touch-Button gewählte Wert an die native Mengenfunktion geliefert. Bei gespeicherten oder speziellen Positionen gilt weiterhin der native Dialog. Bei Eventregistrierungen, Trinkgeld, Prämien-/Rabattzeilen, Retouren und Seriennummern sind Plus/Minus vorsorglich deaktiviert. Kombi-Unterzeilen werden über die Hauptposition bearbeitet. Löschen bleibt der nativen Odoo-Logik überlassen.
-- Keine Backend-Felder, keine Änderung an Steuern, Zahlungsarten, Kassenabrechnung oder Produktkarten.
+- Wenn Odoo die direkte Mengenänderung einschränkt, wird bei gewöhnlichen offenen Positionen (auch synchronisierten Entwürfen) die bereits gewählte Menge an die native Mengenfunktion geliefert. Bei vorbereiteten oder komplexen Sonderpositionen gilt weiterhin die native Behandlung. Bei Eventregistrierungen, Trinkgeld, Prämien-/Rabattzeilen, Retouren und Seriennummern sind Plus/Minus vorsorglich deaktiviert. Kombi-Unterzeilen werden über die Hauptposition bearbeitet. Löschen bleibt der nativen Odoo-Logik überlassen.
+- Keine Backend-Felder, keine Änderung an Steuern, Zahlungsarten, Zahlungslogik, Kassenabrechnung oder Produktkarten; die Position des Trinkgeldbuttons ist reine UI.
 
 ## Staging-Abnahmetest
 

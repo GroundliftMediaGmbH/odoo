@@ -40,11 +40,21 @@ function grossUnit(product, context, priceExtra = 0) {
 }
 
 function roundedGross(details, context) {
-    const gross = details?.total_included;
+    const gross = details?.total_included_currency ?? details?.total_included;
     if (!Number.isFinite(gross)) {
         throw new Error("Missing POS gross tax total");
     }
     return context.currency.round(gross);
+}
+
+// Shared by the event card and its native ticket-selection dialog. Match the
+// native pos_event price_extra and price-list computation; do not modify prices.
+export function ticketGrossUnit(ticket, context) {
+    if (!ticket?.product_id || !Number.isFinite(ticket.price) ||
+        !Number.isFinite(ticket.product_id.lst_price)) {
+        throw new Error("Missing event ticket price");
+    }
+    return grossUnit(ticket.product_id, context, ticket.price - ticket.product_id.lst_price);
 }
 
 export function cardPrice(product, context) {
@@ -54,12 +64,7 @@ export function cardPrice(product, context) {
         const tickets = (product.event_id.event_ticket_ids || []).filter(
             (ticket) => ticket.product_id?.service_tracking === "event"
         );
-        const prices = tickets.map((ticket) => {
-            if (!Number.isFinite(ticket.price) || !Number.isFinite(ticket.product_id.lst_price)) {
-                throw new Error("Missing event ticket price");
-            }
-            return grossUnit(ticket.product_id, context, ticket.price - ticket.product_id.lst_price);
-        });
+        const prices = tickets.map((ticket) => ticketGrossUnit(ticket, context));
         if (!prices.length) {
             return null;
         }
