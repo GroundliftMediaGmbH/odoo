@@ -9,7 +9,7 @@ from .preorder import settings
 
 _logger=logging.getLogger(__name__)
 MARKER=b'gl_app_manager/static/src/preorder_display.js'
-ASSETS=(b'<link rel="stylesheet" href="/gl_app_manager/static/src/preorder_display.css?v=2"/>'
+ASSETS=(b'<link rel="stylesheet" href="/gl_app_manager/static/src/preorder_display.css?v=3"/>'
         b'<script defer="defer" src="/gl_app_manager/static/src/preorder_display.js?v=2"></script>')
 
 class IrHttp(models.AbstractModel):
