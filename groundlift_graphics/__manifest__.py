@@ -1,7 +1,7 @@
 {
     "name": "Grafiken",
     "summary": "Veranstaltungsgrafiken und öffentliche Tagesanzeige für den Foyereingang",
-    "version": "19.0.1.10.0",
+    "version": "19.0.1.10.1",
     "category": "Marketing",
     "author": "GROUNDLIFT",
     "website": "https://groundlift.de",
