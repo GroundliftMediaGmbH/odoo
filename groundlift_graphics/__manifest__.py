@@ -1,7 +1,7 @@
 {
     "name": "Grafiken",
-    "summary": "Erstellt Kino-Veranstaltungsplakate direkt aus Odoo-Events",
-    "version": "19.0.1.9.1",
+    "summary": "Veranstaltungsgrafiken und öffentliche Tagesanzeige für den Foyereingang",
+    "version": "19.0.1.10.0",
     "category": "Marketing",
     "author": "GROUNDLIFT",
     "website": "https://groundlift.de",

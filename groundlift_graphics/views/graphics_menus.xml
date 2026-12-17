@@ -2,6 +2,12 @@
 <odoo>
     <menuitem id="menu_graphics_root" name="Grafiken" sequence="62" web_icon="groundlift_graphics,static/description/icon.png" groups="base.group_user"/>
     <menuitem id="menu_graphics_posters" name="Veranstaltungsplakate" parent="menu_graphics_root" action="action_graphics_poster" sequence="10" groups="base.group_user"/>
+    <record id="action_graphics_foyer" model="ir.actions.act_url">
+        <field name="name">Foyer Eingang</field>
+        <field name="url">/foyer</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="menu_graphics_foyer" name="Foyer Eingang" parent="menu_graphics_root" action="action_graphics_foyer" sequence="20" groups="base.group_user"/>
     <menuitem id="menu_graphics_configuration" name="Konfiguration" parent="menu_graphics_root" sequence="90" groups="base.group_system"/>
     <menuitem id="menu_graphics_templates" name="Grafikvorlagen" parent="menu_graphics_configuration" action="action_graphics_template" sequence="10" groups="base.group_system"/>
 </odoo>

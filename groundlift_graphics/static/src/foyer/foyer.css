@@ -1,0 +1,121 @@
+* { box-sizing: border-box; }
+html, body, #stage, .screen { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body {
+    background: #02030c;
+    color: #fff;
+    font-family: Rubik, "Helvetica Neue", Arial, sans-serif;
+    cursor: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-font-smoothing: antialiased;
+}
+.screen {
+    position: relative;
+    background: radial-gradient(ellipse at 68% 32%, #094270 0%, transparent 64%),
+                linear-gradient(160deg, #00002b, #001e42 60%, #030617);
+}
+h1, dl, dd { margin: 0; }
+.poster { display: block; object-fit: contain; background: #000; }
+
+/* Use the original Foyer logo on its transparent 2160 × 3840 template. */
+.brand {
+    width: 100%;
+    background: url("../img/templates/foyer/Foyer_Logo.png") no-repeat 50.4624% 5.1891%;
+    background-size: 334.3653% auto;
+}
+.brand::before { content: ""; display: block; padding-top: 33.5914%; }
+#welcome { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+#welcome .brand { width: min(65vw, 66vh); }
+#welcome h1 {
+    text-align: center;
+    font-size: min(5.2vw, 5vh);
+    line-height: 1.15;
+    font-weight: 400;
+    letter-spacing: .01em;
+}
+#welcome h1::before {
+    content: "";
+    display: block;
+    margin: min(6vw, 5.5vh) auto min(5vw, 4.5vh);
+    width: min(12vw, 11vh);
+    height: max(2px, .42vh);
+    background: #dc232d;
+}
+.art, .shade, .art img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.art { overflow: hidden; }
+.art img { object-fit: contain; object-position: 50% 30%; }
+.art .blur { object-fit: cover; transform: scale(1.16); filter: blur(3vh) brightness(.53); }
+.shade {
+    background: linear-gradient(180deg, #02071691 0%, transparent 28%, #03061126 40%, #020617b3 68%, #030614fa 100%),
+                linear-gradient(58deg, #030718a6 0%, transparent 62%);
+}
+.event .brand { position: absolute; left: 5.6%; top: 6%; width: min(17vw, 27vh); }
+.sold {
+    position: absolute;
+    right: 0;
+    top: 6%;
+    padding: .48em 1.32em .48em 1.55em;
+    background: #d6222d;
+    clip-path: polygon(6% 0, 100% 0, 100% 100%, 0 100%);
+    font-size: min(3.1vw, 4.8vh);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: .04em;
+}
+.details {
+    position: absolute;
+    left: 5.6%;
+    right: 5.6%;
+    bottom: 6.7%;
+    text-shadow: 0 .04em .42em #0009;
+}
+.date, dt {
+    color: #f0cf91;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .11em;
+}
+.date { font-size: min(2.2vw, 2.8vh); line-height: 1.25; }
+.category:not(:empty)::after {
+    content: "";
+    display: inline-block;
+    height: .85em;
+    width: .12em;
+    margin: 0 .8em;
+    background: #ef3941;
+    vertical-align: -.025em;
+}
+.heading {
+    margin: 1.8vh 0 3.8vh;
+    font-size: min(6.6vw, 8.6vh);
+    line-height: 1.04;
+    max-height: 30vh;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+.heading h1 { font-size: 1em; font-weight: 750; letter-spacing: -.025em; }
+.subtitle:not(:empty) { font-size: .64em; line-height: 1.12; margin-top: .18em; }
+dl { display: flex; align-items: stretch; }
+dl div { min-width: 0; }
+dl div + div {
+    border-left: max(1px, .15vh) solid #ffffff73;
+    padding-left: 3.5vw;
+    margin-left: 3.5vw;
+}
+dt { font-size: min(1.9vw, 2.25vh); line-height: 1.2; margin-bottom: .28em; }
+dd { font-size: min(4vw, 5.7vh); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.start { white-space: nowrap; }
+
+@media (orientation: portrait) {
+    .art img:not(.blur) { height: 68%; object-position: 50% 54%; }
+    .shade { background: linear-gradient(#0207189c, transparent 22%, transparent 37%, #030619c7 62%, #030614 100%); }
+    .event .brand { width: 29vw; }
+    .sold { font-size: 4.3vw; }
+    .details { bottom: 8%; }
+    .date { font-size: 3.3vw; line-height: 1.55; }
+    .heading { font-size: 9.5vw; max-height: 31vh; }
+    dt { font-size: 3.3vw; }
+    dd { font-size: 6vw; }
+    dl div + div { padding-left: 5vw; margin-left: 5vw; }
+}
