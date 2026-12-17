@@ -1,6 +1,7 @@
 import hashlib
 import json
 import math
+from math import ceil
 import re
 from datetime import timedelta
 from zoneinfo import ZoneInfo
@@ -174,24 +175,26 @@ class LocationAPI(http.Controller):
     def tickets(self, **kw):
         c=cfg()
         if not c or not c.tickets_enabled: raise NotFound()
-        domain=own_tickets()+[('event_id.date_end','>=',now()-timedelta(days=1))]
+        t=now()
+        domain=own_tickets()+[('event_id.date_end','>',t)]
         if kw.get('event_id'):
             if not str(kw['event_id']).isdigit(): raise NotFound()
             domain.append(('event_id','=',int(kw['event_id'])))
-        t=now()
-        regs=request.env['event.registration'].sudo().search(domain).sorted(lambda r:(bool(r.event_id.date_end and r.event_id.date_end<t),r.event_begin_date or r.event_id.date_begin or t,r.id))[:300]
+        regs=request.env['event.registration'].sudo().search(domain).sorted(lambda r:(r.event_begin_date or r.event_id.date_begin or t,r.id))[:300]
         cards=[]; t=now()
+        regs=regs.filtered(lambda r:r.event_id.date_end and r.event_id.date_end>t)
         for r in regs:
             start=r.event_begin_date or r.event_id.date_begin
             cards.append({'id':r.id,'title':r.event_id.name,'attendee':r.name or '', 'date':local(start).strftime('%d.%m.%Y · %H:%M Uhr') if start else '', 'today':bool(start and local(start).date()==local(t).date()),'used':r.state=='done','qr':bool(r.barcode)})
-        html=request.render('gl_app_manager.my_tickets_page',{'cards':cards,'maps_url':MAPS,'parking_notice':c._public_parking_notice()},lazy=False)
+        refresh_seconds=min([60]+[max(1,ceil((r.event_id.date_end-t).total_seconds())) for r in regs])
+        html=request.render('gl_app_manager.my_tickets_page',{'cards':cards,'refresh_seconds':refresh_seconds,'maps_url':MAPS,'parking_notice':c._public_parking_notice()},lazy=False)
         return request.make_response(html, headers=NO_STORE+[('Content-Type','text/html; charset=utf-8')])
 
     @http.route('/groundlift/app/my-tickets/qr/<int:registration_id>',type='http',auth='user',methods=['GET'],sitemap=False)
     def qr(self, registration_id, **kw):
         c=cfg()
         if not c or not c.tickets_enabled: raise NotFound()
-        r=request.env['event.registration'].sudo().search(own_tickets()+[('id','=',registration_id),('event_id.date_end','>=',now()-timedelta(days=1))],limit=1)
+        r=request.env['event.registration'].sudo().search(own_tickets()+[('id','=',registration_id),('event_id.date_end','>',now())],limit=1)
         if not r or not r.barcode or r.state=='done': raise NotFound()
         png=request.env['ir.actions.report'].sudo().barcode('QR',r.barcode,width=300,height=300,quiet=True)
         return request.make_response(png, headers=NO_STORE+[('Content-Type','image/png')])
