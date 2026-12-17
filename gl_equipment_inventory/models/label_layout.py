@@ -31,6 +31,17 @@ LIMITS = dict(cols=(1, 25), rows=(1, 50), left=(0, 210), top=(0, 297),
               bar_h=(3, 100), font_h=(1.5, 12))
 EPS = 1e-6
 
+def row_positions(d):
+    """Top edges of all rows in mm; null or absent overrides inherit pitch_y."""
+    gaps = d.get('row_gaps') or []
+    positions = [d['top']]
+    for i in range(d['rows'] - 1):
+        gap = gaps[i] if i < len(gaps) else None
+        pitch = d['pitch_y'] if gap is None else d['label_h'] + gap
+        positions.append(positions[-1] + pitch)
+    return positions
+
+
 def validate(layout):
     if not isinstance(layout, dict):
         raise ValueError('Ungültiges Etikettenlayout.')
@@ -48,17 +59,40 @@ def validate(layout):
             n = int(n)
         result[key] = n
     d = result
+    # Old saved layouts do not contain row_gaps; maintain their original geometry.
+    # An explicit null in the list inherits the standard pitch, 0 is an actual gap.
+    if 'row_gaps' in layout:
+        supplied = layout['row_gaps']
+        if not isinstance(supplied, list) or len(supplied) != d['rows'] - 1:
+            raise ValueError('Bitte für jeden Zeilenzwischenraum genau einen Abstand übergeben.')
+        gaps = []
+        for i, gap in enumerate(supplied):
+            if gap is None:
+                gaps.append(None)
+                continue
+            try:
+                if isinstance(gap, bool):
+                    raise ValueError()
+                value = float(gap)
+            except (ValueError, TypeError, OverflowError):
+                raise ValueError('Ungültiger Abstand zwischen Zeile %d und %d.' % (i + 1, i + 2))
+            if not math.isfinite(value) or not 0 <= value <= A4_H:
+                raise ValueError('Abstand zwischen Zeile %d und %d muss zwischen 0 und 297 mm liegen.' % (i + 1, i + 2))
+            gaps.append(value)
+        d['row_gaps'] = gaps
     if d['cols'] * d['rows'] > 200:
         raise ValueError('Maximal 200 Etiketten je Bogen.')
-    if (d['cols'] > 1 and d['pitch_x'] + EPS < d['label_w']) or (d['rows'] > 1 and d['pitch_y'] + EPS < d['label_h']):
+    inherits = any(gap is None for gap in d.get('row_gaps', [None] * (d['rows'] - 1)))
+    if (d['cols'] > 1 and d['pitch_x'] + EPS < d['label_w']) or (inherits and d['pitch_y'] + EPS < d['label_h']):
         raise ValueError('Etiketten dürfen sich nicht überlappen (Rasterabstand).')
-    if d['left'] + (d['cols']-1)*d['pitch_x'] + d['label_w'] > A4_W + EPS or d['top'] + (d['rows']-1)*d['pitch_y'] + d['label_h'] > A4_H + EPS:
+    last_row = row_positions(d)[-1]
+    if d['left'] + (d['cols']-1)*d['pitch_x'] + d['label_w'] > A4_W + EPS or last_row + d['label_h'] > A4_H + EPS:
         raise ValueError('Das Etikettenraster liegt nicht vollständig auf A4.')
     if d['field_x'] + d['field_w'] > d['label_w'] + EPS or d['field_y'] + d['field_h'] > d['label_h'] + EPS:
         raise ValueError('Der Druckbereich muss innerhalb des Etiketts liegen.')
     x = d['left']+d['field_x']+d['offset_x']
     y = d['top']+d['field_y']+d['offset_y']
-    if x < -EPS or y < -EPS or x+(d['cols']-1)*d['pitch_x']+d['field_w'] > A4_W+EPS or y+(d['rows']-1)*d['pitch_y']+d['field_h'] > A4_H+EPS:
+    if x < -EPS or y < -EPS or x+(d['cols']-1)*d['pitch_x']+d['field_w'] > A4_W+EPS or last_row+d['field_y']+d['offset_y']+d['field_h'] > A4_H+EPS:
         raise ValueError('Der korrigierte Druckbereich liegt außerhalb von A4.')
     # 68 Code-128 modules + two mandatory 10-module quiet zones.
     if d['field_w'] - 2*d['inset'] < 88*0.19-EPS:
@@ -80,7 +114,7 @@ def numbers(start, count):
 def field_rect(d, slot):
     row, col = divmod(slot, d['cols'])
     return (d['left'] + col*d['pitch_x'] + d['field_x'] + d['offset_x'],
-            d['top'] + row*d['pitch_y'] + d['field_y'] + d['offset_y'],
+            row_positions(d)[row] + d['field_y'] + d['offset_y'],
             d['field_w'], d['field_h'])
 
 def make_pdf(layout, start, count, test=False):

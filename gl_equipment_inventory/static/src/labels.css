@@ -59,3 +59,12 @@ ul{padding-left:20px;margin-top:8px}.error{color:var(--red)}.success{color:var(-
 .preview svg .dim-guide{stroke:var(--dimension-ink);stroke-width:1;stroke-dasharray:3 2;vector-effect:non-scaling-stroke;opacity:0}
 .preview svg .dim-active .dim-guide{opacity:1}
 @media(min-width:851px){.preview .dim-status{position:sticky;top:0;z-index:2}}
+
+/* Each row gap has its own field, hit area and right-hand dimension line. */
+.row-gap-explanation{font-size:13px;margin:2px 0 7px}
+#row-gap-standard{margin-bottom:7px}
+.row-gap-reset{font-size:12px;min-height:32px;margin-top:8px;padding:5px 9px}
+#row-gap-fields input::placeholder{color:#a8b2bf;opacity:1}
+.row-gap-chips{border-top:1px solid var(--line);padding-top:7px}
+.preview svg .default-gap-guide{fill:transparent;stroke:none;pointer-events:none}
+.preview svg .dim-active .default-gap-guide{fill:var(--dimension);fill-opacity:.55;stroke:var(--dimension-ink);stroke-width:1;vector-effect:non-scaling-stroke}

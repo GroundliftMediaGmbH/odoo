@@ -7,7 +7,7 @@
         left: ['Linker Rand','Von der linken A4-Kante bis zum ersten Etikett.','Rand links'],
         top: ['Oberer Rand','Von der oberen A4-Kante bis zum ersten Etikett.','Rand oben'],
         pitch_x: ['Raster horizontal','Von Etikettenanfang zu Etikettenanfang, nicht nur der Zwischenraum.','Raster X'],
-        pitch_y: ['Raster vertikal','Von Zeilenanfang zu Zeilenanfang, nicht nur der Zwischenraum.','Raster Y'],
+        pitch_y: ['Standardraster vertikal','Von Zeilenanfang zu Zeilenanfang. Gilt nur für Zwischenräume ohne individuellen Wert.','Standardraster Y'],
         label_w: ['Etikettenbreite','Gesamte Breite eines Etiketts, einschließlich Laminierung.','Breite Etikett'],
         label_h: ['Etikettenhöhe','Gesamte Höhe eines Etiketts, einschließlich Laminierung.','Höhe Etikett'],
         field_x: ['Abstand Druckfeld von links','Vom linken Etikettenrand zur Sollposition des Druckfelds.','Feld X'],
@@ -22,6 +22,22 @@
     };
     const sheetKeys = ['cols','rows','left','top','pitch_x','pitch_y','label_w','label_h'];
     const detailKeys = ['field_x','field_y','field_w','field_h','inset','bar_h','font_h','offset_x','offset_y'];
+    const rowGapKey = i => 'row_gap_'+i;
+    const rowGapIndex = key => /^row_gap_(?:[0-9]|[1-4][0-9])$/.test(key||'') ? Number(key.slice(8)) : -1;
+    const isRowGap = key => rowGapIndex(key)>=0;
+    const override = (d,i) => d.row_gaps?.[i] ?? null;
+    const effectiveGap = (d,i) => override(d,i) ?? (d.pitch_y-d.label_h);
+    function rowPositions(d) {
+        const ys=[d.top];
+        for(let i=0;i<d.rows-1;i++)ys.push(ys[i]+(override(d,i)===null?d.pitch_y:d.label_h+override(d,i)));
+        return ys;
+    }
+    function metaFor(key) {
+        if(!isRowGap(key))return meta[key];
+        const i=rowGapIndex(key),range=(i+1)+'–'+(i+2);
+        return ['Abstand Zeile '+range,'Freier Abstand zwischen Unterkante der oberen und Oberkante der folgenden Etikettenzeile.','Z '+range];
+    }
+    const valueFor = (d,key) => isRowGap(key)?effectiveGap(d,rowGapIndex(key)):d[key];
     const number = n => Number(n.toFixed(5));
     const point = n => number(n);
     const fmt = (key,n) => n.toLocaleString('de-DE',{maximumFractionDigits:2}) + (key==='cols'||key==='rows'?'':' mm');
@@ -49,17 +65,24 @@
     function sheetSvg(d) {
         let back=rect(0,0,210,297,'paper'), labels='', fields='', edges='', spaces='', nominal='';
         const right=d.left+(d.cols-1)*d.pitch_x+d.label_w;
-        const bottom=d.top+(d.rows-1)*d.pitch_y+d.label_h;
+        const ys=rowPositions(d),bottom=ys[ys.length-1]+d.label_h;
+        let rowMeasures='',defaultGuides='';
+        for(let i=0;i<ys.length-1;i++){
+            const start=ys[i]+d.label_h,end=ys[i+1],key=rowGapKey(i);
+            if(end>start)spaces+=hitRect(key,d.left,start,right-d.left,end-start,'gap-area');
+            rowMeasures+=dimension(key,212,start,212,end,'y');
+            // Show which gaps still follow the standard; do not steal their hit targets.
+            if(override(d,i)===null&&end>start)defaultGuides+=group('pitch_y',rect(d.left,start,right-d.left,end-start,'default-gap-guide'));
+        }
         back+=hitRect('left',0,d.top,d.left,Math.max(0,Math.min(bottom,297)-d.top),'margin-area');
         back+=hitRect('top',0,0,210,d.top,'margin-area');
         for(let r=0;r<d.rows;r++) for(let c=0;c<d.cols;c++){
-            const x=d.left+c*d.pitch_x,y=d.top+r*d.pitch_y;
+            const x=d.left+c*d.pitch_x,y=ys[r];
             const fx=x+d.field_x+d.offset_x,fy=y+d.field_y+d.offset_y;
             labels+=hitRect('label_h',x,y,d.label_w,d.label_h,'label-area');
             // Show both geometrical edges; the detail diagram disambiguates overlapping ones.
             edges+=edge('label_w',x,y+d.label_h,x+d.label_w,y+d.label_h)+edge('label_h',x,y,x,y+d.label_h);
             if(c<d.cols-1&&d.pitch_x>d.label_w) spaces+=hitRect('pitch_x',x+d.label_w,y,d.pitch_x-d.label_w,d.label_h,'gap-area');
-            if(r<d.rows-1&&d.pitch_y>d.label_h) spaces+=hitRect('pitch_y',x,y+d.label_h,d.label_w,d.pitch_y-d.label_h,'gap-area');
             fields+=hitRect('field_w',fx,fy,d.field_w,d.field_h,'field-area');
             if(d.offset_x||d.offset_y) nominal+=rect(x+d.field_x,y+d.field_y,d.field_w,d.field_h,'nominal-area');
             edges+=edge('field_w',fx,fy,fx+d.field_w,fy)+edge('field_w',fx,fy+d.field_h,fx+d.field_w,fy+d.field_h)+edge('field_h',fx+d.field_w,fy,fx+d.field_w,fy+d.field_h);
@@ -70,8 +93,9 @@
         const marginY=dimension('top',-2,0,-2,d.top,'y');
         // If a second column/row does not exist, the pitch remains a setting but is not applied.
         const px=d.cols>1?dimension('pitch_x',d.left,-2,d.left+d.pitch_x,-2,'x'):'';
-        const py=d.rows>1?dimension('pitch_y',-2,d.top,-2,d.top+d.pitch_y,'y'):'';
-        return back+'<g class="sheet-contents">'+labels+spaces+nominal+fields+edges+'</g>'+colBracket+rowBracket+marginX+marginY+px+py;
+        const firstStandard=ys.findIndex((_,i)=>i<d.rows-1&&override(d,i)===null);
+        const py=firstStandard>=0?dimension('pitch_y',-2,ys[firstStandard],-2,ys[firstStandard+1],'y'):'';
+        return back+'<g class="sheet-contents">'+labels+spaces+defaultGuides+nominal+fields+edges+'</g>'+colBracket+rowBracket+marginX+marginY+px+py+rowMeasures;
     }
     function detailSvg(d) {
         // First label in local coordinates; cropped below the print zone to magnify it.
@@ -139,7 +163,7 @@
         return out;
     }
     function chipMarkup(keys) {
-        return keys.map(k=>'<button type="button" class="dim-chip" data-dim="'+k+'" title="'+meta[k][0]+'" aria-pressed="false"><span>'+meta[k][2]+'</span><b data-dim-value="'+k+'">–</b></button>').join('');
+        return keys.map(k=>'<button type="button" class="dim-chip" data-dim="'+k+'" title="'+metaFor(k)[0]+'" aria-pressed="false"><span>'+metaFor(k)[2]+'</span><b data-dim-value="'+k+'">–</b></button>').join('');
     }
     function mount(root) {
         const sheet=root.querySelector('#sheet'), detail=root.querySelector('#sheet-detail');
@@ -147,6 +171,8 @@
         const aside=root.querySelector('.columns>aside');
         root.querySelector('#sheet-dimensions').innerHTML=chipMarkup(sheetKeys);
         root.querySelector('#detail-dimensions').innerHTML=chipMarkup(detailKeys);
+        const gapChips=root.querySelector('#row-gap-dimensions');
+        let renderedGapCount=-1;
         let hover=null,focused=null,pinned=null,layout=null;
         const keyOf=el=>el&&el.closest?el.closest('[data-dim]')?.dataset.dim||null:null;
         function apply() {
@@ -156,15 +182,17 @@
                 el.classList.toggle('dim-active',on);
                 if(el.classList.contains('dim-chip'))el.setAttribute('aria-pressed',String(on));
             });
-            if(active&&meta[active]){
-                const value=layout?fmt(active,layout[active]):'–';
-                hint.textContent=meta[active][0]+' · '+value+' — '+meta[active][1];
+            const info=metaFor(active);
+            if(active&&info){
+                const value=layout?fmt(active,valueFor(layout,active)):'–';
+                const inherited=layout&&isRowGap(active)&&override(layout,rowGapIndex(active))===null?' (Standard)':'';
+                hint.textContent=info[0]+' · '+value+inherited+' — '+info[1];
             }else hint.textContent='Mit der Maus über ein Feld, eine Kante, eine Fläche oder eine Maßlinie fahren. Antippen fixiert die Auswahl.';
             clear.hidden=!pinned;
         }
         function bringDiagramIntoView(key) {
             if(!key||!aside||global.innerWidth<=850)return;
-            const target=sheetKeys.includes(key)?sheet:detail;
+            const target=(sheetKeys.includes(key)||isRowGap(key))?sheet:detail;
             const r=target.getBoundingClientRect(),box=aside.getBoundingClientRect();
             const top=box.top+Math.min(90,hint.parentElement.getBoundingClientRect().height+4);
             if(r.bottom>box.bottom-8)aside.scrollTop+=r.bottom-box.bottom+8;
@@ -172,11 +200,23 @@
         }
         function render(d) {
             layout=d;
+            if(d){
+                const count=Math.max(0,d.rows-1);
+                if(gapChips&&renderedGapCount!==count){
+                    renderedGapCount=count;
+                    gapChips.innerHTML=chipMarkup(Array.from({length:count},(_,i)=>rowGapKey(i)));
+                    gapChips.hidden=count===0;
+                }
+                const exists=key=>!isRowGap(key)||rowGapIndex(key)<count;
+                if(!exists(hover))hover=null;
+                if(!exists(focused))focused=null;
+                if(!exists(pinned))pinned=null;
+            }
             const valid=d&&Number.isInteger(d.cols)&&Number.isInteger(d.rows)&&d.rows*d.cols<=200;
             sheet.innerHTML=valid?sheetSvg(d):'';
             detail.innerHTML=valid?detailSvg(d):'';
             root.querySelectorAll('[data-dim-value]').forEach(el=>{
-                el.textContent=d?fmt(el.dataset.dimValue,d[el.dataset.dimValue]):'–';
+                el.textContent=d?fmt(el.dataset.dimValue,valueFor(d,el.dataset.dimValue)):'–';
             });
             // Keep selection when the geometry is rebuilt after typing a value.
             apply();
@@ -199,14 +239,14 @@
             if(!k)return;
             pinned=k;apply();
             if(e.target.closest('.preview')){
-                const field=root.querySelector('#f_'+k), bounds=field.getBoundingClientRect();
+                const field=root.querySelector('#f_'+k);if(!field)return;const bounds=field.getBoundingClientRect();
                 if(bounds.top<0||bounds.bottom>global.innerHeight)field.scrollIntoView({block:'center',behavior:'smooth'});
             }
         });
         root.addEventListener('keydown',e=>{if(e.key==='Escape'){pinned=null;hover=null;focused=null;apply();}});
         return {render};
     }
-    const api={mount,sheetSvg,detailSvg,meta,fmt,sheetKeys,detailKeys};
+    const api={mount,sheetSvg,detailSvg,meta,fmt,sheetKeys,detailKeys,rowPositions,effectiveGap,rowGapKey,metaFor};
     if(typeof module!=='undefined'&&module.exports)module.exports=api;
     else global.GLLabelPreview=api;
 })(typeof window!=='undefined'?window:globalThis);

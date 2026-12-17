@@ -8,7 +8,7 @@
         ['Bogen & Raster', [
             ['cols','Spalten',1,25,1], ['rows','Zeilen',1,50,1],
             ['left','Linker Rand (mm)',0,210], ['top','Oberer Rand (mm)',0,297],
-            ['pitch_x','Raster horizontal (mm)',1,210], ['pitch_y','Raster vertikal (mm)',1,297],
+            ['pitch_x','Raster horizontal (mm)',1,210], ['pitch_y','Standardraster vertikal (mm)',1,297],
             ['label_w','Etikettenbreite (mm)',1,210], ['label_h','Etikettenhöhe (mm)',1,297],
         ]],
         ['Bedruckbares Schriftfeld', [
@@ -22,6 +22,7 @@
         ]],
     ];
     const keys = groups.flatMap(g => g[1].map(f => f[0]));
+    let renderedGapCount=-1;
     let preview, builtins, presets, name, timer, tail = Promise.resolve(), revision = 0, pending = false, busy = false, older = null, lastUrl = null;
     async function api(action, data = {}) {
         const response = await fetch(endpoint, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({csrf_token:root.dataset.csrf,action,payload:JSON.stringify(data)})});
@@ -37,6 +38,29 @@
     function writeState(message, error=false) {
         $('saved').textContent=message; $('saved').className=error?'error':'muted';
     }
+    // Empty values inherit the common pitch, while an entered 0 is an intentional zero gap.
+    function syncRowGapInputs(savedLayout=null) {
+        const rowField=$('f_rows'), rows=Number(rowField.value);
+        if(!rowField.value||!Number.isInteger(rows)||rows<1||rows>50)return;
+        const count=rows-1,container=$('row-gap-fields');
+        if(savedLayout!==null||renderedGapCount!==count){
+            const existing=savedLayout!==null
+                ? (savedLayout.row_gaps||[])
+                : Array.from(container.querySelectorAll('input'),input=>input.value);
+            container.innerHTML=Array.from({length:count},(_,i)=>
+                `<label class="field dim-field" data-dim="row_gap_${i}">Zeile ${i+1} → ${i+2} (mm)<input type="number" step="0.01" min="0" max="297" id="f_row_gap_${i}" value="${esc(existing[i]??'')}" inputmode="decimal" aria-describedby="row-gap-standard"></label>`
+            ).join('');
+            renderedGapCount=count;
+        }
+        $('row-gap-section').hidden=count===0;
+        const pitch=$('f_pitch_y').value, height=$('f_label_h').value;
+        const gap=pitch!==''&&height!==''?Number(pitch)-Number(height):NaN;
+        const pretty=Number.isFinite(gap)?gap.toLocaleString('de-DE',{maximumFractionDigits:2}):'–';
+        $('row-gap-standard').textContent='Standardabstand: '+pretty+' mm (Raster vertikal minus Etikettenhöhe). Leere Felder folgen diesem Wert.';
+        for(const input of container.querySelectorAll('input')){
+            input.placeholder=pretty;
+        }
+    }
     function readLayout() {
         const d={};
         for (const key of keys) {
@@ -45,6 +69,15 @@
             d[key]=Number(field.value);
             if((key==='cols'||key==='rows')&&!Number.isInteger(d[key])) throw new Error('Spalten und Zeilen müssen ganzzahlig sein.');
         }
+        d.row_gaps=Array.from({length:d.rows-1},(_,i)=>{
+            const field=$('f_row_gap_'+i);
+            if(!field||field.validity.badInput)throw new Error('Bitte gültige Zeilenabstände eingeben.');
+            const raw=field.value.trim();
+            if(raw==='')return null;
+            const n=Number(raw);
+            if(!Number.isFinite(n)||n<0||n>297)throw new Error('Abstand Zeile '+(i+1)+'–'+(i+2)+': 0–297 mm eingeben.');
+            return n;
+        });
         return d;
     }
     function snapshot() { return {layout:readLayout(), name}; }
@@ -52,7 +85,7 @@
         name=newName || 'Individuelles Layout';
         for(const key of keys) $('f_'+key).value=d[key];
         $('layoutname').textContent=name;
-        draw(); scheduleSave();
+        syncRowGapInputs(d); draw(); scheduleSave();
     }
     function scheduleSave() {
         pending=true;
@@ -121,13 +154,17 @@
     }
     function mount(data) {
         builtins=data.builtins; presets=data.presets; name=data.name||'Individuelles Layout';
+        const gapSection=`<fieldset id="row-gap-section"><legend>Individuelle Zeilenabstände</legend>
+          <p class="muted row-gap-explanation">Abstand von der Unterkante einer Zeile zur Oberkante der nächsten. Jeden Zwischenraum einzeln in Millimetern einstellen.</p>
+          <small id="row-gap-standard"></small><div class="fields" id="row-gap-fields"></div>
+          <button type="button" class="row-gap-reset" id="row-gap-reset">Alle auf Standard zurücksetzen</button></fieldset>`;
         root.innerHTML=`
         <div class="pagehead"><div><h1>Barcode-Druck</h1><p class="muted">${esc(data.company)} · A4 · Code 128 · sechs Ziffern</p></div><a href="/gl-inventar">Inventar</a></div>
         <div class="columns"><div class="leftcol">
           <section><h2>1. Etikettenbogen einstellen</h2>
           <label for="preset">Vorlage / gespeichertes Preset</label><select id="preset"></select>
           <div class="layoutstatus"><strong id="layoutname">${esc(name)}</strong><small id="saved">Persönliches Layout geladen.</small></div>
-          ${groups.map(([title,fields])=>`<fieldset><legend>${title}</legend><div class="fields">${fields.map(([key,label,min,max,step])=>`<label class="field dim-field" data-dim="${key}">${label}<input type="number" id="f_${key}" value="${esc(data.layout[key])}" min="${min}" max="${max}" step="${step||0.01}" required inputmode="decimal"></label>`).join('')}</div></fieldset>`).join('')}
+          ${groups.map(([title,fields])=>`<fieldset><legend>${title}</legend><div class="fields">${fields.map(([key,label,min,max,step])=>`<label class="field dim-field" data-dim="${key}">${label}<input type="number" id="f_${key}" value="${esc(data.layout[key])}" min="${min}" max="${max}" step="${step||0.01}" required inputmode="decimal"></label>`).join('')}</div></fieldset>${title==='Bogen & Raster'?gapSection:''}`).join('')}
           <p class="muted">Rasterabstand = Abstand zwischen zwei Etikettenanfängen. Alle Maße in mm. Positive Korrektur verschiebt nur den Druck nach rechts bzw. unten.</p>
           <div class="actionrow"><button id="test">Testdruck mit Rahmen</button></div>
           <p class="muted">Test immer auf Normalpapier drucken und mit dem Etikettenbogen vergleichen. Startmaße bei Bedarf korrigieren. Testdruck verbraucht keine Nummern.</p>
@@ -145,6 +182,7 @@
           <div class="dim-status"><p id="dim-hint"></p><button id="dim-clear" type="button" hidden aria-label="Auswahl aufheben">×</button></div>
           <svg id="sheet" viewBox="-16 -16 232 319" role="img" aria-label="A4 Etikettenraster mit anwählbaren Maßlinien"></svg>
           <div id="sheet-dimensions" class="dim-chips" aria-label="Maße des Bogens"></div>
+          <div id="row-gap-dimensions" class="dim-chips row-gap-chips" aria-label="Individuelle Zeilenabstände" hidden></div>
           <h3 class="detail-title">Detail · erstes Etikett</h3>
           <svg id="sheet-detail" viewBox="0 0 330 195" role="img" aria-label="Vergrößertes Druckfeld mit Maßlinien"></svg>
           <div id="detail-dimensions" class="dim-chips" aria-label="Maße des Druckfelds"></div>
@@ -154,8 +192,17 @@
         </aside></div>
         <section><div class="historyhead"><h2>3. Druckhistorie</h2><button id="refresh">Aktualisieren</button></div><p class="muted">Druckaufträge dieser Firma. Wiederholungen verwenden das gespeicherte Original-PDF – unabhängig von der aktuellen Kalibrierung.</p><div class="tablewrap"><table><thead><tr><th>Nummern</th><th>Layout</th><th>Erzeugt am</th><th>Wiederholungen</th><th></th></tr></thead><tbody id="historyrows"></tbody></table></div><button id="older" hidden>Weitere Aufträge anzeigen</button></section>`;
         preview=window.GLLabelPreview.mount(root);
+        syncRowGapInputs(data.layout);
         presetOptions(); draw(); renderHistory(data.history);
-        for(const key of keys) $('f_'+key).addEventListener('input',()=>{draw();scheduleSave();});
+        for(const key of keys) $('f_'+key).addEventListener('input',()=>{
+            if(['rows','pitch_y','label_h'].includes(key))syncRowGapInputs();
+            draw();scheduleSave();
+        });
+        $('row-gap-fields').addEventListener('input',()=>{draw();scheduleSave();});
+        $('row-gap-reset').addEventListener('click',()=>{
+            for(const input of $('row-gap-fields').querySelectorAll('input'))input.value='';
+            draw();scheduleSave();
+        });
         $('preset').addEventListener('change',()=>{
             const [type,id]=$('preset').value.split(':'); const p=type==='b'?builtins[id]:presets.find(p=>String(p.id)===id);
             if(p) {fillLayout(p.layout,p.name);$('count').value=p.layout.cols*p.layout.rows;draw();} $('preset').value='';

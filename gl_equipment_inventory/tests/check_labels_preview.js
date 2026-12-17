@@ -4,8 +4,8 @@ const assert=require('node:assert/strict');
 const preview=require('../static/src/labels_preview.js');
 const d={cols:8,rows:4,left:5,top:8.5,pitch_x:25,pitch_y:72,label_w:25,label_h:64,
     field_x:0,field_y:0,field_w:25,field_h:17,offset_x:0,offset_y:0,inset:.75,bar_h:8,font_h:2.4};
-const keys=Object.keys(preview.meta);
-assert.equal(keys.length,17);
+assert.equal(Object.keys(preview.meta).length,17);
+const keys=[...Object.keys(preview.meta),...Array.from({length:3},(_,i)=>preview.rowGapKey(i))];
 const svg=preview.sheetSvg(d), detail=preview.detailSvg(d);
 for(const k of preview.sheetKeys)assert(svg.includes('data-dim="'+k+'"'),k);
 for(const k of preview.detailKeys)assert(detail.includes('data-dim="'+k+'"'),k);
@@ -17,6 +17,17 @@ assert(preview.sheetSvg(shifted).includes('class="dim-area field-area" x="4.5" y
 for(const v of [d,shifted,{...d,cols:1,rows:1},{...d,field_w:1,field_h:1,inset:20}]){
     for(const html of [preview.sheetSvg(v),preview.detailSvg(v)])assert(!/NaN|Infinity|width="-|height="-/.test(html));
 }
+const uneven={...d,row_gaps:[3.25,0,10.5]};
+assert.deepEqual(preview.rowPositions(uneven),[8.5,75.75,139.75,214.25]);
+assert.deepEqual(preview.rowPositions({...d,row_gaps:[null,2,null]}),[8.5,80.5,146.5,218.5]);
+assert.deepEqual(preview.rowPositions({...d,row_gaps:[null,null,null]}),preview.rowPositions(d));
+const unevenSvg=preview.sheetSvg(uneven);
+assert(unevenSvg.includes('data-dim="row_gap_0"><rect class="dim-area gap-area" x="5" y="72.5" width="200" height="3.25"'));
+assert(unevenSvg.includes('data-dim="row_gap_1"><line')||unevenSvg.includes('class="dim-target measure" data-dim="row_gap_1"'));
+assert(unevenSvg.includes('class="dim-area field-area" x="180" y="214.25" width="25" height="17"'));
+assert(!/NaN|Infinity|width="-|height="-/.test(unevenSvg));
+assert.equal(preview.effectiveGap(uneven,1),0);
+assert.equal(preview.effectiveGap(d,1),8);
 assert.equal(preview.fmt('offset_x',-1.5),'-1,5 mm');
 assert.equal(preview.fmt('rows',4),'4');
 
@@ -45,7 +56,7 @@ const nodes=[...Object.values(fields),...Object.values(chip),...Object.values(sh
 const hint=new El(null,[],new El()), clear=new El();clear.id='dim-clear';
 const sheet=new El(),zoom=new El(),listeners={};
 const selectors={'#sheet':sheet,'#sheet-detail':zoom,'#dim-hint':hint,'#dim-clear':clear,
-    '#sheet-dimensions':new El(),'#detail-dimensions':new El(),'.columns>aside':new El()};
+    '#sheet-dimensions':new El(),'#detail-dimensions':new El(),'#row-gap-dimensions':new El(),'.columns>aside':new El()};
 const vals=keys.map(k=>{const el=new El();el.dataset.dimValue=k;return el;});
 const root={
     querySelector:s=>selectors[s]||fields[s.replace('#f_','')],
@@ -58,7 +69,7 @@ ui.render(d);
 const ev=(type,target,relatedTarget=null,opts={})=>listeners[type]({target,relatedTarget,pointerType:'mouse',...opts});
 const active=k=>{for(const node of nodes)assert.equal(node.classList.contains('dim-active'),node.dataset.dim===k,JSON.stringify(node.dataset));};
 for(const key of keys){
-    ev('pointerover',fields[key]);active(key);assert(hint.textContent.includes(preview.meta[key][0]));
+    ev('pointerover',fields[key]);active(key);assert(hint.textContent.includes(preview.metaFor(key)[0]));
     ev('pointerout',fields[key]);active(null);
     ev('pointerover',shape[key]);active(key);
     ev('pointerout',shape[key]);active(null);
@@ -76,4 +87,13 @@ ev('click',fields.font_h);active('font_h');
 ev('keydown',fields.font_h,null,{key:'Escape'});active(null);
 ui.render(null);assert.equal(sheet.innerHTML,'');
 ui.render(d);assert(sheet.innerHTML.includes('field-area'));
-console.log('PASS: all 17 parameters, both hover directions, zero/negative offsets, keyboard, touch selection, redraw, clear');
+ui.render(uneven);
+ev('pointerover',fields.row_gap_0);active('row_gap_0');assert(hint.textContent.includes('3,25 mm'));
+ev('pointerout',fields.row_gap_0);active(null);
+ev('pointerover',shape.row_gap_1);active('row_gap_1');assert(hint.textContent.includes('0 mm'));
+ev('pointerout',shape.row_gap_1);active(null);
+ev('click',chip.row_gap_2);active('row_gap_2');
+ui.render({...d,rows:2,row_gaps:[5]});active(null);
+assert(!selectors['#row-gap-dimensions'].innerHTML.includes('row_gap_2'));
+ui.render({...d,rows:1,row_gaps:[]});assert(selectors['#row-gap-dimensions'].hidden);
+console.log('PASS: all base and row-gap parameters, both hover directions, independent row positions, zero/null gaps, keyboard, touch selection, redraw, clear');

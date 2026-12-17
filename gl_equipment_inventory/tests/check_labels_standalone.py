@@ -44,6 +44,51 @@ class LabelPDFTest(unittest.TestCase):
             self.assertIn('123456',pg.get_text())
             self.assertIn('123487',pg.get_text())
 
+    def test_independent_row_gaps(self):
+        d = layout.validate(dict(layout.DEFAULT, row_gaps=[3.25, 0, 10.5], offset_y=0.5))
+        expected = [8.5, 75.75, 139.75, 214.25]
+        self.assertEqual(layout.row_positions(d), expected)
+        for r,y in enumerate(expected):
+            for col in range(d['cols']):
+                x, actual, w, h = layout.field_rect(d, r*d['cols']+col)
+                self.assertAlmostEqual(actual, y+0.5)
+        for test in (False, True):
+            doc=fitz.open(stream=layout.make_pdf(d, '123456', 64, test=test),filetype='pdf')
+            self.assertEqual(len(doc),1 if test else 2)
+            for page in doc:
+                paths=page.get_drawings()
+                if test:
+                    frames=[p['rect'] for p in paths if p['type']=='s']
+                    self.assertEqual(len(frames),32)
+                    for r,y in enumerate(expected):
+                        for col in range(d['cols']):
+                            frame=frames[r*d['cols']+col]
+                            self.assertAlmostEqual(frame.y0/layout.mm, y+0.5+0.09,places=3)
+                else:
+                    # All filled barcode bars stay inside the field of their actual row.
+                    for r,y in enumerate(expected):
+                        rect=fitz.Rect(d['left']*layout.mm,(y+0.5)*layout.mm,
+                                      (d['left']+d['label_w'])*layout.mm,(y+0.5+d['field_h'])*layout.mm)
+                        self.assertGreater(sum(p['type']=='f' and rect.contains(p['rect']) for p in paths),10)
+
+    def test_row_gap_compatibility_and_limits(self):
+        old=layout.validate(layout.DEFAULT)
+        for overrides in ([None,None,None],[8,8,8]):
+            d=layout.validate(dict(layout.DEFAULT,row_gaps=overrides))
+            self.assertEqual(layout.row_positions(old),layout.row_positions(d))
+            for i in range(32):
+                self.assertEqual(layout.field_rect(old,i),layout.field_rect(d,i))
+        mixed=layout.validate(dict(layout.DEFAULT,row_gaps=[None,2,None]))
+        self.assertEqual(layout.row_positions(mixed),[8.5,80.5,146.5,218.5])
+        self.assertEqual(layout.row_positions(layout.validate(dict(layout.DEFAULT,rows=1,row_gaps=[]))),[8.5])
+        for bad in ([1,2], [1,2,3,4], [-1,0,0], [1,'NaN',2], [1,False,2], [20,20,20], '123', None):
+            with self.assertRaises(ValueError):
+                layout.validate(dict(layout.DEFAULT,row_gaps=bad))
+        with self.assertRaises(ValueError):
+            layout.validate(dict(layout.DEFAULT,pitch_y=63,row_gaps=[None,0,0]))
+        custom=layout.validate(dict(layout.DEFAULT,pitch_y=63,row_gaps=[0,0,0]))
+        self.assertEqual(layout.row_positions(custom),[8.5,72.5,136.5,200.5])
+
     def test_validation(self):
         for bad in [dict(layout.DEFAULT,field_w=3),dict(layout.DEFAULT,offset_x=-10),dict(layout.DEFAULT,pitch_y=100),dict(layout.DEFAULT,cols=8.5),dict(layout.DEFAULT,top=float('nan')),dict(layout.DEFAULT,bar_h=16)]:
             with self.assertRaises(ValueError): layout.validate(bad)

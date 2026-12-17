@@ -88,11 +88,11 @@ class EquipmentLabels(http.Controller):
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet"><meta name="referrer" content="no-referrer">
 <title>GROUNDLIFT | Barcode-Druck</title>
-<link rel="stylesheet" href="{ASSETS}labels.css?v=19.0.1.0.8"></head>
+<link rel="stylesheet" href="{ASSETS}labels.css?v=19.0.1.0.9"></head>
 <body><header><a href="{BASE}">GROUNDLIFT <span>INVENTAR</span></a><a href="{BASE}">Zum Inventar</a></header>
 <main id="labels" data-csrf="{token}"><p>Barcode-Druck wird geladen …</p></main>
-<script src="{ASSETS}labels_preview.js?v=19.0.1.0.8" defer></script>
-<script src="{ASSETS}labels.js?v=19.0.1.0.8" defer></script></body></html>'''
+<script src="{ASSETS}labels_preview.js?v=19.0.1.0.9" defer></script>
+<script src="{ASSETS}labels.js?v=19.0.1.0.9" defer></script></body></html>'''
         return request.make_response(page, headers=HEADERS+[('Content-Type','text/html; charset=utf-8')])
 
     @http.route(URL+'/api', type='http', auth='user', methods=['POST'], csrf=True, sitemap=False)

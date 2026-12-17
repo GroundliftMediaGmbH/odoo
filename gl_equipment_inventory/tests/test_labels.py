@@ -34,11 +34,12 @@ class TestLabelPrint(HttpCase):
             self.assertEqual(r.status_code,expected,r.text)
             return r.json()
         initial=call('init')['data']
-        d=dict(DEFAULT,offset_x=0.25,offset_y=0.5)
+        d=dict(DEFAULT,offset_x=0.25,offset_y=0.5,row_gaps=[3.25,None,10.5])
         call('save',{'layout':d,'name':'Kalibriert'})
         self.assertEqual(call('init')['data']['layout'],d)
         call('preset',{'layout':d,'preset':'Drucker Lager'})
         self.assertEqual(call('init')['data']['presets'][0]['name'],'Drucker Lager')
+        self.assertEqual(call('init')['data']['presets'][0]['layout']['row_gaps'],[3.25,None,10.5])
         test=call('test',{'layout':d,'name':'Drucker Lager'})['data']
         self.assertTrue(base64.b64decode(test['pdf']).startswith(b'%PDF'))
         self.assertEqual(call('init')['data']['history'],initial['history'])
