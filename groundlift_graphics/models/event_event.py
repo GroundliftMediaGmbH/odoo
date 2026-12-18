@@ -4,6 +4,11 @@ from odoo import fields, models
 class EventEvent(models.Model):
     _inherit = "event.event"
 
+    gl_sudhaus_drink_profile_id = fields.Many2one(
+        "gl.drink.card.profile", string="Sudhaus – Getränkekarte",
+        ondelete="set null", copy=True,
+    )
+
     graphics_poster_ids = fields.One2many(
         "gl.graphics.poster",
         "event_id",
