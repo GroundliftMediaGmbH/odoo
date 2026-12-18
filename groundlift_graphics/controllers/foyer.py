@@ -32,7 +32,7 @@ _CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'
         "connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'")
 
 
-def _events_and_outputs(env, website, now):
+def _events_and_outputs(env, website, now, template_key="foyer_eingang"):
     """The programme and the image route share exactly the same publication gate."""
     begin, end = day_bounds(now)
     company = website.sudo().company_id
@@ -63,7 +63,7 @@ def _events_and_outputs(env, website, now):
             ("poster_id.event_id", "in", events.ids),
             ("poster_id.active", "=", True),
             ("poster_id.company_id", "=", company.id),
-            ("template_key", "=", "foyer_eingang"),
+            ("template_key", "=", template_key),
         ], order="write_date desc, id desc")
         for row in rows:
             outputs.setdefault(row.poster_id.event_id.id, row)

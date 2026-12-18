@@ -692,8 +692,6 @@ class GraphicsPoster(models.Model):
         output_filename = self.output_filename or ""
         if self._is_legacy_output_filename(output_filename):
             output_filename = self._suggested_output_filename("Kino")
-        products = self.env["product.product"].search([("sale_ok", "=", True), ("active", "=", True)], order="name", limit=500)
-        drink_profiles = self.env["gl.drink.card.profile"].search([("company_id", "in", [False, self.company_id.id])], order="name")
         library = self._get_template_library()
         output_map = {out.template_key: {"filename": out.filename} for out in self.output_ids}
         editor_state = self.editor_state or {}
@@ -763,8 +761,6 @@ class GraphicsPoster(models.Model):
             },
             "qr_image": qr_base64,
             "templates": library,
-            "products": [{"id": p.id, "name": p.display_name, "price": p.lst_price} for p in products],
-            "drink_profiles": [{"id": p.id, "name": p.name, "config": p.config_json or {}} for p in drink_profiles],
             "outputs": output_map,
         }
 
@@ -783,7 +779,7 @@ class GraphicsPoster(models.Model):
             "design_element_flat_image", "design_element_flat_filename",
             "external_logo_image", "external_logo_filename", "claim", "event_title", "event_subtitle",
             "date_text", "time_text", "event_type_text", "summary_text", "photo_credit", "ticket_url", "ticket_link_text", "admission_time_text", "ticket_price_text", "qr_url",
-            "color_contrast", "color_1", "color_2", "sticker_mode", "sticker_text", "sticker_color", "drink_card_profile_id", "editor_state", "output_filename",
+            "color_contrast", "color_1", "color_2", "sticker_mode", "sticker_text", "sticker_color", "editor_state", "output_filename",
         }
         write_values = {key: value for key, value in (values or {}).items() if key in allowed}
         if rendered_image:
@@ -845,16 +841,8 @@ class GraphicsPoster(models.Model):
         return base64.b64encode(buffer.getvalue()).decode("ascii")
 
     def save_drink_profile(self, name, config):
-        self.ensure_one()
-        if not name:
-            raise ValidationError(_("Bitte einen Namen für das Getränkekarten-Setup eingeben."))
-        profile = self.env["gl.drink.card.profile"].create({
-            "name": name,
-            "company_id": self.company_id.id,
-            "config_json": config or {},
-        })
-        self.drink_card_profile_id = profile.id
-        return {"id": profile.id, "name": profile.name, "config": profile.config_json or {}}
+        profile = self.save_drink_preset(False, name, config)
+        return {"id": profile["selected"], "name": profile["name"], "config": profile["config"]}
 
     @api.model
     def _b64_text(self, value):

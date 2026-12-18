@@ -1,0 +1,37 @@
+.gl-drink-modal { position: fixed; z-index: 1100; top: 0; right: 0; bottom: 0; left: 0; background: rgba(15,18,24,.75); display: flex; padding: 20px; align-items: center; justify-content: center; color: #24262d; }
+.gl-drink-modal * { box-sizing: border-box; }
+.gl-drink-window { width: 100%; max-width: 1450px; max-height: 96vh; display: flex; flex-direction: column; background: #fff; border-radius: 9px; box-shadow: 0 16px 70px #1119; overflow: auto; }
+.gl-drink-window h2 { font-size: 20px; margin: 0 0 5px; font-weight: 650; }
+.gl-drink-window h3,.gl-drink-picker h3 { font-size: 15px; margin: 0 0 8px; font-weight: 650; }
+.gl-drink-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid #dfe0e5; padding: 16px 20px; flex-shrink: 0; }
+.gl-drink-header p { color: #60636c; font-size: 13px; margin: 0; }
+.gl-drink-setup { display: grid; grid-template-columns: minmax(160px,1fr) minmax(160px,1fr) auto; align-items: end; gap: 12px; padding: 12px 20px; }
+.gl-drink-input { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 500; min-width: 0; flex: 1; }
+.gl-drink-input input,.gl-drink-input select { font-weight: 400; }
+.gl-drink-notice { padding: 8px 20px; background: #f7f1f5; color: #714b67; font-size: 13px; flex-shrink: 0; }
+.gl-drink-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding: 14px 20px; overflow: auto; min-height: 160px; }
+.gl-drink-column { min-width: 0; background: #f6f7f9; border: 1px solid #e1e3e7; border-radius: 6px; padding: 10px; }
+.gl-drink-group { background: white; border: 1px solid #dfe1e6; border-radius: 5px; padding: 9px; margin-bottom: 10px; }
+.gl-drink-grouphead,.gl-drink-product { display: flex; justify-content: space-between; gap: 8px; align-items: end; }
+.gl-drink-product { align-items: center; }
+.gl-drink-product .gl-btn-secondary { flex: 1; min-width: 0; overflow: hidden; white-space: normal; text-align: left; }
+.gl-drink-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gl-drink-actions button:disabled { opacity: .35; cursor: default; }
+.gl-drink-row { display: grid; gap: 5px; border-top: 1px solid #e8e8ec; padding: 7px 0; margin-top: 4px; }
+.gl-drink-row.is-unassigned { border-left: 3px solid #d69a32; padding-left: 6px; }
+.gl-drink-price { white-space: nowrap; font-size: 12px; }
+.gl-drink-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; align-items: end; }
+.gl-drink-meta { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.gl-drink-gap { font-size: 11px; display: flex; align-items: center; gap: 3px; padding-bottom: 7px; }
+.gl-drink-footer { margin: 0 20px 10px; flex: 0 0 auto; }
+.gl-drink-bottom { display: flex; align-items: center; gap: 8px; justify-content: flex-end; padding: 12px 20px; border-top: 1px solid #dfe0e5; flex-shrink: 0; }
+#drink-status { flex: 1; font-size: 13px; color: #714b67; }
+#drink-status.is-error { color: #b51e2d; }
+.gl-drink-picker { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; display: flex; align-items: center; justify-content: center; background: #10131880; padding: 20px; }
+.gl-drink-picker-box { width: 100%; max-width: 630px; padding: 16px; background: white; border-radius: 8px; max-height: 80vh; overflow: auto; }
+.gl-drink-picker-box .gl-input { margin: 12px 0; }
+.gl-drink-results { display: grid; gap: 4px; margin-bottom: 12px; }
+.gl-drink-hit { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px; background: white; border: 1px solid #dfe0e5; border-radius: 4px; cursor: pointer; text-align: left; color: #24262d; }
+.gl-drink-hit:hover { background: #f7f1f5; }
+.gl-drink-hit strong { white-space: nowrap; }
+@media (max-width: 1050px) { .gl-drink-modal {padding: 8px;} .gl-drink-setup {grid-template-columns: 1fr 1fr;} .gl-drink-columns {grid-template-columns: 1fr;} .gl-drink-setup .gl-drink-actions{grid-column:span 2;} }

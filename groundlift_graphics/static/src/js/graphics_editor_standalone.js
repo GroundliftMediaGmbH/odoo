@@ -3,7 +3,7 @@
 
     const root = document.getElementById("gl-editor-root");
     const posterId = parseInt(root?.dataset?.posterId || "0", 10);
-    const APP_VERSION = "19.0.1.9.1";
+    const APP_VERSION = "19.0.1.11.0";
 
     const state = {
         loading: true,
@@ -41,6 +41,10 @@
         leaving: false,
         hasRenderedOutputs: false,
         assetVersions: new Map(),
+        drinkCard: null,
+        drinkCardImage: null,
+        drinkRefreshAt: 0,
+        drinkRequestToken: 0,
     };
 
     const INDIVIDUAL_IMAGE_TEMPLATE_KEYS = new Set([
@@ -548,7 +552,7 @@
         const ignore = new Set(["example", "gradient", "image_mask", "date_title", "time_subtitle", "time_ticketlink", "title", "subtitle", "summary", "photo_credit", "ticket_link", "qr", "external_logo"]);
         const assets = [];
         for (const asset of template?.assets || []) {
-            if (!asset?.role || ignore.has(asset.role)) continue;
+            if (!asset?.role || ignore.has(asset.role) || (template.key === "sudhaus_main" && asset.role === "drink_card")) continue;
             if (!assets.find((entry) => entry.role === asset.role)) assets.push(asset);
         }
         return assets;
@@ -562,6 +566,7 @@
     }
 
     function overrideAssetSrc(templateKey, asset) {
+        if (templateKey === "sudhaus_main" && asset.role === "drink_card") return cacheBustedUrl(asset.url);
         const variant = ensureVariant(templateKey);
         const override = variant.overlayOverrides?.[asset.role];
         if (!override?.base64) return cacheBustedUrl(asset.url);
@@ -775,6 +780,7 @@
                     <button class="gl-btn gl-btn-light" id="backBtn"><i class="fa fa-arrow-left"></i> Zurück</button>
                     <strong class="text-truncate">${escapeHtml(p.event_name || "Grafikeditor")}</strong>
                     <span class="flex-grow-1"></span>
+                    <button class="gl-btn gl-btn-secondary" id="drinkCardBtn"><i class="fa fa-list-alt"></i> Getränkekarte</button>
                     <button class="gl-btn gl-btn-secondary" id="saveBtn"><i class="fa fa-save"></i> Speichern</button>
                     <button class="gl-btn gl-btn-secondary" id="downloadBtn"><i class="fa fa-download"></i> Aktuelles JPG</button>
                     <button class="gl-btn gl-btn-primary" id="zipBtn"><i class="fa fa-file-archive-o"></i> Alle als ZIP</button>
@@ -794,6 +800,11 @@
                             <input type="file" accept="image/*" id="externalLogoFile" class="gl-hidden"/>
                             <button class="gl-btn gl-btn-light w-100" id="removeExternalLogoBtn">Externes Logo entfernen</button>
                             <div class="gl-small mt-2">Im Bild ziehen = verschieben, Mausrad = sanft zoomen. Seiten-Anfasser = Crop/Position, Eck-Anfasser = Drehen.</div>
+                        </div>
+                        <div class="gl-section gl-hidden" id="drinkCardSection">
+                            <label class="gl-label gl-label-strong">Getränkekarte</label>
+                            <div class="gl-small" id="drinkCardInfo"></div>
+                            <button class="gl-btn gl-btn-secondary w-100 mt-2" id="drinkCardSideBtn">Getränkekarte bearbeiten</button>
                         </div>
                         <div class="gl-section gl-hidden" id="designImageSection">
                             <label class="gl-label gl-label-strong">Individuelles Bild für dieses Designelement</label>
@@ -941,7 +952,60 @@
         return `<div class="gl-col"><label class="gl-label">${label}</label><input class="gl-input gl-number" type="number" step="${step}" data-path="${path}"/></div>`;
     }
 
+    function hasSudhaus() {
+        return Boolean(state.data?.templates?.some(t => t.key === "sudhaus_main"));
+    }
+
+    function syncDrinkCardInfo() {
+        const section = document.getElementById("drinkCardSection");
+        const info = document.getElementById("drinkCardInfo");
+        if (section) section.classList.toggle("gl-hidden", state.selectedTemplateKey !== "sudhaus_main");
+        if (info) info.textContent = state.drinkCard
+            ? `Preset: ${state.drinkCard.name}${state.drinkCard.missing ? " · " + state.drinkCard.missing + " Getränke noch zuordnen" : " · Bruttopreise aus Odoo"}`
+            : "Die Getränkekarte konnte noch nicht geladen werden.";
+    }
+
+    async function setDrinkCard(payload, token = ++state.drinkRequestToken) {
+        if (!payload?.image || !payload.revision) throw new Error("Getränkekarte nicht verfügbar.");
+        const changed = state.drinkCard?.revision !== payload.revision;
+        const image = changed || !state.drinkCardImage ? await loadImage(dataUrlFromBase64(payload.image)) : state.drinkCardImage;
+        if (token !== state.drinkRequestToken) return false;
+        state.drinkCardImage = image;
+        state.drinkCard = payload;
+        state.editorState.drinkCardRevision = payload.revision;
+        state.drinkRefreshAt = Date.now();
+        syncDrinkCardInfo();
+        return changed;
+    }
+
+    async function refreshDrinkCard() {
+        if (!hasSudhaus()) return false;
+        const token = ++state.drinkRequestToken;
+        const payload = await rpc("gl.graphics.poster", "get_drink_card_data", [[posterId]]);
+        if (token !== state.drinkRequestToken) return false;
+        return setDrinkCard(payload, token);
+    }
+
+    async function editDrinkCard() {
+        await window.GroundliftDrinkCardEditor.open({
+            rpc, posterId,
+            onApplied: async (payload) => {
+                await setDrinkCard(payload);
+                state.selectedTemplateKey = "sudhaus_main";
+                document.getElementById("templateSelect").value = state.selectedTemplateKey;
+                syncImageEditMode();
+                syncVariantInputs();
+                updateImageControls();
+                await renderCanvas();
+                setStatus("Getränkekarte gespeichert. JPG-Aktualisierung folgt automatisch.");
+            },
+        });
+    }
+
     function bindEvents() {
+        document.getElementById("drinkCardBtn").onclick = trackEdit(editDrinkCard);
+        document.getElementById("drinkCardSideBtn").onclick = editDrinkCard;
+
         document.getElementById("backBtn").onclick = async () => {
             if (!(await flushBeforeLeave())) return;
             if (window.glGraphicsGoBack) await window.glGraphicsGoBack();
@@ -1165,6 +1229,7 @@
     }
 
     function updateImageControls() {
+        syncDrinkCardInfo();
         const independent = isIndependentImageTemplate(state.selectedTemplateKey);
         const section = document.getElementById("designImageSection");
         const modeSelect = document.getElementById("imageModeSelect");
@@ -1230,6 +1295,24 @@
         if (state.loading || state.saving || state.leaving || state.queuedSaves || state.pendingTasks.size) return;
         const idle = Date.now() - state.lastActivity;
         if (idle < 1500) return;
+        if (hasSudhaus() && Date.now() - state.drinkRefreshAt >= 60000) {
+            // Reserve the same editing task slot used by asynchronous input work.
+            const refresh = (async () => {
+                try {
+                    const changed = await refreshDrinkCard();
+                    if (changed) {
+                        noteActivity();
+                        if (state.selectedTemplateKey === "sudhaus_main") await renderCanvas();
+                    }
+                } catch (error) {
+                    state.drinkRefreshAt = Date.now();
+                    console.warn("Getränkekarte: Aktualisierung fehlgeschlagen", error);
+                }
+            })();
+            state.pendingTasks.add(refresh);
+            try { await refresh; } finally { state.pendingTasks.delete(refresh); }
+            if (state.loading || state.leaving || state.saving || state.queuedSaves || state.pendingTasks.size) return;
+        }
         const snapshot = saveSnapshot();
         // Persist editor changes first. JPG export is a separate idle job.
         if (snapshot !== state.lastSavedSnapshot) {
@@ -1565,7 +1648,7 @@
         // aber trotzdem echte sichtbare Layer sind (z. B. Kino-Claim,
         // Sudhaus-Getränkekarte und externe Partnerlogos).
         safeDrawImage(ctx, img.claim, 0, 0, template.canvas_width, template.canvas_height, "Claim");
-        safeDrawImage(ctx, img.drink_card, 0, 0, template.canvas_width, template.canvas_height, "Getränkekarte");
+        if (templateKey !== "sudhaus_main") safeDrawImage(ctx, img.drink_card, 0, 0, template.canvas_width, template.canvas_height, "Getränkekarte");
 
         const adjustedText = resolveTextLayoutAdjustments(template, box, regions);
         const textBox = (role) => adjustedText.boxes[role] || box[role];
@@ -1655,6 +1738,23 @@
             safeDrawImage(ctx, img.static_admission_sticker, 0, 0, template.canvas_width, template.canvas_height, "Foyer Eingang – Live On Stage");
         }
 
+        if (templateKey === "sudhaus_main") {
+            if (!state.drinkCardImage && state.strictRendering) throw new Error("Getränkekarte konnte nicht geladen werden.");
+            if (state.drinkCardImage) {
+                safeDrawImage(ctx, state.drinkCardImage, 0, 0, template.canvas_width, template.canvas_height, "Getränkekarte");
+            } else {
+                // In the preview, mask the original fixed prices if the live
+                // card is unavailable. An export must never store those prices.
+                safeDrawImage(ctx, img.drink_card, 0, 0, template.canvas_width, template.canvas_height, "Getränkekarte");
+                ctx.fillStyle = "#da4122";
+                ctx.fillRect(850, 0, template.canvas_width - 850, template.canvas_height);
+                ctx.fillStyle = "#fff";
+                ctx.font = "400 30px Arial, sans-serif";
+                ctx.textAlign = "left";
+                ctx.textBaseline = "alphabetic";
+                ctx.fillText("Getränkekarte wird geladen", 866, 90);
+            }
+        }
         if (showGuides) {
             await safeLayer("Bildgriffe", () => {
                 const guideGeometry = shiftGeometry(info.geometries.image_mask || { bbox: info.bboxes.image_mask }, contentShift.dx, contentShift.dy);
@@ -2774,6 +2874,7 @@
             state.saving = true;
             try {
                 await Promise.allSettled([...state.pendingTasks]);
+                if (!parametersOnly && hasSudhaus()) await refreshDrinkCard();
                 const snapshot = saveSnapshot();
                 const needsOutput = outputsNeedRender(snapshot);
                 if (autoSave && snapshot === state.lastSavedSnapshot && (parametersOnly || !needsOutput)) return true;
@@ -2919,11 +3020,20 @@
                 sticker_mode: p.sticker_mode || "original",
                 sticker_text: p.sticker_text || "",
                 sticker_color: p.sticker_color || "#D6331F",
-                drink_card_profile_id: p.drink_card_profile_id || false,
                 output_filename: p.output_filename || "",
             };
             const legacyEdited = Boolean(p.has_previous_render || (state.editorState.variants && !state.editorState.layoutSnapshotVersion));
             freezeLayoutSnapshot();
+            const previousDrinkRevision = state.editorState.drinkCardRevision;
+            let drinkChanged = false;
+            if (hasSudhaus()) {
+                try {
+                    await refreshDrinkCard();
+                    drinkChanged = state.editorState.drinkCardRevision !== previousDrinkRevision;
+                } catch (error) {
+                    console.warn("Getränkekarte konnte nicht geladen werden", error);
+                }
+            }
             buildApp();
             const workspace = root.querySelector(".gl-workspace");
             if (workspace) workspace.inert = true;
@@ -2933,9 +3043,9 @@
             const beforePalette = saveSnapshot();
             const paletteChanged = await applyPaletteFromSourceImage({ preserveExisting: legacyEdited });
             // Upgrading metadata alone must not replace the previously rendered JPGs.
-            state.lastSavedSnapshot = p.needs_layout_snapshot || !p.has_previous_render ? ""
+            state.lastSavedSnapshot = p.needs_layout_snapshot || !p.has_previous_render || drinkChanged ? ""
                 : paletteChanged ? beforePalette : saveSnapshot();
-            state.lastRenderedSnapshot = p.has_previous_render && !outputsPending && !paletteChanged ? saveSnapshot() : "";
+            state.lastRenderedSnapshot = p.has_previous_render && !outputsPending && !paletteChanged && !drinkChanged ? saveSnapshot() : "";
             await renderCanvas();
             state.loading = false;
             if (workspace) workspace.inert = false;
