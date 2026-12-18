@@ -22,15 +22,19 @@ class ArtistPortalTicketSummaryController(http.Controller):
 
         # Pass only the two display values, never events, registration records,
         # attendee names, prices, ticket IDs or the original artist portal token.
-        response = request.render(
+        html = request.render(
             'gl_event_artist_portal.artist_portal_ticket_summary_page',
             {'summary_name': summary.name, 'summary_total': summary.ticket_total},
             lazy=False,
         )
-        response.headers['Cache-Control'] = 'no-store, private, max-age=0'
-        response.headers['Pragma'] = 'no-cache'
-        response.headers['Referrer-Policy'] = 'no-referrer'
-        response.headers['X-Robots-Tag'] = 'noindex, nofollow, noarchive'
-        response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['X-Frame-Options'] = 'DENY'
-        return response
+        # With lazy=False, Odoo 19 returns rendered Markup, not an HTTP
+        # response. Wrap the rendered HTML before applying response headers.
+        return request.make_response(str(html), headers=[
+            ('Content-Type', 'text/html; charset=utf-8'),
+            ('Cache-Control', 'no-store, private, max-age=0'),
+            ('Pragma', 'no-cache'),
+            ('Referrer-Policy', 'no-referrer'),
+            ('X-Robots-Tag', 'noindex, nofollow, noarchive'),
+            ('X-Content-Type-Options', 'nosniff'),
+            ('X-Frame-Options', 'DENY'),
+        ])

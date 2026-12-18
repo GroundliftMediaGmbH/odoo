@@ -292,3 +292,11 @@ ausgewählten Veranstaltung und keine künstlichen Sammeltickets.
 - Berechtigungen prüfen: interne Veranstaltungsbenutzer können Summenlinks ihrer
   erlaubten Firmen verwalten; externe Empfänger haben nur über einen gültigen,
   aktiven Token Zugriff auf die Summe.
+
+## Update 19.0.2.0.17 – Hotfix HTTP 500 bei Ticket-Summenlinks
+
+In Odoo 19 liefert das unmittelbare QWeb-Rendering (lazy=False) HTML/Markup
+statt eines HTTP-Response-Objekts. Der neue Summenlink nutzt nun
+request.make_response mit den bisherigen Sicherheits- und Cache-Headern.
+Bereits angelegte Summenlinks und Tokens bleiben gültig;
+Modelle, Ticketauswahl, Berechnung und bisheriges Artist Portal bleiben unverändert.
