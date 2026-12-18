@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const code = await readFile(new URL("../static/src/js/visibility_policy.js", import.meta.url), "utf8");
+const policy = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
+const { isTerminal, configuredMethods, normalizeHidden, canSaveHidden, effectiveHidden,
+    isMethodVisible, visibilityKey, readHidden, writeHidden, hasPaymentInProgress } = policy;
+const cash = Object.freeze({ id: 1, type: "cash", sequence: 1, use_payment_terminal: false });
+const phone = Object.freeze({ id: 2, type: "bank", sequence: 3, use_payment_terminal: "mollie" });
+const terminal = Object.freeze({ id: 3, type: "bank", sequence: 2, payment_method_type: "terminal" });
+const qr = Object.freeze({ id: 4, type: "bank", sequence: 5, payment_method_type: "qr_code" });
+const account = Object.freeze({ id: 5, type: "pay_later", sequence: 6 });
+const methods = Object.freeze([cash, phone, terminal, qr, account]);
+const pos = { config: { id: 20, company_id: { id: 2 }, payment_method_ids: methods },
+    getOrder: () => ({payment_ids: []}) };
+assert(isTerminal(phone));
+assert(isTerminal(terminal));
+assert(!isTerminal(cash));
+assert(!isTerminal(qr));
+assert(!isTerminal(account));
+assert.deepEqual(configuredMethods(pos).map(m => m.id), [1,3,2,4,5]);
+assert.deepEqual(methods.map(m => m.id), [1,2,3,4,5]);
+assert.deepEqual(normalizeHidden([2, 1, 2, "3", 3, 5, 999, null], methods), [2,3]);
+assert.deepEqual(normalizeHidden({}, methods), []);
+assert(!isMethodVisible(phone, [2], methods, "basic"));
+assert(isMethodVisible(cash, [1,2], methods, "basic"));
+assert(isMethodVisible(terminal, [2], methods, "basic"));
+assert(isMethodVisible(phone, [2], [phone], "basic")); // fail open; never zero methods
+assert(!canSaveHidden([2,3], [phone,terminal], "basic"));
+assert(canSaveHidden([2,3], methods, "basic"));
+assert(!canSaveHidden([2], [account,phone], "minimal"));
+assert.deepEqual(effectiveHidden([2], [account,phone], "minimal"), []);
+assert.deepEqual(effectiveHidden([2], [account,phone], "basic"), [2]);
+assert.notEqual(visibilityKey(pos, "test"), visibilityKey(pos, "production"));
+assert.notEqual(visibilityKey(pos), visibilityKey({config:{id:21,company_id:{id:2}}}));
+const store = new Map();
+const storage = { getItem: key => store.get(key), setItem: (key,v) => store.set(key,v) };
+assert.deepEqual(readHidden(storage, "new"), []);
+assert(writeHidden(storage, "p", [2]));
+assert.deepEqual(readHidden(storage, "p"), [2]);
+store.set("p","garbled");
+assert.deepEqual(readHidden(storage,"p"), []);
+assert(!writeHidden(null,"p",[3]));
+assert.deepEqual(readHidden(null,"p"), []);
+assert(!hasPaymentInProgress(pos));
+assert(hasPaymentInProgress({...pos,paymentTerminalInProgress:true}));
+assert(hasPaymentInProgress({...pos,getOrder:()=>({payment_ids:[{id:99}]})}));
+assert(!hasPaymentInProgress({...pos,getOrder:()=>null}));
+console.log("25+ policy checks passed");
