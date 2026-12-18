@@ -232,3 +232,63 @@ Setlisten-POST ablehnen; anschließend Standard wiederherstellen.
 ## 19.0.2.0.14 – Vertragskontakt bei Bestandsveranstaltungen
 
 Das Feld `artist_portal_contract_contact_id` ist bei **allen** Veranstaltungen im Reiter „Info für Band/Agentur“ sichtbar und – sofern die Studio-Seite gefunden wird – zusätzlich in „Vertragsdaten“. Für bestehende Veranstaltungen bleiben Einladungstext, erneuter Mailversand und Medienportal unverändert deaktiviert, sofern sie nicht anderweitig freigeschaltet wurden. Allein das Ausfüllen des Kontakts verschickt keine E-Mail.
+
+## Update 19.0.2.0.16 – Separate Ticket-Summenlinks (z. B. Gastronomie)
+
+Der bestehende öffentliche Künstler-/Agenturportal-Link und alle bisherigen
+Portalbereiche, Einladungen, Gästelisten, Phasenregeln und Token bleiben
+unverändert. Neue Summenlinks können bei Bestandsveranstaltungen ebenso wie
+bei neu angelegten Veranstaltungen und unabhängig von der Eventphase
+eingerichtet werden.
+
+### Einrichtung
+
+1. Im Backend eine Veranstaltung öffnen → Reiter **Info für Band/Agentur** →
+   **Ticket-Summenlinks (z. B. Gastronomie)** → Eintrag hinzufügen.
+2. Eine öffentliche Bezeichnung vergeben, z. B. „Essen am 18.12.“.
+3. Je Zeile zuerst die Veranstaltung, danach die gewünschte Ticketkategorie
+   auswählen. Es können mehrere Ticketarten einer Veranstaltung sowie
+   Ticketarten weiterer Veranstaltungen (derselben Firma) kombiniert werden.
+   Die zugehörige Veranstaltung ist dabei nur der Ablageort des Links.
+   Dieselbe Ticketkategorie lässt sich pro Link nur einmal auswählen.
+4. Den Eintrag und die Veranstaltung speichern. Der **Freigabelink** erscheint
+   in der Liste, wenn der Link aktiv ist und gültige Ticketkategorien
+   ausgewählt wurden. Den Link kopieren und an die Gastronomie weitergeben.
+   Je Veranstaltung können mehrere unabhängige Summenlinks angelegt werden.
+5. Die Empfänger sehen ohne Odoo-Anmeldung nur Bezeichnung und Gesamtzahl.
+   Beim Öffnen und anschließend jede Minute wird die Seite neu geladen.
+   Es gibt keine Ticketdetails, Preise, Teilnehmernamen oder Gästelisten.
+6. **Link aktiv** deaktivieren, um einen Link zu sperren. Über **Link neu
+   erzeugen** lässt sich der bisherige Link dauerhaft ungültig machen.
+   Die Freigabe ist von den Künstlerportal-Phasen und -Tokens getrennt.
+
+### Zählweise
+
+Die Summe verwendet für jede ausgewählte reguläre Ticketkategorie genau den
+Odoo-Wert `seats_taken`, den das vorhandene Artist Portal in seiner Spalte
+„Verkauft“ anzeigt. Es handelt sich nicht um eine zusätzliche Prüfung des
+Zahlungsstatus anhand von Rechnungen oder Zahlungen. Nicht verkaufte
+Gästelisten-/Abendkassenreservierungen und interne Gästelisten-Sammeltickets
+werden nicht zusätzlich gezählt; stornierte Registrierungen werden gemäß dem
+bestehenden Odoo-Zähler berücksichtigt bzw. nicht gezählt. Ein verkaufter
+Teilnehmerplatz zählt einmal, unabhängig vom Ticketpreis. Es werden nur die
+explizit ausgewählten Ticketdatensätze summiert, keine anderen Tickets einer
+ausgewählten Veranstaltung und keine künstlichen Sammeltickets.
+
+### Abnahme in Odoo.sh Staging
+
+- Zwei Veranstaltungen mit unterschiedlichen Ticketarten verwenden; z. B.
+  25 und 35 Tickets mit Essen, außerdem weitere normale Tickets.
+  Erwartete Anzeige für den Summenlink mit beiden Essens-Ticketarten: 60.
+- Verkauf einer weiteren ausgewählten Ticketkategorie simulieren und den
+  Summenlink neu laden: 61; einen Teilnehmer dieser Kategorie stornieren: 60
+  (der Wert muss stets der Summe der bisherigen „Verkauft“-Spalten entsprechen).
+- Einen zweiten Link mit anderer Ticketauswahl erstellen und separat prüfen.
+- Link im privaten Browserfenster öffnen; ungültigen oder vertauschten Token,
+  deaktivierten Link, regenerierten alten Token und gelöschten Link testen.
+- Alte Künstlerportal-URL, Gästeliste, GEMA und Medienbereiche stichprobenartig
+  vor/nach dem Update prüfen. Das Update verändert keine bestehenden
+  Portal-Datensätze oder Tokens und versendet aus der Erweiterung keine Mails.
+- Berechtigungen prüfen: interne Veranstaltungsbenutzer können Summenlinks ihrer
+  erlaubten Firmen verwalten; externe Empfänger haben nur über einen gültigen,
+  aktiven Token Zugriff auf die Summe.

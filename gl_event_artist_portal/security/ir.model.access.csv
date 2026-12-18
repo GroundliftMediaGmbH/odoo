@@ -1,2 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_gl_artist_portal_photo_user,gl.artist.portal.photo.user,model_gl_artist_portal_photo,base.group_user,1,1,1,1
+access_gl_artist_portal_ticket_summary_event_user,gl.artist.portal.ticket.summary.event.user,model_gl_artist_portal_ticket_summary,event.group_event_user,1,1,1,1
+access_gl_artist_portal_ticket_summary_line_event_user,gl.artist.portal.ticket.summary.line.event.user,model_gl_artist_portal_ticket_summary_line,event.group_event_user,1,1,1,1

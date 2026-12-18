@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_event_form_artist_ticket_summary_inherit" model="ir.ui.view">
+        <field name="name">event.event.form.artist.ticket.summary.inherit</field>
+        <field name="model">event.event</field>
+        <field name="inherit_id" ref="gl_event_artist_portal.view_event_form_artist_portal_inherit"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='artist_agent_info']/group" position="after">
+                <separator string="Ticket-Summenlinks (z. B. Gastronomie)" groups="event.group_event_user"/>
+                <div class="text-muted mb-2" groups="event.group_event_user">
+                    Einen separaten Link für ausgewählte Ticketkategorien erstellen.
+                    Auch Tickets anderer Veranstaltungen können einbezogen werden.
+                    Auf der freigegebenen Seite erscheinen nur die Bezeichnung und die Summe der verkauften Tickets.
+                </div>
+                <field name="artist_portal_ticket_summary_ids"
+                       groups="event.group_event_user" nolabel="1" mode="list,form"
+                       context="{'default_event_id': id}">
+                    <list string="Ticket-Summenlinks">
+                        <field name="name"/>
+                        <field name="ticket_total"/>
+                        <field name="enabled"/>
+                        <field name="public_url" widget="url" readonly="1"/>
+                    </list>
+                    <form string="Ticket-Summenlink">
+                        <group>
+                            <group>
+                                <field name="event_id" readonly="1" force_save="1"/>
+                                <field name="company_id" invisible="1"/>
+                                <field name="name" placeholder="z. B. Essen am 18.12."/>
+                                <field name="enabled"/>
+                            </group>
+                            <group>
+                                <field name="ticket_total" readonly="1"/>
+                                <field name="public_url" widget="url" readonly="1"/>
+                                <button name="action_regenerate_access_token" type="object"
+                                        string="Link neu erzeugen" class="btn-secondary"
+                                        invisible="not id"
+                                        confirm="Der bisherige Summenlink wird ungültig. Fortfahren?"/>
+                            </group>
+                        </group>
+                        <div class="text-muted mb-2">
+                            Wähle je Zeile die Veranstaltung und die gewünschte Ticketkategorie.
+                            Der Link ist nach dem Speichern verfügbar, sofern er aktiv ist
+                            und mindestens ein reguläres Ticket ausgewählt wurde.
+                            Nicht verkaufte Gästelistenreservierungen werden nicht dazugerechnet.
+                        </div>
+                        <field name="line_ids" nolabel="1"
+                               context="{'default_event_id': event_id}">
+                            <list editable="bottom" string="Ausgewählte Ticketkategorien">
+                                <field name="event_id"
+                                       domain="[('company_id', 'in', [False, parent.company_id])]"
+                                       options="{'no_create': True, 'no_open': True}"/>
+                                <field name="ticket_id"
+                                       domain="[('event_id', '=', event_id), ('gl_is_guestlist_summary_ticket', '=', False)]"
+                                       options="{'no_create': True, 'no_open': True}"/>
+                                <field name="seats_taken" readonly="1"/>
+                            </list>
+                        </field>
+                    </form>
+                </field>
+            </xpath>
+        </field>
+    </record>
+</odoo>
