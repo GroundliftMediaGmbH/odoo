@@ -11,9 +11,17 @@ def settings(env):
 
 
 def ticket_domain(partner=None, event=None, checked=False):
-    domain=[('active','=',True),('state','in',['done'] if checked else ['open','done']),('sale_status','in',['sold','free']), '|', ('sale_order_id.state','=','sale'), '&', ('sale_order_id','=',False), ('sale_status','=','free')]
-    if partner: domain += ['|',('sale_order_id.partner_id','=',partner.id),'&',('sale_order_id','=',False),('partner_id','=',partner.id)]
-    if event: domain.append(('event_id','=',event.id))
+    # Standard purchases belong to their exact payer; gifts belong only
+    # to the accepting account, regardless of the native sale order payer.
+    domain=[('active','=',True),('state','in',['done'] if checked else ['open','done']),
+        '|','&',('gl_gift_order_id','=',False),'&',('sale_status','in',['sold','free']),
+            '|',('sale_order_id.state','=','sale'),'&',('sale_order_id','=',False),('sale_status','=','free'),
+        '&',('gl_gift_order_id.state','=','sale'),('gl_gift_order_id.gl_gift_recipient_id','!=',False)]
+    if partner:
+        domain += ['|','&',('gl_gift_order_id','=',False),'|',('sale_order_id.partner_id','=',partner.id),
+            '&',('sale_order_id','=',False),('partner_id','=',partner.id),
+            ('gl_gift_order_id.gl_gift_recipient_id','=',partner.id)]
+    if event:domain.append(('event_id','=',event.id))
     return domain
 
 
@@ -137,7 +145,7 @@ class Order(models.Model):
         if self.gl_preorder_slot=='pause' and (not event.gl_preorder_break or now<(event.gl_preorder_break_prepare or event.gl_preorder_break)):return False
         if self.gl_preorder_slot=='during' and (not event.date_begin or now<event.date_begin):return False
         if self.gl_preorder_slot not in SLOTS:return False
-        return bool(self.env['event.registration'].sudo().search_count(ticket_domain(self.partner_id,event,checked=True),limit=1))
+        return bool(self.env['event.registration'].sudo().search(ticket_domain(self.partner_id,event,checked=True)).filtered(lambda r:r._gl_gift_ticket_valid()))
 
 
 class VisitDevice(models.Model):
@@ -205,7 +213,7 @@ class VisitDelivery(models.Model):
         for event in events:
             if remaining<=0:break
             dt=(event.date_begin-now).total_seconds()
-            buyers=list({p.id for r in regs.search(ticket_domain(event=event)) if (p:=r.sale_order_id.partner_id or r.partner_id)})
+            buyers=list({p.id for r in regs.search(ticket_domain(event=event)) if r._gl_gift_ticket_valid() and (p:=(r.gl_gift_order_id.gl_gift_recipient_id if r.gl_gift_order_id else (r.sale_order_id.partner_id or r.partner_id)))})
             # No stale reminder: allow a 30-minute scheduler recovery window.
             if cfg.arrival_push_enabled and not event.gl_arrival_push_excluded and 9000<dt<=10800:
                 send(event,buyers,'arrival','arrival',cfg.arrival_push_title.replace('{title}',event.name),cfg.arrival_push_body.replace('{title}',event.name),{'category':'arrival','event_id':str(event.id)},dt)

@@ -16,3 +16,7 @@ from . import preorder_bars
 from . import preorder
 
 from . import preorder_display
+
+from . import credits
+from . import gift_catalog
+from . import gifts

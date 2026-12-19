@@ -3,7 +3,7 @@ import json
 import math
 from math import ceil
 import re
-from datetime import timedelta
+from datetime import timedelta, datetime
 from zoneinfo import ZoneInfo
 from datetime import timezone
 from urllib.parse import quote
@@ -63,7 +63,23 @@ def admin_only():
 
 def own_tickets():
     # Exact purchasing partner only; never authorize by email or commercial parent.
-    return [('sale_order_id.partner_id','=',request.env.user.partner_id.id),('sale_order_id.state','=','sale'),('sale_status','=','sold'),('state','in',['open','done']),('sale_order_line_id.price_total','>',0),('active','=',True)]
+    return [('gl_gift_order_id','=',False),('sale_order_id.partner_id','=',request.env.user.partner_id.id),('sale_order_id.state','=','sale'),('sale_status','=','sold'),('state','in',['open','done']),('sale_order_line_id.price_total','>',0),('active','=',True)]
+
+
+def registration_end(reg):
+    # The event span can be longer than the customer's actual appointment
+    # (Odoo 19 supports multi-slot events). All timestamps are server UTC.
+    values=[reg.event_id.date_end,getattr(reg,'event_end_date',False)]
+    slot=getattr(reg,'event_slot_id',False)
+    if slot:
+        values.extend(getattr(slot,k,False) for k in ('end_datetime','date_end'))
+    dates=[d for d in values if isinstance(d,datetime)]
+    return min(dates) if dates else None
+
+
+def gift_ticket_domain():
+    return [('gl_gift_order_id.gl_gift_recipient_id','=',request.env.user.partner_id.id),
+            ('gl_gift_order_id.state','=','sale'),('state','in',['open','done']),('active','=',True)]
 
 class LocationAPI(http.Controller):
     @http.route(BASE+'/navigation/config', type='http', auth='public', methods=['GET'], sitemap=False, save_session=False)
@@ -176,25 +192,30 @@ class LocationAPI(http.Controller):
         c=cfg()
         if not c or not c.tickets_enabled: raise NotFound()
         t=now()
-        domain=own_tickets()+[('event_id.date_end','>',t)]
+        domain=own_tickets()+[('event_id.date_end','>',t),('event_end_date','>',t),('event_id.active','=',True),('event_id.kanban_state','!=','cancel')]
         if kw.get('event_id'):
             if not str(kw['event_id']).isdigit(): raise NotFound()
             domain.append(('event_id','=',int(kw['event_id'])))
-        regs=request.env['event.registration'].sudo().search(domain).sorted(lambda r:(r.event_begin_date or r.event_id.date_begin or t,r.id))[:300]
+        model=request.env['event.registration'].sudo()
+        gift_domain=gift_ticket_domain()+[('event_id.date_end','>',t),('event_end_date','>',t),('event_id.active','=',True),('event_id.kanban_state','!=','cancel')]
+        if kw.get('event_id'):gift_domain.append(('event_id','=',int(kw['event_id'])))
+        regs=(model.search(domain)|model.search(gift_domain)).sorted(lambda r:(r.event_begin_date or r.event_id.date_begin or t,r.id))[:300]
         cards=[]; t=now()
-        regs=regs.filtered(lambda r:r.event_id.date_end and r.event_id.date_end>t)
+        regs=regs.filtered(lambda r:registration_end(r) and registration_end(r)>t and r._gl_gift_ticket_valid())
         for r in regs:
             start=r.event_begin_date or r.event_id.date_begin
-            cards.append({'id':r.id,'title':r.event_id.name,'attendee':r.name or '', 'date':local(start).strftime('%d.%m.%Y · %H:%M Uhr') if start else '', 'today':bool(start and local(start).date()==local(t).date()),'used':r.state=='done','qr':bool(r.barcode)})
-        refresh_seconds=min([60]+[max(1,ceil((r.event_id.date_end-t).total_seconds())) for r in regs])
-        html=request.render('gl_app_manager.my_tickets_page',{'cards':cards,'refresh_seconds':refresh_seconds,'maps_url':MAPS,'parking_notice':c._public_parking_notice()},lazy=False)
+            cards.append({'id':r.id,'title':r.event_id.name,'attendee':r.name or '', 'date':local(start).strftime('%d.%m.%Y · %H:%M Uhr') if start else '', 'today':bool(start and local(start).date()==local(t).date()),'used':r.state=='done','qr':bool(r.barcode),'end_epoch':int(registration_end(r).replace(tzinfo=timezone.utc).timestamp()*1000)})
+        refresh_seconds=min([60]+[max(1,ceil((registration_end(r)-t).total_seconds())) for r in regs])
+        html=request.render('gl_app_manager.my_tickets_page',{'cards':cards,'refresh_seconds':refresh_seconds,'server_epoch':int(t.replace(tzinfo=timezone.utc).timestamp()*1000),'maps_url':MAPS,'parking_notice':c._public_parking_notice()},lazy=False)
         return request.make_response(html, headers=NO_STORE+[('Content-Type','text/html; charset=utf-8')])
 
     @http.route('/groundlift/app/my-tickets/qr/<int:registration_id>',type='http',auth='user',methods=['GET'],sitemap=False)
     def qr(self, registration_id, **kw):
         c=cfg()
         if not c or not c.tickets_enabled: raise NotFound()
-        r=request.env['event.registration'].sudo().search(own_tickets()+[('id','=',registration_id),('event_id.date_end','>',now())],limit=1)
-        if not r or not r.barcode or r.state=='done': raise NotFound()
+        t=now(); model=request.env['event.registration'].sudo()
+        extra=[('id','=',registration_id),('event_id.date_end','>',t),('event_end_date','>',t),('event_id.active','=',True),('event_id.kanban_state','!=','cancel')]
+        r=model.search(own_tickets()+extra,limit=1) or model.search(gift_ticket_domain()+extra,limit=1)
+        if not r or not r.barcode or r.state=='done' or not registration_end(r) or registration_end(r)<=t or not r._gl_gift_ticket_valid(): raise NotFound()
         png=request.env['ir.actions.report'].sudo().barcode('QR',r.barcode,width=300,height=300,quiet=True)
         return request.make_response(png, headers=NO_STORE+[('Content-Type','image/png')])

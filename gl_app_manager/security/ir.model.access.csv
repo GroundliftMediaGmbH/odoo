@@ -19,3 +19,5 @@ access_preorder_bar_admin,gl.app.preorder.bar admin,model_gl_app_preorder_bar,ba
 access_preorder_menu_event,gl.app.preorder.menu event user,model_gl_app_preorder_menu,event.group_event_user,1,1,1,1
 access_preorder_menu_manager,gl.app.preorder.menu manager,model_gl_app_preorder_menu,group_app_manager,1,1,1,1
 access_preorder_menu_admin,gl.app.preorder.menu admin,model_gl_app_preorder_menu,base.group_system,1,1,1,1
+access_gl_gift_offer_manager,gl.app.gift.offer manager,model_gl_app_gift_offer,group_app_manager,1,1,1,0
+access_gl_gift_offer_admin,gl.app.gift.offer admin,model_gl_app_gift_offer,base.group_system,1,1,1,0

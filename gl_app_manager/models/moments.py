@@ -78,7 +78,9 @@ class MomentDelivery(models.Model):
         for event in events:
             base=[('event_id','=',event.id),('active','=',True),('state','=','done'),('sale_status','=','sold'),('sale_order_id.state','=','sale'),('sale_order_line_id.price_total','>',0)]
             # Exact purchasing account, never fuzzy name/email dedupe for authorization or delivery.
-            orders=regs.search(base).mapped('sale_order_id'); partners=orders.mapped('partner_id')
+            ordinary=regs.search(base+[('gl_gift_order_id','=',False)])
+            gifted=regs.search([('event_id','=',event.id),('active','=',True),('state','=','done'),('gl_gift_order_id','!=',False)]).filtered(lambda r:r._gl_gift_ticket_valid())
+            partners=ordinary.mapped('sale_order_id.partner_id')|gifted.mapped('gl_gift_order_id.gl_gift_recipient_id')
             sent=set(ledger.search([('event_id','=',event.id)]).mapped('partner_id').ids)
             devices=dev.search([('partner_id','in',partners.ids),('last_seen','>=',now-timedelta(days=90))],order='last_seen desc,id desc')
             for d in devices:

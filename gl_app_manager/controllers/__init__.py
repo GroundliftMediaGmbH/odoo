@@ -7,3 +7,5 @@ from . import moments
 from . import paywall
 
 from . import preorder
+
+from . import gifts
