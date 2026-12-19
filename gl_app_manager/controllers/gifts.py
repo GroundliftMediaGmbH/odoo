@@ -58,10 +58,8 @@ def recipient_card(o):
         elif r and r.state=='done':body+='<p>Eintritt bereits genutzt.</p>'
         else:body+='<p>Veranstaltung beendet oder Ticket nicht mehr verfügbar.</p>'
     elif o.gl_preorder_collected_at:body+='<p>Bereits eingelöst.</p>'
-    elif o.gl_gift_pickup_requested:body+=link(BASE+'/order/'+str(o.id),'Meine Bestellung öffnen')
     else:
-        body+='<p>Abholung: '+esc(o.gl_preorder_bar_name)+'</p><p>Wenn du vor Ort bist und die Bar geöffnet ist, löse dein Geschenk ein.</p>'
-        body+=form(G+'/redeem/'+str(o.id),'Jetzt vor Ort einlösen')
+        body+='<p>Deinem Produktguthaben gutgeschrieben.</p>'+link(BASE+'/orders','Mein Guthaben')
     return body+'</article>'
 
 
@@ -70,26 +68,49 @@ class Gifts(http.Controller):
     def gifts(self,**kw):
         partner=require_customer(); now=fields.Datetime.now();c=cfg()
         model=request.env['sale.order'].sudo()
-        body='<p>Ein Drink, ein Snack, ein Konzert – mach jemandem eine Freude.</p>'
+        from .friends import friend_context
+        from ..models.friends import friend_offers
+        directed=bool(kw.get('friend') or kw.get('event'))
+        rel=e=friend=None
+        if directed:
+            try:rel,e,friend=friend_context(int(kw.get('friend','')),int(kw.get('event','')),'friend_gift')
+            except (TypeError,ValueError):raise NotFound()
+        body='<p>Eine Runde geht auf dich – Drinks und Snacks verschenken.</p>'
+        if directed:body='<p>Für <strong>'+esc(friend.name)+'</strong> · '+esc(e.name)+'</p>'
+        offers=request.env['gl.app.gift.offer'].sudo().browse()
         if c and c.gift_enabled:
-            if c.gift_ticket_enabled:
-                body+='<article><h2>Ein Konzert verschenken</h2><p>Wähle die Veranstaltung und Ticketart, die du verschenken möchtest.</p>'+link(G+'/tickets','Eintrittskarte spendieren')+'</article>'
-            offers=request.env['gl.app.gift.offer'].sudo().search([('company_id','=',request.website.company_id.id)]).filtered(lambda o:o._gl_available(now) and (o.kind=='bar' or not c.gift_ticket_enabled))
+            offers=friend_offers(request.env,e,now) if directed else request.env['gl.app.gift.offer'].sudo().search([('company_id','=',request.website.company_id.id),('kind','=','bar')]).filtered(lambda o:o._gl_available(now))
             for offer in offers:
                 price=product_price(offer.product_id,offer.company_id,partner)
                 if price<=0:continue
-                body+='<article><h2>'+esc(offer.name)+'</h2>'
-                if offer.kind=='ticket':body+='<p>'+esc(offer.ticket_id.event_id.name)+' · '+esc(offer.ticket_id.name)+'</p>'
-                else:body+='<p>Einlösbar an: '+esc(offer.bar_id.name)+'</p>'
-                body+=('<p>'+esc(offer.description)+'</p>' if offer.description else '')+'<p><strong>'+money(price,offer.company_id.currency_id)+' inkl. MwSt.</strong></p>'+form(G+'/buy/'+str(offer.id),'Dieses Geschenk kaufen')+'</article>'
-            if not offers and not c.gift_ticket_enabled:body+='<p>Aktuell keine Geschenke im Angebot.</p>'
+                hidden=('<input type="hidden" name="friend" value="'+str(rel.id)+'"><input type="hidden" name="event" value="'+str(e.id)+'">') if directed else ''
+                body+='<article><h2>'+esc(offer.name)+'</h2><p>Einlösbar an: '+esc(offer.bar_id.name)+'</p>'+('<p>'+esc(offer.description)+'</p>' if offer.description else '')+'<p><strong>'+money(price,offer.company_id.currency_id)+' inkl. MwSt.</strong></p>'+form(G+'/buy/'+str(offer.id),'Dieses Geschenk kaufen',hidden)+'</article>'
+            if not offers:body+='<p>Aktuell keine Drinks oder Snacks im Angebot.</p>'
         else:body+='<p>Der Geschenkeshop ist momentan geschlossen.</p>'
-        body+='<h2>Geschenk erhalten?</h2>'+form(G+'/code','Geschenk öffnen','<label>Geschenklink oder Code<input name="code" type="text" required maxlength="250" autocomplete="off"></label>')
-        received=model.search([('gl_gift_recipient_id','=',partner.id),('gl_gift_kind','!=',False)],order='id desc',limit=100)
-        body+='<h2>Meine Geschenke</h2>'+(''.join(recipient_card(o) for o in received) or '<p>Noch keine Geschenke erhalten.</p>')
-        sent=model.search([('partner_id','=',partner.id),('gl_gift_kind','!=',False),('state','!=','cancel')],order='id desc',limit=100)
-        if sent:body+='<h2>Von mir verschenkt</h2>'+''.join('<article>'+gift_title(o)+link(G+'/purchased/'+str(o.id),'Geschenk ansehen')+'</article>' for o in sent)
+        if not directed:
+            body+='<h2>Geschenk erhalten?</h2>'+form(G+'/code','Geschenk öffnen','<label>Geschenklink oder Code<input name="code" type="text" required maxlength="250" autocomplete="off"></label>')
+            received=model.search([('gl_gift_recipient_id','=',partner.id),('gl_gift_kind','=','bar'),('gl_preorder_collected_at','=',False)],order='id desc',limit=100)
+            body+='<h2>Meine Geschenke</h2>'+(''.join(recipient_card(o) for o in received) or '<p>Noch keine Geschenke erhalten.</p>')
+            sent=model.search([('partner_id','=',partner.id),('gl_gift_kind','=','bar'),('state','!=','cancel')],order='id desc',limit=100)
+            if sent:body+='<h2>Von mir verschenkt</h2>'+''.join('<article>'+gift_title(o)+link(G+'/purchased/'+str(o.id),'Geschenk ansehen')+'</article>' for o in sent)
         return html_page('Geht auf mich!',body+link(BASE+'/orders','Meine Vorbestellungen'))
+
+    @http.route(BASE+'/vouchers',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
+    def vouchers(self,**kw):
+        p=require_customer();c=cfg();now=fields.Datetime.now()
+        body=link('/shop?search=gutschein','Geschenkgutscheine kaufen')
+        if c and c.gift_enabled:
+            if c.gift_ticket_enabled:body+=link(G+'/tickets','Eintrittskarte verschenken')
+            else:
+                for offer in request.env['gl.app.gift.offer'].sudo().search([('company_id','=',request.website.company_id.id),('kind','=','ticket')]).filtered(lambda o:o._gl_available(now)):
+                    body+='<article><h2>'+esc(offer.name)+'</h2><p>'+money(product_price(offer.product_id,offer.company_id,p),offer.company_id.currency_id)+'</p>'+form(G+'/buy/'+str(offer.id),'Eintrittskarte verschenken')+'</article>'
+        body+='<h2>Eintrittsgeschenk erhalten?</h2>'+form(G+'/code','Geschenk öffnen','<label>Geschenklink oder Code<input name="code" required maxlength="250"></label>')
+        model=request.env['sale.order'].sudo()
+        received=model.search([('gl_gift_recipient_id','=',p.id),('gl_gift_kind','=','ticket')],order='id desc',limit=100)
+        sent=model.search([('partner_id','=',p.id),('gl_gift_kind','=','ticket'),('state','!=','cancel')],order='id desc',limit=100)
+        if received:body+='<h2>Meine Eintrittsgeschenke</h2>'+''.join(recipient_card(o) for o in received)
+        if sent:body+='<h2>Verschenkte Eintrittskarten</h2>'+''.join('<article>'+gift_title(o)+link(G+'/purchased/'+str(o.id),'Geschenk ansehen')+'</article>' for o in sent)
+        return html_page('Gutscheine',body)
 
     @http.route(G+'/tickets',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def ticket_events(self,**kw):
@@ -107,7 +128,7 @@ class Gifts(http.Controller):
         for e in events:
             if not catalog_pairs(e,website,now):continue
             cards.append('<article><h2>'+esc(e.name)+'</h2><p>'+esc(local(e.date_begin).strftime('%d.%m.%Y · %H:%M Uhr'))+'</p>'+link(G+'/tickets/event/'+str(e.id),'Tickets auswählen')+'</article>')
-        return html_page('Eintrittskarten verschenken',(''.join(cards) or '<p>Momentan sind keine Eintrittskarten verfügbar.</p>')+link(G,'Alle Geschenke'))
+        return html_page('Eintrittskarten verschenken',(''.join(cards) or '<p>Momentan sind keine Eintrittskarten verfügbar.</p>')+link(BASE+'/vouchers','Gutscheine'))
 
     @http.route(G+'/tickets/event/<int:eid>',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def ticket_event(self,eid,**kw):
@@ -183,11 +204,19 @@ class Gifts(http.Controller):
     def buy(self,offer_id,**kw):
         partner=require_customer();now=fields.Datetime.now()
         offer=request.env['gl.app.gift.offer'].sudo().browse(offer_id).exists()
+        from .friends import friend_context
+        from ..models.friends import friend_offers
+        directed=bool(kw.get('friend') or kw.get('event'))
+        rel=friend=None
+        if directed:
+            try:rel,e,friend=friend_context(int(kw.get('friend','')),int(kw.get('event','')),'friend_gift')
+            except (TypeError,ValueError):raise NotFound()
+            if offer not in friend_offers(request.env,e,now):raise NotFound()
         if not eligible_offer(offer,now) or (offer.kind=='ticket' and cfg().gift_ticket_enabled):raise NotFound()
         request.env.cr.execute('SELECT id FROM gl_app_gift_offer WHERE id=%s FOR UPDATE',(offer.id,));offer.invalidate_recordset()
         if not eligible_offer(offer,fields.Datetime.now()):raise ValidationError('Geschenk nicht mehr verfügbar.')
         model=request.env['sale.order'].sudo().with_company(offer.company_id)
-        drafts=model.search([('gl_gift_offer_id','=',offer.id),('partner_id','=',partner.id),('state','in',['draft','sent'])],order='id desc')
+        drafts=model.search([('gl_gift_offer_id','=',offer.id),('partner_id','=',partner.id),('gl_gift_intended_partner_id','=',friend.id if friend else False),('state','in',['draft','sent'])],order='id desc')
         pending=drafts.filtered(lambda o:o.transaction_ids.filtered(lambda t:t.state in ('pending','authorized','done')))
         if pending:return request.redirect(G+'/purchased/'+str(pending[0].id),code=303)
         old=drafts.filtered(lambda o:not o.is_expired and o.gl_gift_kind==offer.kind and (offer.kind!='ticket' or o.gl_gift_ticket_id==offer.ticket_id) and (offer.kind!='bar' or o.gl_preorder_bar_id==offer.bar_id) and len(o.order_line)==1 and o.order_line.product_id==offer.product_id and o.currency_id.compare_amounts(o.amount_total,product_price(offer.product_id,offer.company_id,partner))==0)[:1]
@@ -195,7 +224,7 @@ class Gifts(http.Controller):
         else:
             p=offer.product_id.with_company(offer.company_id)
             o=model.create({'partner_id':partner.id,'company_id':offer.company_id.id,'require_signature':False,'require_payment':True,'prepayment_percent':1.0,
-                'gl_gift_offer_id':offer.id,'gl_gift_kind':offer.kind,'gl_gift_title':offer.name,
+                'gl_gift_offer_id':offer.id,'gl_gift_kind':offer.kind,'gl_gift_title':offer.name,'gl_gift_intended_partner_id':friend.id if friend else False,'gl_gift_friendship_id':rel.id if rel else False,
                 'gl_gift_token':secrets.token_hex(32),'gl_gift_ticket_id':offer.ticket_id.id if offer.kind=='ticket' else False,
                 'gl_preorder_bar_id':offer.bar_id.id if offer.kind=='bar' else False,'gl_preorder_bar_name':offer.bar_id.name if offer.kind=='bar' else False,
                 'gl_preorder_bar_hint':offer.bar_id.pickup_hint if offer.kind=='bar' else False,'origin':'GROUNDLIFT App Geschenk',
@@ -209,7 +238,8 @@ class Gifts(http.Controller):
         o=donor_order(oid)
         body='<article>'+gift_title(o)+'<p>'+money(o.amount_total,o.currency_id)+'</p>'
         paid=o._gl_gift_paid()
-        if paid and o.gl_gift_recipient_id:body+='<p>Geschenk wurde angenommen.</p>'
+        if paid:o._gl_deliver_direct_gift()
+        if paid and o.gl_gift_recipient_id:body+='<p>Geschenk wurde dem Empfängerkonto gutgeschrieben.</p>'
         elif paid and o.gl_gift_kind=='ticket' and (not o.gl_gift_registration_id or o.gl_gift_registration_id.state!='open' or (not o.gl_gift_registration_id.event_end_date or o.gl_gift_registration_id.event_end_date<=fields.Datetime.now())):
             body+='<p>Eintritt nicht mehr verfügbar. Bitte Groundlift kontaktieren.</p>'
         elif paid:
@@ -222,7 +252,7 @@ class Gifts(http.Controller):
                 body+='<p>Die Zahlung wurde bereits gestartet. Bei einem Abbruch wende dich bitte an Groundlift, damit die Reservierung sicher freigegeben werden kann.</p>'
             if o.state in ('draft','sent') and not o.is_expired and not o.transaction_ids.filtered(lambda t:t.state in ('pending','authorized','done') or (o.gl_gift_native_ticket and t.state=='draft')):
                 body+=link(o.get_portal_url(query_string='&allow_payment=yes'),'Zur Zahlung')
-        return html_page('Dein Geschenk',body+'</article>'+link(G,'Alle Geschenke'),refresh=15 if not paid and o.state!='cancel' else False)
+        return html_page('Dein Geschenk',body+'</article>'+link(BASE+'/vouchers' if o.gl_gift_kind=='ticket' else G,'Zur Übersicht'),refresh=15 if not paid and o.state!='cancel' else False)
 
     @http.route(G+'/share/<string:token>',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def share(self,token,**kw):
@@ -230,7 +260,7 @@ class Gifts(http.Controller):
         o=request.env['sale.order'].sudo().search([('gl_gift_token','=',token),('partner_id','=',require_customer().id)],limit=1)
         if not o or not o._gl_gift_paid() or o.gl_gift_recipient_id:raise NotFound()
         url='https://groundlift.odoo.com'+G+'/claim/'+token
-        return html_page('Geschenk teilen','<p>Kopiere diesen Link und sende ihn an deinen Freund oder deine Freundin.</p><input readonly value="'+esc(url)+'">'+link(G,'Zurück'))
+        return html_page('Geschenk teilen','<p>Kopiere diesen Link und sende ihn an deinen Freund oder deine Freundin.</p><input readonly value="'+esc(url)+'">'+link(BASE+'/vouchers' if o.gl_gift_kind=='ticket' else G,'Zurück'))
 
     @http.route(G+'/code',type='http',auth='user',website=True,methods=['POST'],sitemap=False)
     def code(self,code='',**kw):
@@ -244,10 +274,11 @@ class Gifts(http.Controller):
         partner=require_customer();o=request.env['sale.order'].sudo().search([('gl_gift_token','=',token)],limit=1)
         if not o:raise NotFound()
         if request.httprequest.method=='POST':lock_order(o)
+        if o.gl_gift_intended_partner_id:o._gl_deliver_direct_gift()
         if o.gl_gift_recipient_id==partner:
-            return request.redirect(G,code=303)
+            return request.redirect(BASE+'/vouchers' if o.gl_gift_kind=='ticket' else BASE+'/orders',code=303)
         if not claimable(o,partner,fields.Datetime.now()):
-            return html_page('Geschenk nicht verfügbar','<p>Das Geschenk ist nicht verfügbar, bereits angenommen oder noch nicht bezahlt.</p>'+link(G,'Meine Geschenke'))
+            return html_page('Geschenk nicht verfügbar','<p>Das Geschenk ist nicht verfügbar, bereits angenommen oder noch nicht bezahlt.</p>'+link(BASE+'/vouchers' if o.gl_gift_kind=='ticket' else G,'Meine Geschenke'))
         if request.httprequest.method=='POST':
             if o.gl_gift_kind=='ticket':
                 r=o.gl_gift_registration_id
@@ -257,19 +288,15 @@ class Gifts(http.Controller):
             if o.gl_gift_kind=='ticket':
                 r.write({'partner_id':partner.id,'name':partner.name,'email':partner.email or False,'phone':partner.phone or False,'barcode':r._get_random_barcode()})
                 r._update_mail_schedulers()
-            return request.redirect(G,code=303)
-        return html_page('Du hast ein Geschenk!',gift_title(o)+'<p>Mit „Geschenk annehmen“ wird es deinem angemeldeten Kundenkonto fest gutgeschrieben.</p>'+form(G+'/claim/'+token,'Geschenk annehmen')+link(G,'Zurück'))
+            return request.redirect(BASE+'/vouchers' if o.gl_gift_kind=='ticket' else BASE+'/orders',code=303)
+        return html_page('Du hast ein Geschenk!',gift_title(o)+'<p>Mit „Geschenk annehmen“ wird es deinem angemeldeten Kundenkonto fest gutgeschrieben.</p>'+form(G+'/claim/'+token,'Geschenk annehmen')+link(BASE+'/vouchers' if o.gl_gift_kind=='ticket' else G,'Zurück'))
 
     @http.route(G+'/redeem/<int:oid>',type='http',auth='user',website=True,methods=['POST'],sitemap=False)
     def redeem(self,oid,**kw):
         o=gift_order(oid);partner=require_customer();lock_order(o)
         if o.gl_gift_recipient_id!=partner or o.gl_gift_kind!='bar' or not o._gl_gift_paid() or o.gl_preorder_collected_at:raise Forbidden()
-        if not o.gl_gift_pickup_requested:
-            bar=o.gl_preorder_bar_id
-            if not bar or not bar.active or (bar.company_id and bar.company_id!=o.company_id):raise ValidationError('Ausgabestelle nicht verfügbar. Dein Geschenk bleibt gültig.')
-            number=allocate_pickup_number(request.env['sale.order'].sudo(),None,bar,fields.Datetime.now())
-            o.write({'gl_gift_pickup_requested':True,'gl_preorder_number':number,'gl_preorder_slot':'during','gl_preorder_ready':False})
-        return request.redirect(BASE+'/order/'+str(o.id),code=303)
+        return request.redirect(BASE+'/orders',code=303)
+
 
 
 class GiftPayment(VisitPayment):

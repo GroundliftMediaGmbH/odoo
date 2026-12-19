@@ -9,3 +9,5 @@ from . import paywall
 from . import preorder
 
 from . import gifts
+
+from . import friends

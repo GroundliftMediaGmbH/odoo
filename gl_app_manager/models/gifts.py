@@ -79,7 +79,7 @@ class SaleOrder(models.Model):
     def _gl_preorder_preparable(self,now=None):
         self.ensure_one()
         if self.gl_gift_kind:
-            return bool(not self.gl_preorder_collected_at and self.gl_preorder_bar_id and self._gl_preorder_paid())
+            return False  # Unredeemed bar gifts are now product credit.
         return super()._gl_preorder_preparable(now)
 
     def _gl_gift_paid(self):

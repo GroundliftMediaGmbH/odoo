@@ -41,7 +41,7 @@ def own_order(oid):
 
 def html_page(title,body,refresh=False,embedded=False):
     seconds=15 if refresh is True else int(refresh)
-    markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=19.0.1.8.1">'+('<meta http-equiv="refresh" content="'+str(seconds)+'">' if seconds else '')+'</head><body><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>'
+    markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=19.0.1.9.0">'+('<meta http-equiv="refresh" content="'+str(seconds)+'">' if seconds else '')+'</head><body><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>'
     return request.make_response(markup,headers=NO_STORE+[('Content-Type','text/html; charset=utf-8'),('X-Frame-Options','SAMEORIGIN' if embedded else 'DENY'),('Content-Security-Policy',"default-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors "+("'self'" if embedded else "'none'"))])
 
 def csrf():return '<input type="hidden" name="csrf_token" value="'+esc(request.csrf_token())+'">'
@@ -77,6 +77,8 @@ def order_pickup_label(order):
 
 
 def order_card(o,customer=True):
+    if getattr(o,'_name',None)=='gl.app.credit.pickup':
+        return credit_card(o,customer)
     is_paid=o._gl_preorder_paid()
     credit=customer and o._gl_preorder_is_credit()
     state='Abgeholt' if is_paid and o.gl_preorder_collected_at else 'Guthaben für deinen nächsten Besuch' if credit else 'Deine Bestellung ist abholbereit' if is_paid and o.gl_preorder_ready else 'Bezahlt' if is_paid else 'Storniert / keine gültige Zahlung' if o.state=='cancel' else 'Zahlung noch nicht bestätigt'
@@ -84,9 +86,43 @@ def order_card(o,customer=True):
     slot=SLOTS.get(o.gl_preorder_slot,'Abholung')
     event_name=o.gl_preorder_event_id.name or 'Geschenk'
     number='' if credit else '<div class="number">'+esc(o.gl_preorder_number)+'</div>'
-    notice='<p>Deine Bestellung bleibt gültig – löse sie bei deinem nächsten Besuch ein. Sobald ein passendes Ticket gebucht ist, wird sie automatisch übertragen.</p>' if credit else order_pickup_label(o)
+    notice='<p>Deine Bestellung bleibt gültig – löse sie bei deinem nächsten Besuch ein. Wähle deine Produkte unter Meine Vorbestellungen.</p>' if credit else order_pickup_label(o)
     if not credit and o.gl_preorder_transfer_count:notice+='<p>Aus deiner früheren Bestellung übernommen – bereits bezahlt.</p>'
     return '<article>'+number+'<h2>'+esc(state)+'</h2><p>'+esc(event_name)+' · '+esc(slot)+'</p>'+notice+'<ul>'+lines+'</ul><p>'+money(o.amount_total,o.currency_id)+'</p>'+((link(BASE+'/order/'+str(o.id),'Bestellung öffnen')) if customer else '')+'</article>'
+
+def credit_card(o,customer=True):
+    counts={}
+    for l in o.line_ids:
+        p=l.product_id;counts[(p.id,p.display_name)]=counts.get((p.id,p.display_name),0)+l.quantity
+    state='Abgeholt' if o.gl_preorder_collected_at else 'Deine Bestellung ist abholbereit' if o.gl_preorder_ready else 'Bereits bezahlt'
+    lines=''.join('<li><strong>'+str(q)+' ×</strong> '+esc(name)+'</li>' for (_,name),q in counts.items())
+    return '<article><div class="number">'+esc(o.gl_preorder_number)+'</div><h2>'+esc(state)+'</h2><p>'+esc(o.gl_preorder_event_id.name)+'</p>'+order_pickup_label(o)+'<ul>'+lines+'</ul>'+ (link(BASE+'/credit/pickup/'+str(o.id),'Bestellung öffnen') if customer else '')+'</article>'
+
+
+def credit_html(partner,now):
+    from ..models.credits import credit_balance, redemption_events
+    balance=credit_balance(request.env,partner,now)
+    if not balance:return ''
+    totals={}
+    for l,q in balance:
+        if l.order_id.company_id==request.website.company_id:
+            p=l.product_id;totals[p]=totals.get(p,0)+q
+    if not totals:return ''
+    body='<h2>Dein Guthaben</h2><p>Deine Bestellung bleibt gültig – löse sie bei deinem nächsten Besuch ein.</p>'
+    choices=[]
+    c=cfg()
+    for e in redemption_events(request.env,partner,now):
+        if (e.company_id or request.env.company)!=request.website.company_id or not c or not available_slots(e,now,c):continue
+        for bar,items in bar_menus(e):
+            if any(p in items for p in totals):
+                choices.append('<option value="'+str(e.id)+':'+str(bar.id)+'">'+esc(e.name+' · '+bar.name+' · '+when(e))+'</option>')
+    fields_html=''
+    for p,q in sorted(totals.items(),key=lambda x:x[0].display_name.casefold()):
+        fields_html+='<article><label class="credit-choice"><input type="checkbox" name="check_'+str(p.id)+'" value="1"> <strong>'+esc(p.display_name)+'</strong> · '+str(q)+' verfügbar</label><label>Menge <select name="qty_'+str(p.id)+'">'+''.join('<option value="'+str(i)+'">'+str(i)+'</option>' for i in range(1,min(q,40)+1))+'</select></label></article>'
+    if not choices:
+        return body+''.join('<article>'+str(q)+' × '+esc(p.display_name)+'</article>' for p,q in totals.items())+'<p>Du kannst dein Guthaben bei einer passenden gebuchten Veranstaltung einlösen.</p>'
+    return body+form(BASE+'/credit/redeem','Jetzt bestellen',fields_html+'<label>Veranstaltung und Abholort<select name="destination" required>'+''.join(choices)+'</select></label><p>Nur angehakte Produkte werden bestellt. Der Rest bleibt im Guthaben.</p><input type="hidden" name="checkout_key" value="'+secrets.token_hex(32)+'">')
+
 
 def board_payload(bar,orders):
     from collections import Counter
@@ -115,7 +151,7 @@ class Visit(http.Controller):
         if action=='stop':row.unlink();return reply({'ok':True})
         token=d.get('token')
         if token is not None and (not isinstance(token,str) or not 20<=len(token)<=4096 or not re.fullmatch(r'[A-Za-z0-9_:\-\.]+',token)):return reply({'ok':False},400)
-        vals={k:d.get(k) is True for k in ('arrival','preorder','ready')}
+        vals={k:d.get(k) is True for k in ('arrival','preorder','ready','friend_join','friend_gift')}
         vals.update(token=token or False,last_seen=now)
         if action=='sync':
             if not row:return reply({'ok':False,'paired':False},404)
@@ -179,7 +215,7 @@ class Visit(http.Controller):
             body+=link(BASE+'/arrival','Anfahrt')
             if products(e) and available_slots(e,now,c):
                 body+=link(BASE+'/event/'+str(e.id),'Getränke/Snacks vorbestellen')
-            elif request.env['sale.order'].sudo().search_count([('gl_preorder_event_id','=',e.id),('partner_id','=',require_customer().id),('state','!=','cancel'),('gl_preorder_collected_at','=',False)],limit=1):
+            elif request.env['sale.order'].sudo().search_count([('gl_preorder_event_id','=',e.id),('partner_id','=',require_customer().id),('gl_credit_detached','=',False),('state','!=','cancel'),('gl_preorder_collected_at','=',False)],limit=1):
                 body+=link(BASE+'/event/'+str(e.id),'Meine Vorbestellungen')
             body+='</article>'
         return html_page('Meine Events',(body or '<p>Keine kommenden Veranstaltungen mit bestätigten Tickets in diesem Kundenkonto.</p>')+link(BASE+'/orders','Meine Vorbestellungen'),refresh=60)
@@ -189,11 +225,59 @@ class Visit(http.Controller):
         partner=require_customer()
         t=fields.Datetime.now()
         orders=request.env['sale.order'].sudo().search([('state','!=','cancel'),('gl_preorder_collected_at','=',False),'|','&','&',('gl_preorder_event_id','!=',False),('gl_gift_kind','=',False),('partner_id','=',partner.id),'&',('gl_gift_pickup_requested','=',True),('gl_gift_recipient_id','=',partner.id)],order='id desc')
-        credits=orders.filtered(lambda o:o._gl_preorder_is_credit(t))
-        active=orders.filtered(lambda o:not o._gl_preorder_is_credit(t) and (o.gl_gift_pickup_requested or (o.gl_preorder_event_id.active and o.gl_preorder_event_id.kanban_state!='cancel' and o.gl_preorder_event_id.date_end and o.gl_preorder_event_id.date_end>t)))
-        body=link(BASE+'/preorder','Getränke/Snacks vorbestellen')+(''.join(order_card(o) for o in active) or '<p>Keine offenen Vorbestellungen.</p>')
-        if credits:body+='<h2>Guthaben für deinen nächsten Besuch</h2>'+''.join(order_card(o) for o in credits)
-        return html_page('Meine Vorbestellungen',body+link(BASE+'/gifts','Geschenke')+link(BASE+'/events','Meine Events'),refresh=15)
+        active=orders.filtered(lambda o:not o.gl_gift_kind and not o._gl_preorder_is_credit(t) and (o.gl_gift_pickup_requested or (o.gl_preorder_event_id.active and o.gl_preorder_event_id.kanban_state!='cancel' and o.gl_preorder_event_id.date_end and o.gl_preorder_event_id.date_end>t)))
+        pickups=request.env['gl.app.credit.pickup'].sudo().search([('partner_id','=',partner.id),('gl_preorder_collected_at','=',False)],order='id desc').filtered(lambda o:o._reserves(t) and o._gl_preorder_paid())
+        credit=credit_html(partner,t)
+        body=credit+link(BASE+'/preorder','Getränke/Snacks vorbestellen')+(''.join(order_card(o) for o in list(active)+list(pickups)) or '<p>Keine offenen Vorbestellungen.</p>')
+        return html_page('Meine Vorbestellungen',body+link(BASE+'/orders','Aktualisieren')+link(BASE+'/gifts','Geht auf mich!')+link(BASE+'/events','Meine Events'),refresh=False if credit else 15)
+
+    @http.route(BASE+'/credit/redeem',type='http',auth='user',website=True,methods=['POST'],sitemap=False)
+    def redeem_credit(self,destination='',checkout_key='',**kw):
+        from ..models.credits import credit_balance, redemption_events
+        partner=require_customer();now=fields.Datetime.now()
+        if not re.fullmatch(r'[0-9a-f]{64}',checkout_key or '') or not re.fullmatch(r'[1-9][0-9]{0,9}:[1-9][0-9]{0,9}',destination or ''):raise BadRequest()
+        eid,bid=map(int,destination.split(':'))
+        try:
+            with request.env.cr.savepoint():
+                balance=credit_balance(request.env,partner,now,lock=True)
+                model=request.env['gl.app.credit.pickup'].sudo()
+                previous=model.search([('checkout_key','=',checkout_key),('partner_id','=',partner.id)],limit=1)
+                if previous:return request.redirect(BASE+'/credit/pickup/'+str(previous.id),code=303)
+                e=redemption_events(request.env,partner,now).filtered(lambda e:e.id==eid)
+                if not e or (e.company_id or request.env.company)!=request.website.company_id:raise ValidationError('Diese Veranstaltung ist nicht für dein Guthaben verfügbar.')
+                bar,allowed=menu_for_bar(e,bid)
+                if not bar or not available_slots(e,now,cfg()):raise ValidationError('Diese Ausgabestelle ist momentan nicht verfügbar.')
+                wanted={}
+                for k,v in kw.items():
+                    if k.startswith('check_') and v=='1':
+                        if not re.fullmatch(r'check_[1-9][0-9]{0,9}',k):raise BadRequest()
+                        pid=int(k[6:]);raw=kw.get('qty_'+str(pid),'')
+                        if not re.fullmatch(r'[1-9][0-9]?',raw) or int(raw)>40:raise ValidationError('Bitte eine gültige Menge wählen.')
+                        wanted[pid]=int(raw)
+                if not wanted or sum(wanted.values())>40 or not set(wanted).issubset(set(allowed.ids)):
+                    raise ValidationError('Bitte 1–40 Produkte wählen, die an dieser Ausgabestelle angeboten werden.')
+                allocations=[]
+                for l,q in balance:
+                    if l.order_id.company_id!=request.website.company_id:continue
+                    pid=l.product_id.id;take=min(q,wanted.get(pid,0))
+                    if take:
+                        allocations.append(Command.create({'source_line_id':l.id,'quantity':take}))
+                        l.order_id.gl_credit_detached=True
+                        wanted[pid]-=take
+                if any(wanted.values()):raise ValidationError('Dein Guthaben hat sich geändert. Bitte erneut auswählen.')
+                number=allocate_number(request.env['sale.order'].sudo(),e,bar,fields.Datetime.now())
+                if e not in redemption_events(request.env,partner,fields.Datetime.now()) or not available_slots(e,fields.Datetime.now(),cfg()):raise ValidationError('Die Veranstaltung ist nicht mehr verfügbar.')
+                o=model.create({'partner_id':partner.id,'company_id':request.website.company_id.id,'gl_preorder_event_id':e.id,'gl_preorder_bar_id':bar.id,'gl_preorder_bar_name':bar.name,'gl_preorder_bar_hint':bar.pickup_hint,'gl_preorder_number':number,'checkout_key':checkout_key,'line_ids':allocations})
+                return request.redirect(BASE+'/credit/pickup/'+str(o.id),code=303)
+        except ValidationError as ex:
+            return html_page('Guthaben einlösen','<p>'+esc(str(ex))+'</p>'+link(BASE+'/orders','Erneut auswählen'))
+
+    @http.route(BASE+'/credit/pickup/<int:oid>',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
+    def credit_pickup(self,oid,**kw):
+        o=request.env['gl.app.credit.pickup'].sudo().browse(oid).exists()
+        if not o or o.partner_id!=require_customer():raise NotFound()
+        if o.gl_preorder_collected_at or not o._reserves(fields.Datetime.now()) or not o._gl_preorder_paid():return request.redirect(BASE+'/orders',code=303)
+        return html_page('Deine Bestellung',credit_card(o,False)+link(BASE+'/orders','Meine Vorbestellungen'),refresh=15)
 
     @http.route(BASE+'/preorder',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def preorder_events(self,**kw):
@@ -263,6 +347,7 @@ class Visit(http.Controller):
             if e.date_end and now>=e.date_end:body+='<p>Die Veranstaltung ist beendet. Neue Bestellungen sind nicht mehr möglich.</p>'
             elif e.gl_preorder_open_from and now<e.gl_preorder_open_from:body+='<p>Vorbestellbar ab '+esc(local(e.gl_preorder_open_from).strftime('%d.%m.%Y um %H:%M Uhr'))+'.</p>'
             else:body+='<p>Für diese Veranstaltung sind momentan keine neuen Bestellungen möglich.</p>'
+        existing=existing.filtered(lambda o:not o._gl_preorder_is_credit(now))
         if existing:body+='<h2>Deine Bestellungen</h2>'+''.join(order_card(o) for o in existing)
         return html_page(e.name,body+link(BASE+'/events','Meine Events'))
 
@@ -272,7 +357,7 @@ class Visit(http.Controller):
         if o.gl_preorder_collected_at:
             return html_page('Deine Bestellung','<p>Diese Bestellung wurde bereits abgeholt.</p>'+link(BASE+'/orders','Meine Vorbestellungen')+link(BASE+'/preorder','Getränke/Snacks vorbestellen'))
         if o._gl_preorder_is_credit():
-            return html_page('Deine Bestellung',order_card(o)+link(BASE+'/orders','Meine Vorbestellungen'),refresh=30)
+            return request.redirect(BASE+'/orders',code=303)
         paid=o._gl_preorder_paid(); body=order_card(o,False)
         if paid:
             body+='<p>Bitte zeige diese Bestätigung mit deiner Abholnummer vor. Die Ausgabe bestätigt deine Abholung im Live-Display.</p>'
@@ -305,7 +390,13 @@ class Visit(http.Controller):
     def _visible_orders(self,bar,now,companies=None,waiting_only=False):
         scope=self._pickup_scope(bar,now,companies)
         if waiting_only:scope.append(('gl_preorder_ready','=',False))
-        return request.env['sale.order'].sudo().search(scope,order='date_order,id').filtered(lambda o:o._gl_preorder_preparable(now))
+        sales=request.env['sale.order'].sudo().search(scope,order='date_order,id').filtered(lambda o:o._gl_preorder_preparable(now))
+        domain=[('gl_preorder_bar_id','=',bar.id),('gl_preorder_collected_at','=',False),('gl_preorder_event_id.date_end','>',now)]
+        if waiting_only:domain.append(('gl_preorder_ready','=',False))
+        if companies is not None:domain.append(('company_id','in',companies))
+        if bar.company_id:domain.append(('company_id','=',bar.company_id.id))
+        credits=request.env['gl.app.credit.pickup'].sudo().search(domain,order='id').filtered(lambda o:o._gl_preorder_preparable(now))
+        return list(sales)+list(credits)
 
     @http.route(BASE+'/kitchen/bars',type='http',auth='user',methods=['GET'],sitemap=False)
     def kitchen_bars(self,**kw):
@@ -316,7 +407,7 @@ class Visit(http.Controller):
     def kitchen_count(self,**kw):
         bar=self._staff_bar(kw.get('bar_id'))
         orders=self._visible_orders(bar,fields.Datetime.now(),request.env.companies.ids,waiting_only=True)
-        return reply({'ids':orders.ids})
+        return reply({'ids':['credit-'+str(o.id) if o._name=='gl.app.credit.pickup' else o.id for o in orders]})
 
     @http.route(BASE+'/kitchen',type='http',auth='user',methods=['GET','POST'],sitemap=False)
     def kitchen(self,**kw):
@@ -339,6 +430,17 @@ class Visit(http.Controller):
         if request.httprequest.method=='POST':
             try:oid=int(kw.get('oid',''))
             except (TypeError,ValueError):raise BadRequest()
+            if kw.get('kind')=='credit':
+                o=request.env['gl.app.credit.pickup'].sudo().browse(oid).exists()
+                if not o or o.gl_preorder_bar_id!=bar or o.company_id.id not in companies or (bar.company_id and o.company_id!=bar.company_id):raise NotFound()
+                from ..models.credits import lock_credit_customer
+                lock_credit_customer(request.env,o.partner_id)
+                request.env.cr.execute('SELECT id FROM gl_app_credit_pickup WHERE id=%s FOR UPDATE',(o.id,));o.invalidate_recordset()
+                if o.gl_preorder_collected_at:return html_page('Bereits abgeholt','<p>Bitte nicht erneut ausgeben.</p>'+link(url,'Zurück'),embedded=embedded)
+                if kw.get('pickup_version')!=str(o.gl_preorder_number) or not o._gl_preorder_preparable(fields.Datetime.now()):raise NotFound()
+                if kw.get('action')=='ready' and not o.gl_preorder_ready:o.write({'gl_preorder_ready':True,'gl_preorder_ready_at':fields.Datetime.now()})
+                elif kw.get('action')=='collect' and o.gl_preorder_ready:o.gl_preorder_collected_at=fields.Datetime.now()
+                return request.redirect(url,code=303)
             # Include already-collected rows only for this authorized station so
             # a repeated/stale click gives an unmistakable warning.
             action_scope=[d for d in scope if d[0]!='gl_preorder_collected_at']
@@ -360,8 +462,10 @@ class Visit(http.Controller):
             return request.redirect(url,code=303)
         orders=self._visible_orders(bar,now,companies)
         def card_action(o,action,label):
+            if getattr(o,'_name',None)=='gl.app.credit.pickup':
+                return credit_card(o,False)+form(url,label,'<input type="hidden" name="oid" value="'+str(o.id)+'"><input type="hidden" name="kind" value="credit"><input type="hidden" name="action" value="'+action+'"><input type="hidden" name="pickup_version" value="'+esc(o.gl_preorder_number)+'">')
             return order_card(o,False)+form(url,label,'<input type="hidden" name="oid" value="'+str(o.id)+'"><input type="hidden" name="action" value="'+action+'"><input type="hidden" name="pickup_version" value="'+esc(str(o.gl_preorder_transfer_count)+':'+str(o.gl_preorder_number))+'">')
-        waiting=orders.filtered(lambda o:not o.gl_preorder_ready);ready=orders-waiting
+        waiting=[o for o in orders if not o.gl_preorder_ready];ready=[o for o in orders if o.gl_preorder_ready]
         body='' if embedded else link(BASE+'/kitchen','Andere Ausgabestelle')+link(BASE+'/board/'+bar.display_key,'Abholanzeige (TV) öffnen')
         body+='<h2>In Vorbereitung ('+str(len(waiting))+')</h2>'+(''.join(card_action(o,'ready','Zubereitet / abholbereit') for o in waiting) or '<p>Keine bezahlten, freigegebenen Vorbestellungen.</p>')
         if ready:body+='<h2>Abholbereit ('+str(len(ready))+')</h2>'+''.join(card_action(o,'collect','Abgeholt') for o in ready)

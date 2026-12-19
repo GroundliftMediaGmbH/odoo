@@ -177,7 +177,7 @@ class VisitDelivery(models.Model):
         cfg=settings(self.env); now=fields.Datetime.now()
         dev=self.env['gl.app.visit.device'].sudo(); ledger=self.sudo()
         if not cfg or not cfg.push:return
-        if not (cfg.arrival_push_enabled or cfg.preorder_enabled and (cfg.preorder_push_enabled or cfg.preorder_ready_push)):return
+        if not (cfg.friends_enabled or cfg.arrival_push_enabled or cfg.preorder_enabled and (cfg.preorder_push_enabled or cfg.preorder_ready_push)):return
         params=self.env['ir.config_parameter'].sudo(); project=params.get_param('gl_app.firebase_project'); raw=params.get_param('gl_app.firebase_service_account')
         if not project or not raw:return
         try:
@@ -228,8 +228,28 @@ class VisitDelivery(models.Model):
                 fmt=lambda s,append=False:ready_text(s,event.name,o.gl_preorder_number,bar,append)
                 send(event,[o.partner_id.id],f'ready-{o.id}','ready',fmt(cfg.preorder_ready_title),fmt(cfg.preorder_ready_body,True),{'category':'preorder_ready','event_id':str(event.id),'order_id':str(o.id)},max(0,(event.date_end-now).total_seconds()))
 
+        if cfg.preorder_enabled and cfg.preorder_ready_push and remaining>0:
+            pickups=self.env['gl.app.credit.pickup'].sudo().search([('gl_preorder_ready','=',True),('gl_preorder_collected_at','=',False),('gl_preorder_ready_at','>=',now-timedelta(hours=6)),('gl_preorder_event_id.date_end','>',now)],limit=500)
+            for o in pickups:
+                if remaining<=0:break
+                if not o._gl_preorder_preparable(now):continue
+                e=o.gl_preorder_event_id;bar=order_bar_name(o)
+                send(e,[o.partner_id.id],f'credit-ready-{o.id}','ready',ready_text(cfg.preorder_ready_title,e.name,o.gl_preorder_number,bar),ready_text(cfg.preorder_ready_body,e.name,o.gl_preorder_number,bar,True),{'category':'credit_ready','pickup_id':str(o.id)},max(0,(e.date_end-now).total_seconds()))
+        if cfg.friends_enabled and remaining>0:
+            for e,rel,recipient,friend,kind in self.env['gl.app.friendship'].sudo()._notification_candidates(now,cfg):
+                if remaining<=0:break
+                # Check permissions again after each FCM transaction commit.
+                if not rel.exists():continue
+                rel.invalidate_recordset();recipient.invalidate_recordset();friend.invalidate_recordset()
+                if not rel.permitted(recipient):continue
+                def format_msg(s):return (s or '').replace('{friend}',friend.name or '').replace('{event}',e.name or '')
+                title=cfg.friends_join_title if kind=='friend_join' else cfg.friends_gift_title
+                body=cfg.friends_join_body if kind=='friend_join' else cfg.friends_gift_body
+                send(e,[recipient.id],f'{kind}-{rel.id}-{recipient.id}',kind,format_msg(title),format_msg(body),{'category':kind,'relation_id':str(rel.id),'event_id':str(e.id)},min(3600,max(0,(e.date_end-now).total_seconds())))
+
     @api.model
     def _purge_visit(self):
         now=fields.Datetime.now()
         self.env['gl.app.visit.device'].sudo().search([('last_seen','<',now-timedelta(days=90))],limit=10000).unlink()
         self.sudo().search([('create_date','<',now-timedelta(days=90))],limit=10000).unlink()
+        self.env['gl.app.friend.invite']._purge_expired()
