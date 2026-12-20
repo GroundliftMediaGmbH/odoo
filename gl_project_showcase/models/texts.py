@@ -50,6 +50,12 @@ SHOWCASE_TEXTS = {
     'aria_pdf_preview': ('Barrierefreiheit: PDF-Vorschaubeschreibung', 'PDF-Vorschau'),
     'aria_lightbox': ('Barrierefreiheit: Galeriefenster', 'Bild in Großansicht'),
     'aria_logo': ('Barrierefreiheit: Logo-Ersatztext', 'Logo'),
+    'analytics_title': ('Datenschutz-Popup: Überschrift', 'Freiwillige Nutzungsstatistik'),
+    'analytics_body': ('Datenschutz-Popup: Datenschutztext', 'Mit deiner Zustimmung messen wir Seitenzeit, Video-Wiedergabe, Dateiansichten und Downloads sowie den ungefähr zugeordneten Ort über IP-Geolokalisierung. Die IP-Adresse wird nicht in den Statistikdaten gespeichert. Die Daten werden nach 180 Tagen gelöscht. Die Auswahl ändert nicht deinen Zugang zu den Inhalten.'),
+    'analytics_privacy_link': ('Datenschutz-Popup: Link zur Datenschutzerklärung', 'Datenschutzhinweise'),
+    'analytics_accept': ('Datenschutz-Popup: Button: Zustimmung', 'Statistik erlauben'),
+    'analytics_decline': ('Datenschutz-Popup: Button: Ablehnung / Widerruf', 'Ablehnen / widerrufen'),
+    'analytics_settings': ('Datenschutz-Popup: Button: Einstellungen', 'Statistik-Einstellungen'),
 }
 
 CONFIG_PREFIX = 'gl_project_showcase.text.'

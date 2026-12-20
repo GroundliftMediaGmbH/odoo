@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="gl_chatter_button_labels.Chatter" t-inherit="mail.Chatter" t-inherit-mode="extension">
+        <xpath expr="//button[hasclass('o-mail-Chatter-sendMessage')]" position="replace" mode="inner"><t t-translation="off">Mail an Kunden</t></xpath>
+        <xpath expr="//button[hasclass('o-mail-Chatter-logNote')]" position="replace" mode="inner"><t t-translation="off">Interne Notiz</t></xpath>
+    </t>
+</templates>

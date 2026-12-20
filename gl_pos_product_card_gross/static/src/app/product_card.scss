@@ -1,0 +1,86 @@
+// Scoped to main-screen cards only; no global font or category changes.
+.pos .product-screen .product[data-gl-gross-card] {
+    min-width: 0;
+    height: auto !important;
+    min-height: 5rem;
+    max-height: none !important;
+    white-space: normal;
+    overflow: visible;
+
+    > .product-content {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-content: center;
+        align-items: center;
+        column-gap: .2rem;
+        row-gap: .22rem;
+        height: auto !important;
+        min-width: 0;
+        flex: 1 1 auto;
+        padding-top: .22rem;
+        padding-bottom: .22rem;
+
+        > .product-name {
+            grid-column: 1 / -1;
+            width: 100%;
+            height: auto !important;
+            min-height: 0;
+            max-height: none !important;
+            aspect-ratio: auto !important;
+            display: block !important;
+            -webkit-line-clamp: unset !important;
+            white-space: normal;
+            overflow: visible !important;
+            overflow-wrap: anywhere;
+            text-align: center;
+            line-height: 1.2 !important;
+        }
+
+        > .gl-gross-card-price {
+            grid-column: 1;
+            font-size: .85rem;
+            font-weight: 700;
+            line-height: 1.15;
+            text-align: center;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            font-variant-numeric: tabular-nums;
+            color: inherit;
+        }
+
+        // Keep the native quantity marker, but give it its own grid cell.
+        > .product-cart-qty {
+            grid-column: 2;
+            position: static !important;
+            justify-self: end;
+            margin: 0 !important;
+            font-size: .78rem !important;
+            line-height: 1.25;
+        }
+    }
+}
+
+.pos .product-screen .product[data-gl-gross-card="ticket"] {
+    flex-direction: column !important;
+    min-height: 6rem;
+
+    > .product-content > .product-name {
+        font-size: .73rem !important;
+        line-height: 1.16 !important;
+    }
+
+    // pos_event renders seat/slot availability as a direct, absolute child
+    // before the image/content. Move it into normal layout so it cannot cover
+    // any part of the name, even on narrow screens or with long event titles.
+    > div.position-absolute.top-0.end-0 {
+        position: static !important;
+        align-self: flex-end;
+        max-width: calc(100% - .5rem);
+        margin: .2rem .25rem 0 !important;
+        padding: .08rem .3rem !important;
+        font-size: .64rem !important;
+        line-height: 1.2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}

@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_gl_hr_template_manager,gl.hr.template.manager,model_gl_hr_questionnaire_template,hr.group_hr_manager,1,1,1,1
+access_gl_hr_field_manager,gl.hr.field.manager,model_gl_hr_questionnaire_field,hr.group_hr_manager,1,1,1,1
+access_gl_hr_questionnaire_manager,gl.hr.questionnaire.manager,model_gl_hr_questionnaire,hr.group_hr_manager,1,1,1,1

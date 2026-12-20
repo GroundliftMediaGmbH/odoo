@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Groundlift Künstler- & Agenturportal',
-    'version': '19.0.2.0.14',
+    'version': '19.0.2.0.17',
     'category': 'Marketing/Events',
     'summary': 'Bestandsportal für Gästelisten; erweiterter Medien- und Einladungsworkflow nur für neue Events',
     'description': """
@@ -27,10 +27,13 @@ als gl.event.guestlist.line gespeichert und verwenden deren Kapazitätsprüfung.
     ],
     'data': [
         'security/ir.model.access.csv',
+        'security/ticket_summary_security.xml',
         'data/artist_portal_data.xml',
         'views/event_artist_portal_views.xml',
         'views/res_config_settings_views.xml',
         'views/artist_portal_templates.xml',
+        'views/ticket_summary_views.xml',
+        'views/ticket_summary_templates.xml',
     ],
     'assets': {
         'web.assets_frontend': [

@@ -1,0 +1,5 @@
+<odoo>
+    <menuitem id="menu_inventory_root" name="Inventar" sequence="35" web_icon="gl_inventory_overview,static/description/icon.png" groups="stock.group_stock_user"/>
+    <menuitem id="menu_inventory_overview" name="Inventarübersicht" parent="menu_inventory_root" action="action_inventory" sequence="10"/>
+    <menuitem id="menu_inventory_setup" name="Produkte hinzufügen" parent="menu_inventory_root" action="action_setup" groups="stock.group_stock_manager" sequence="20"/>
+</odoo>

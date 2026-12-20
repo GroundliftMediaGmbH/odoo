@@ -65,7 +65,7 @@ class InboxFilterService(models.AbstractModel):
 
         if limit is None:
             limit = self._get_int_param("inbox_filter.limit", 50)
-        domain = [("stage_id", "=", new_stage.id), ("active", "=", True)]
+        domain = [("stage_id", "=", new_stage.id), ("active", "=", True), ("inbox_filter_moved_out", "=", False)]
         leads = self.env["crm.lead"].search(domain, order="create_date asc", limit=limit or None)
 
         stats = self._empty_stats()
@@ -120,7 +120,7 @@ class InboxFilterService(models.AbstractModel):
         if not new_stage:
             _logger.warning("Inbox Filter automatic sorting skipped: CRM stage Neu/New not found.")
             return False
-        if not lead.exists() or not self._record_value(lead, "active", True) or lead.stage_id.id != new_stage.id:
+        if not lead.exists() or not self._record_value(lead, "active", True) or lead.stage_id.id != new_stage.id or lead.inbox_filter_moved_out:
             return False
 
         try:
@@ -212,7 +212,8 @@ class InboxFilterService(models.AbstractModel):
         History = self.env["inbox.filter.history"].sudo()
         stats = {"processed": 0, "skipped_locked": 0, "error": 0}
         stats["skipped_locked"] = History.search_count([("perfect_recognized", "=", True), ("active", "=", True)])
-        histories = History.search([("perfect_recognized", "=", False), ("active", "=", True)], order="create_date asc")
+        histories = History.search([("perfect_recognized", "=", False), ("active", "=", True),
+                                    ("manual_thread_transferred", "=", False), ("lead_id.inbox_filter_moved_out", "!=", True)], order="create_date asc")
         for history in histories:
             try:
                 self.reclassify_history_record(history)
@@ -260,6 +261,8 @@ class InboxFilterService(models.AbstractModel):
             "lead_title": history.original_lead_name,
             "lead_text": history.effective_raw_input or history.raw_input,
             "old_reason": history.reason,
+            "manual_correction_reason": self.env.context.get("inbox_filter_manual_learning_reason", ""),
+            "manual_destination": self.env.context.get("inbox_filter_manual_learning_destination", ""),
             "available_categories": [{"code": p.code, "name": p.name, "prompt": (p.prompt or "")[:1500]} for p in prompts],
         }
         try:
@@ -1423,3 +1426,244 @@ Filterdefinitionen:
         # verwendet jetzt HTML, wenn die Originalmail HTML enthielt.
         return self._format_original_mail_html(lead)
 
+
+    # ---------------------------------------------------------------------
+    # Explicit CRM transfer (no reclassification and no mail resend)
+    # ---------------------------------------------------------------------
+    def _manual_move_previous(self, lead):
+        History = self.env['inbox.filter.history'].with_context(active_test=False)
+        history = History.search([('lead_id', '=', lead.id)], order='id desc', limit=1)
+        if history.category in CATEGORY_CODES:
+            return history, history.category
+        stage = (lead.stage_id.name or '').strip().lower()
+        category = ('band_request' if stage == 'bandanfragen' else
+                    'review' if stage in ('neu', 'new', 'zu prüfen', '') else 'qualified')
+        return history, category
+
+    def _manual_move_note(self, record, body):
+        """An audit note without message_post's follower notifications."""
+        return self.env['mail.message'].sudo().create({
+            'model': record._name, 'res_id': record.id,
+            'body': body, 'message_type': 'comment',
+            'subtype_id': self.env.ref('mail.mt_note').id, 'is_internal': True,
+            'author_id': self.env.user.partner_id.id,
+        })
+
+    def _manual_move_check_company(self, lead, target):
+        company = target.company_id if 'company_id' in target._fields else False
+        if company and (company not in self.env.companies or (lead.company_id and company != lead.company_id)):
+            raise UserError(_('Das Ziel gehört zu einem anderen Unternehmen.'))
+
+    def _manual_move_ticket(self, lead, team, category):
+        team.check_access('read')
+        self._manual_move_check_company(lead, team)
+        Ticket = self.env['helpdesk.ticket']
+        vals = {'name': lead.name, 'team_id': team.id}
+        optional = {
+            'partner_id': lead.partner_id.id,
+            'partner_name': lead.contact_name or lead.partner_name,
+            'partner_email': lead.email_from,
+            'partner_phone': lead.phone or self._record_value(lead, 'mobile', False),
+            'priority': lead.priority,
+            'description': self._format_original_mail_html(lead),
+        }
+        vals.update({key: value for key, value in optional.items() if key in Ticket._fields and value})
+        if category == 'ticket_order':
+            vals['name'] = _('Kartenbestellung: %s') % lead.name
+        # No automatic subscription/creation message; actual existing emails are
+        # moved below, not posted a second time.
+        ticket = Ticket.with_context(tracking_disable=True, mail_create_nosubscribe=True,
+                                     mail_create_nolog=True, mail_auto_subscribe_no_notify=True).create(vals)
+        ticket.check_access('write')
+        return ticket
+
+    def _manual_move_thread(self, lead, target, history):
+        """Use Odoo's native thread transfer, retaining original Message-IDs."""
+        lead.check_access('write')
+        target.check_access('write')
+        if not hasattr(target, 'message_change_thread') or 'message_ids' not in target._fields:
+            raise UserError(_('Das ausgewählte Ziel unterstützt keinen Chatter.'))
+        self._manual_move_check_company(lead, target)
+        # Record-level attachments keep their IDs, including inline image links.
+        attachments = self.env['ir.attachment'].sudo().search([
+            ('res_model', '=', lead._name), ('res_id', '=', lead.id), ('res_field', '=', False),
+        ])
+        attachments.write({'res_model': target._name, 'res_id': target.id})
+        # Odoo's method remaps model-specific subtypes as appropriate and moves
+        # the real messages rather than recreating them with new Message-IDs.
+        lead.sudo().message_change_thread(target.sudo())
+        # Open activities must be moved before archive: Odoo can remove them on archive.
+        activities = self.env['mail.activity'].sudo().search([
+            ('res_model', '=', lead._name), ('res_id', '=', lead.id),
+        ])
+        if activities:
+            activity_target = target if 'activity_ids' in target._fields else history
+            activities.write({
+                'res_model_id': self.env['ir.model']._get_id(activity_target._name),
+                'res_id': activity_target.id,
+            })
+        # CRM descriptions are editable and not necessarily part of the email thread.
+        if lead.description:
+            self._manual_move_note(target, Markup('<p><b>%s</b></p>%s') % (
+                _('CRM-Beschreibung (Stand bei Übergabe)'), Markup(lead.description)))
+
+    def _manual_move_from_crm(self, wizard):
+        wizard.ensure_one()
+        wizard.check_access('read')
+        lead = wizard.lead_id.exists()
+        if not lead or not self.env.user.has_group('base.group_user'):
+            raise UserError(_('Kein gültiger CRM-Datensatz.'))
+        lead.check_access('write')
+        # Serialize two concurrent attempts on the same CRM record.
+        self.env.cr.execute('SELECT id FROM crm_lead WHERE id = %s FOR UPDATE', (lead.id,))
+        lead.invalidate_recordset()
+        if lead.inbox_filter_moved_out:
+            raise UserError(_('Dieser CRM-Datensatz wurde bereits verschoben.'))
+        choice = wizard.destination
+        if choice not in dict(wizard._selection_destination()):
+            raise UserError(_('Dieses Ziel ist nicht mehr verfügbar.'))
+        category = ('support' if choice.startswith('support:') else
+                    'production' if choice in ('project', 'event', 'task') else choice)
+        history, previous = self._manual_move_previous(lead)
+        if history.perfect_recognized and not wizard.override_lock:
+            raise UserError(_('Bitte die Korrektur der bisherigen Bestätigung ausdrücklich bestätigen.'))
+        if history:
+            history.check_access('write')
+        else:
+            history = self.env['inbox.filter.history'].create_from_lead(lead, {
+                'category': previous, 'reason': _('Bisheriger CRM-Status, ohne vorhandene Filterhistorie.'),
+            }).with_env(self.env)
+        # Learn against the ORIGINAL category, before replacing the decision.
+        if history.category != previous:
+            history.with_context(inbox_filter_allow_locked_write=True).write({'category': previous})
+        previous_reason = history.reason or ''
+        reason = (wizard.reason or '').strip()
+        decision = history.decision_dict()
+        decision.update({
+            'category': category, 'previous_category': previous,
+            'previous_reason': previous_reason,
+            'reason': reason or _('Manuell im CRM verschoben.'),
+            'confidence': 1.0, 'suggested_title': lead.name,
+            'target_model': '', 'target_id': 0, 'target_name': '',
+            'employee_id': 0, 'employee_name': '', 'support_reason': '',
+        })
+        vals = {
+            'category': category, 'status': 'corrected', 'confidence': 1.0,
+            'reason': decision['reason'], 'error_message': False,
+            'retry_count': 0, 'next_retry_at': False, 'last_retry_at': False,
+            'target_stage_id': False, 'project_id': False, 'event_id': False,
+            'employee_id': False, 'user_id': False,
+            'ticket_ref_model': False, 'ticket_ref_id': 0,
+            'manual_thread_transferred': False,
+        }
+        target = lead
+        transferred = False
+        if category in ('support', 'ticket_order'):
+            team_id = choice.split(':', 1)[1] if category == 'support' else wizard.helpdesk_team
+            if not team_id or team_id not in dict(wizard._selection_helpdesk_team()):
+                raise UserError(_('Bitte ein verfügbares Kundendienst-Team auswählen.'))
+            team = self.env['helpdesk.team'].browse(int(team_id)).exists()
+            if not team:
+                raise UserError(_('Das Kundendienst-Team existiert nicht mehr.'))
+            target = self._manual_move_ticket(lead, team, category)
+            vals.update(ticket_ref_model=target._name, ticket_ref_id=target.id,
+                        moved_to=_('Kundendienst: %(team)s / %(ticket)s') % {'team': team.display_name, 'ticket': target.display_name})
+            decision['helpdesk_team_id'] = team.id
+            decision['helpdesk_team_name'] = team.display_name
+            transferred = True
+        elif category == 'production':
+            target = {'project': wizard.project_id, 'event': wizard.event_id, 'task': wizard.task_id}[choice].exists()
+            if not target:
+                raise UserError(_('Bitte das konkrete Ziel auswählen.'))
+            target.check_access('write')
+            self._manual_move_check_company(lead, target)
+            if choice == 'project':
+                vals['project_id'] = target.id
+            elif choice == 'event':
+                vals['event_id'] = target.id
+            else:
+                vals.update(ticket_ref_model=target._name, ticket_ref_id=target.id)
+            vals['moved_to'] = '%s: %s' % (dict(wizard._selection_destination())[choice], target.display_name)
+            transferred = True
+        elif category in ('qualified', 'band_request', 'review'):
+            stage_name = {'qualified': 'Qualifiziert', 'band_request': 'Bandanfragen', 'review': 'Zu prüfen'}[category]
+            Stage = self.env['crm.stage']
+            stages = Stage.search([('name', '=ilike', stage_name)])
+            if 'team_ids' in Stage._fields:
+                stages = stages.filtered(lambda stage: not stage.team_ids or lead.team_id in stage.team_ids)
+            stage = stages[:1] or Stage.create({'name': stage_name, 'sequence': 30})
+            lead.with_context(inbox_filter_skip_auto=True, tracking_disable=True).write({'stage_id': stage.id, 'active': True})
+            vals.update(target_stage_id=stage.id, moved_to='CRM: %s' % stage.display_name)
+        elif category == 'todo':
+            employee = wizard.employee_id.exists()
+            if not employee or not employee.user_id or not employee.user_id.active:
+                raise UserError(_('Bitte einen Mitarbeiter mit aktivem Odoo-Benutzer auswählen.'))
+            employee.check_access('read')
+            self._manual_move_check_company(lead, employee)
+            # Keep the original in CRM archive, create an activity on the active history.
+            # This avoids losing the new activity when the lead is archived.
+            if history.status == 'corrected' and history.category == 'todo' and history.employee_id == employee and not lead.active:
+                raise UserError(_('Dieser Vorgang wurde bereits diesem Mitarbeiter als ToDo zugewiesen.'))
+            target = history
+            vals.update(employee_id=employee.id, user_id=employee.user_id.id, moved_to='ToDo: %s' % employee.name)
+            decision.update(employee_id=employee.id, employee_name=employee.name)
+        elif category in ARCHIVE_CATEGORY_CODES:
+            target = history
+            vals['moved_to'] = 'Inbox Filter Archiv: %s' % CATEGORY_LABELS[category]
+        else:
+            raise UserError(_('Unbekanntes Ziel.'))
+
+        # Existing open activities are preserved as an audit snapshot when an
+        # archive filter is chosen; they should not continue as pending work.
+        if not transferred and category not in ('qualified', 'band_request', 'review'):
+            activities = lead.activity_ids.sudo()
+            if activities:
+                lines = Markup('').join(Markup('<li>%s – %s – %s%s</li>') % (
+                    a.summary or a.activity_type_id.display_name, a.user_id.display_name,
+                    a.date_deadline or '', Markup('<div>%s</div>') % Markup(a.note or '')) for a in activities)
+                self._manual_move_note(history, Markup('<p><b>%s</b></p><ul>%s</ul>') % (_('Offene CRM-Aktivitäten vor Archivierung'), lines))
+                if category == 'todo':
+                    activities.write({'res_model_id': self.env['ir.model']._get_id(history._name), 'res_id': history.id})
+        if transferred:
+            self._manual_move_thread(lead, target, history)
+            vals['manual_thread_transferred'] = True
+            decision.update(target_model=target._name, target_id=target.id, target_name=target.display_name)
+        if category not in ('qualified', 'band_request', 'review'):
+            lead.with_context(inbox_filter_skip_auto=True, tracking_disable=True).write({
+                'active': False, 'inbox_filter_moved_out': transferred,
+            })
+        if category == 'todo':
+            self.env['mail.activity'].create({
+                'activity_type_id': self.env.ref('mail.mail_activity_data_todo').id,
+                'res_model_id': self.env['ir.model']._get_id(history._name), 'res_id': history.id,
+                'user_id': wizard.employee_id.user_id.id, 'date_deadline': fields.Date.context_today(self) + timedelta(days=1),
+                'summary': lead.name, 'note': Markup('<p>%s</p><p>%s</p>') % (reason, history.raw_input or lead.name),
+            })
+        # Reuse the balanced live-learning mechanism (with its offline fallback).
+        # Do not train on team-only/target-only changes within the same category.
+        if previous != category:
+            history.with_context(inbox_filter_manual_learning_reason=reason,
+                                 inbox_filter_manual_learning_destination=vals['moved_to'])._learn_from_manual_correction(category)
+        vals.update(name='%s → %s' % (lead.name, CATEGORY_LABELS[category]),
+                    gpt_response_json=json.dumps(decision, ensure_ascii=False, indent=2),
+                    perfect_recognized=True, active=True)
+        history.with_context(inbox_filter_allow_locked_write=True).write(vals)
+        # Older duplicate sorting histories must not be used by a batch to restore
+        # or reclassify the same CRM lead behind the user's back.
+        older = self.env['inbox.filter.history'].with_context(active_test=False).search([
+            ('lead_id', '=', lead.id), ('id', '!=', history.id), ('perfect_recognized', '=', False),
+        ])
+        if older:
+            older.write({'perfect_recognized': True})
+        note = Markup('<p><b>%s</b></p><p>%s → %s</p><p>%s: %s</p>') % (
+            _('Inbox Filter: manuell verschoben'), CATEGORY_LABELS[previous], vals['moved_to'], _('Begründung'), decision['reason'])
+        self._manual_move_note(history, note)
+        if target != history:
+            self._manual_move_note(target, note)
+        if target != lead:
+            self._manual_move_note(lead, note)
+        return {
+            'type': 'ir.actions.act_window', 'name': target.display_name,
+            'res_model': target._name, 'res_id': target.id, 'view_mode': 'form',
+            'target': 'current', 'context': {'active_test': False},
+        }

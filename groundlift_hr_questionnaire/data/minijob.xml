@@ -1,0 +1,870 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<odoo>
+  <data noupdate="1">
+    <record id="template_minijob" model="gl.hr.questionnaire.template">
+      <field name="name">Checkliste – Minijob</field>
+      <field name="subtitle">für geringfügig entlohnte oder kurzfristig Beschäftigte</field>
+      <field name="company_id" eval="False"/>
+      <field name="introduction">Bitte beachten Sie: Die Checkliste dient der sozialversicherungsrechtlichen Beurteilung der Beschäftigung und der Dokumentation der Entgeltunterlagen. Bitte beantworten Sie die Fragen vollständig und wahrheitsgemäß. Grundlage: fotografierte Checkliste (Stand 17.12.2025), digital nachgebildet; rechtliche Hinweise zur RV-Befreiung aktualisiert.</field>
+      <field name="declaration">Ich bestätige, dass meine Angaben vollständig und richtig sind. Ich verpflichte mich, Änderungen, insbesondere die Aufnahme oder Beendigung weiterer Beschäftigungen, unverzüglich mitzuteilen. Die Hinweise zur sozialversicherungsrechtlichen Beurteilung und – falls beantragt – zur Rentenversicherungsbefreiung habe ich zur Kenntnis genommen. Bei einem unterschriebenen Upload bestätige ich, dass das Dokument den hier eingetragenen Angaben entspricht.</field>
+    </record>
+    <record id="field_legal_name" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Name, Vorname</field>
+      <field name="key">legal_name</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">10</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="True"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">legal_name</field>
+    </record>
+    <record id="field_street" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Anschrift – Straße und Hausnummer</field>
+      <field name="key">street</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">20</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="True"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">private_street</field>
+    </record>
+    <record id="field_zip" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">PLZ</field>
+      <field name="key">zip</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">30</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">private_zip</field>
+    </record>
+    <record id="field_city" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Ort</field>
+      <field name="key">city</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">40</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">private_city</field>
+    </record>
+    <record id="field_country" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Wohnland (ISO-Ländercode)</field>
+      <field name="key">country</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">50</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">private_country_id</field>
+      <field name="default_value">DE</field>
+      <field name="help_text">z. B. DE, AT, CH</field>
+    </record>
+    <record id="field_phone" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Telefon</field>
+      <field name="key">phone</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">60</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">private_phone</field>
+    </record>
+    <record id="field_email" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Private E-Mail (ergänzend)</field>
+      <field name="key">email</field>
+      <field name="kind">email</field>
+      <field name="page">1</field>
+      <field name="sequence">70</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">private_email</field>
+    </record>
+    <record id="field_tax_id" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Steueridentifikationsnummer</field>
+      <field name="key">tax_id</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">80</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="True"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">gl_tax_id</field>
+    </record>
+    <record id="field_bank_name" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Name der Bank</field>
+      <field name="key">bank_name</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">90</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">bank_name</field>
+    </record>
+    <record id="field_iban" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">IBAN</field>
+      <field name="key">iban</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">100</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="True"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">iban</field>
+    </record>
+    <record id="field_ssn" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Rentenversicherungsnummer</field>
+      <field name="key">ssn</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">110</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="True"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">ssnid</field>
+      <field name="help_text">Falls unbekannt, Geburtsname, Geburtsdatum, Geburtsort, Geschlecht und Staatsangehörigkeit angeben.</field>
+    </record>
+    <record id="field_birth_name" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Geburtsname</field>
+      <field name="key">birth_name</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">120</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">gl_birth_name</field>
+    <field name="condition_key">ssn</field><field name="condition_value"></field></record>
+    <record id="field_birthday" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Geburtsdatum</field>
+      <field name="key">birthday</field>
+      <field name="kind">date</field>
+      <field name="page">1</field>
+      <field name="sequence">130</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">birthday</field>
+    </record>
+    <record id="field_birth_place" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Geburtsort</field>
+      <field name="key">birth_place</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">140</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">place_of_birth</field>
+    </record>
+    <record id="field_birth_country" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Geburtsland (ISO-Code)</field>
+      <field name="key">birth_country</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">150</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">country_of_birth</field>
+    </record>
+    <record id="field_gender" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Geschlecht</field>
+      <field name="key">gender</field>
+      <field name="kind">choice</field>
+      <field name="page">1</field>
+      <field name="sequence">160</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">sex</field>
+      <field name="options">female|weiblich
+male|männlich
+other|divers / andere</field>
+    </record>
+    <record id="field_nationality" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Staatsangehörigkeit (ISO-Code)</field>
+      <field name="key">nationality</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">170</field>
+      <field name="section">1. Persönliche Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="True"/>
+      <field name="mapping">country_id</field>
+      <field name="help_text">z. B. DE für deutsch</field>
+    </record>
+    <record id="field_employment_status" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Status</field>
+      <field name="key">employment_status</field>
+      <field name="kind">choice</field>
+      <field name="page">1</field>
+      <field name="sequence">180</field>
+      <field name="section">2. Status bei Beginn der Beschäftigung</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">pupil|Schüler/in
+student|Student/in
+school_training|Schulentlassene/r mit Berufsausbildungsabsicht
+school_study|Schulentlassene/r mit Studienabsicht
+school_voluntary|Schulentlassene/r mit Freiwilligendienstabsicht
+unemployed|Beschäftigungslose/r Arbeit-/Ausbildungssuchende/r
+voluntary|Freiwilligendienstleistende/r
+intern|Praktikant/in
+civil|Beamtin/Beamter
+self|Selbstständige/r
+main_job|Arbeitnehmer/in mit sozialversicherungspflichtiger Hauptbeschäftigung
+unpaid|Arbeitnehmer/in im unbezahlten Urlaub
+parental|Arbeitnehmer/in in Elternzeit
+pension_before|Altersvollrentner vor Erreichen der Regelaltersgrenze
+pension_after|Altersvollrentner nach Erreichen der Regelaltersgrenze
+pension_other|Versorgungsempfänger nach Erreichen einer Altersgrenze
+other|Sonstige</field>
+    <field name="mapping">gl_employment_status</field></record>
+    <record id="field_status_other" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Sonstiger Status</field>
+      <field name="key">status_other</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">190</field>
+      <field name="section">2. Status bei Beginn der Beschäftigung</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="True"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">employment_status</field>
+      <field name="condition_value">other</field>
+    </record>
+    <record id="field_registered" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Bei der Agentur für Arbeit arbeit-/ausbildungssuchend gemeldet?</field>
+      <field name="key">registered</field>
+      <field name="kind">choice</field>
+      <field name="page">1</field>
+      <field name="sequence">200</field>
+      <field name="section">2. Status bei Beginn der Beschäftigung</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">yes|Ja
+no|Nein</field>
+    </record>
+    <record id="field_agency" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Agentur für Arbeit in</field>
+      <field name="key">agency</field>
+      <field name="kind">text</field>
+      <field name="page">1</field>
+      <field name="sequence">210</field>
+      <field name="section">2. Status bei Beginn der Beschäftigung</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">registered</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_benefits" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Leistungsbezug</field>
+      <field name="key">benefits</field>
+      <field name="kind">choice</field>
+      <field name="page">1</field>
+      <field name="sequence">220</field>
+      <field name="section">2. Status bei Beginn der Beschäftigung</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">yes|mit Leistungsbezug
+no|ohne Leistungsbezug</field>
+      <field name="condition_key">registered</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_health_insurance" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Ich bin in der gesetzlichen Krankenversicherung versichert.</field>
+      <field name="key">health_insurance</field>
+      <field name="kind">choice</field>
+      <field name="page">2</field>
+      <field name="sequence">230</field>
+      <field name="section">3. Angaben zur gesetzlichen Krankenversicherung</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">yes|Ja
+no|Nein (Nachweis der privaten Versicherung beifügen)</field>
+    <field name="mapping">gl_health_insurance</field></record>
+    <record id="field_health_name" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Krankenkasse</field>
+      <field name="key">health_name</field>
+      <field name="kind">text</field>
+      <field name="page">2</field>
+      <field name="sequence">240</field>
+      <field name="section">3. Angaben zur gesetzlichen Krankenversicherung</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="True"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">health_insurance</field>
+      <field name="condition_value">yes</field>
+    <field name="mapping">gl_health_name</field></record>
+    <record id="field_health_type" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Art der Versicherung</field>
+      <field name="key">health_type</field>
+      <field name="kind">choice</field>
+      <field name="page">2</field>
+      <field name="sequence">250</field>
+      <field name="section">3. Angaben zur gesetzlichen Krankenversicherung</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">own|Eigene Mitgliedschaft
+family|Familienversicherung</field>
+      <field name="condition_key">health_insurance</field>
+      <field name="condition_value">yes</field>
+    <field name="mapping">gl_health_type</field></record>
+    <record id="field_private_proof" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Nachweis der privaten Krankenversicherung wird separat vorgelegt.</field>
+      <field name="key">private_proof</field>
+      <field name="kind">check</field>
+      <field name="page">2</field>
+      <field name="sequence">260</field>
+      <field name="section">3. Angaben zur gesetzlichen Krankenversicherung</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">health_insurance</field>
+      <field name="condition_value">no</field>
+    </record>
+    <record id="field_other_jobs" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Es bestehen derzeit Beschäftigungsverhältnisse bei anderen Arbeitgebern.</field>
+      <field name="key">other_jobs</field>
+      <field name="kind">choice</field>
+      <field name="page">2</field>
+      <field name="sequence">270</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">yes|Ja
+no|Nein</field>
+    <field name="mapping">gl_other_jobs</field></record>
+    <record id="field_job1_start" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Beschäftigungsbeginn 1</field>
+      <field name="key">job1_start</field>
+      <field name="kind">date</field>
+      <field name="page">2</field>
+      <field name="sequence">280</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">other_jobs</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_job1_employer" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Arbeitgeber 1 mit Adresse (freiwillig)</field>
+      <field name="key">job1_employer</field>
+      <field name="kind">textarea</field>
+      <field name="page">2</field>
+      <field name="sequence">290</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">other_jobs</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_job1_type" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Art der Beschäftigung 1</field>
+      <field name="key">job1_type</field>
+      <field name="kind">choice</field>
+      <field name="page">2</field>
+      <field name="sequence">300</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">mini_rv|geringfügig entlohnt – mit Eigenanteil zur RV
+mini_no_rv|geringfügig entlohnt – ohne Eigenanteil zur RV
+main|mehr als geringfügig entlohnt
+short|kurzfristig</field>
+      <field name="condition_key">other_jobs</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_job1_income" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Regelmäßiges Bruttoentgelt pro Monat 1 (EUR)</field>
+      <field name="key">job1_income</field>
+      <field name="kind">text</field>
+      <field name="page">2</field>
+      <field name="sequence">310</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">other_jobs</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_job2_start" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Beschäftigungsbeginn 2</field>
+      <field name="key">job2_start</field>
+      <field name="kind">date</field>
+      <field name="page">2</field>
+      <field name="sequence">320</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">other_jobs</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_job2_employer" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Arbeitgeber 2 mit Adresse (freiwillig)</field>
+      <field name="key">job2_employer</field>
+      <field name="kind">textarea</field>
+      <field name="page">2</field>
+      <field name="sequence">330</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">other_jobs</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_job2_type" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Art der Beschäftigung 2</field>
+      <field name="key">job2_type</field>
+      <field name="kind">choice</field>
+      <field name="page">2</field>
+      <field name="sequence">340</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">mini_rv|geringfügig entlohnt – mit Eigenanteil zur RV
+mini_no_rv|geringfügig entlohnt – ohne Eigenanteil zur RV
+main|mehr als geringfügig entlohnt
+short|kurzfristig</field>
+      <field name="condition_key">other_jobs</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_job2_income" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Regelmäßiges Bruttoentgelt pro Monat 2 (EUR)</field>
+      <field name="key">job2_income</field>
+      <field name="kind">text</field>
+      <field name="page">2</field>
+      <field name="sequence">350</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">other_jobs</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_more_jobs" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Weitere Beschäftigungen (ggf. zusätzlich angeben)</field>
+      <field name="key">more_jobs</field>
+      <field name="kind">textarea</field>
+      <field name="page">2</field>
+      <field name="sequence">360</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">other_jobs</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_exceed_limit" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Übersteigt die Summe der relevanten Minijob-Bruttoentgelte die geltende Minijob-Grenze (2026: 603 EUR/Monat)?</field>
+      <field name="key">exceed_limit</field>
+      <field name="kind">choice</field>
+      <field name="page">2</field>
+      <field name="sequence">370</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">yes|Ja
+no|Nein
+na|Nicht zutreffend / durch Arbeitgeber zu prüfen</field>
+    </record>
+    <record id="field_limits_note" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Bei mehreren Beschäftigungen ist die sozialversicherungsrechtliche Zusammenrechnung durch den Arbeitgeber zu prüfen. Maßgeblich ist die im jeweiligen Beschäftigungsjahr geltende Grenze.</field>
+      <field name="key">limits_note</field>
+      <field name="kind">note</field>
+      <field name="page">2</field>
+      <field name="sequence">380</field>
+      <field name="section">4. Weitere Beschäftigungen</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_job_type" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Vorgesehene Beschäftigungsart</field>
+      <field name="key">job_type</field>
+      <field name="kind">choice</field>
+      <field name="page">2</field>
+      <field name="sequence">390</field>
+      <field name="section">Ergänzende Angaben bei kurzfristiger Beschäftigung</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">mini|Geringfügig entlohnte Beschäftigung (Minijob)
+short|Kurzfristige Beschäftigung
+unknown|Noch zu klären</field>
+      <field name="default_value">mini</field>
+    </record>
+    <record id="field_short_history" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Kurzfristige Vorbeschäftigungen im laufenden Kalenderjahr (Zeitraum, Arbeitstage, Tätigkeit)</field>
+      <field name="key">short_history</field>
+      <field name="kind">textarea</field>
+      <field name="page">2</field>
+      <field name="sequence">400</field>
+      <field name="section">Ergänzende Angaben bei kurzfristiger Beschäftigung</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">job_type</field>
+      <field name="condition_value">short</field>
+      <field name="help_text">Ergänzung, da die entsprechende Originalseite nicht vorliegt.</field>
+    </record>
+    <record id="field_rv_request" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Ich beantrage die Befreiung von der Rentenversicherungspflicht (§ 6 Abs. 1b SGB VI).</field>
+      <field name="key">rv_request</field>
+      <field name="kind">choice</field>
+      <field name="page">3</field>
+      <field name="sequence">410</field>
+      <field name="section">5. Rentenversicherung / Anlage: Befreiungsantrag</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="options">yes|Ja, Befreiung beantragen
+no|Nein, keinen Befreiungsantrag stellen
+na|Nicht zutreffend / kurzfristige Beschäftigung</field>
+    <field name="mapping">gl_rv_request</field></record>
+    <record id="field_rv_text" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Hiermit beantrage ich die Befreiung von der Versicherungspflicht in der gesetzlichen Rentenversicherung im Rahmen meiner geringfügig entlohnten Beschäftigung. Ich habe die Hinweise zu den möglichen Folgen zur Kenntnis genommen. Die Befreiung gilt grundsätzlich für alle gleichzeitig ausgeübten geringfügig entlohnten Beschäftigungen. Ich informiere andere Arbeitgeber über diesen Antrag. Seit 1. Juli 2026 kann eine Befreiung einmalig für die Zukunft aufgehoben werden.</field>
+      <field name="key">rv_text</field>
+      <field name="kind">note</field>
+      <field name="page">3</field>
+      <field name="sequence">420</field>
+      <field name="section">5. Rentenversicherung / Anlage: Befreiungsantrag</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">rv_request</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_rv_place" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Ort</field>
+      <field name="key">rv_place</field>
+      <field name="kind">text</field>
+      <field name="page">3</field>
+      <field name="sequence">430</field>
+      <field name="section">5. Rentenversicherung / Anlage: Befreiungsantrag</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">rv_request</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_rv_date" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Datum</field>
+      <field name="key">rv_date</field>
+      <field name="kind">date</field>
+      <field name="page">3</field>
+      <field name="sequence">440</field>
+      <field name="section">5. Rentenversicherung / Anlage: Befreiungsantrag</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">rv_request</field>
+      <field name="condition_value">yes</field>
+    <field name="mapping">gl_rv_request_date</field></record>
+    <record id="field_rv_read" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Merkblatt zu den Folgen der Befreiung zur Kenntnis genommen.</field>
+      <field name="key">rv_read</field>
+      <field name="kind">check</field>
+      <field name="page">3</field>
+      <field name="sequence">450</field>
+      <field name="section">5. Rentenversicherung / Anlage: Befreiungsantrag</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">rv_request</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_rv_guardian" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Name der gesetzlichen Vertretung (falls erforderlich)</field>
+      <field name="key">rv_guardian</field>
+      <field name="kind">text</field>
+      <field name="page">3</field>
+      <field name="sequence">460</field>
+      <field name="section">5. Rentenversicherung / Anlage: Befreiungsantrag</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="True"/>
+      <field name="prefill" eval="False"/>
+      <field name="condition_key">rv_request</field>
+      <field name="condition_value">yes</field>
+    </record>
+    <record id="field_employer_form" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Name: __________________________________________
+Betriebsnummer: _________________________________
+Befreiungsantrag eingegangen am: __________________
+Befreiung wirkt ab: _______________________________
+Ort, Datum / Unterschrift Arbeitgeber/in: ______________________________
+Hinweis: Antrag zu den Entgeltunterlagen nehmen; nicht an die Minijob-Zentrale senden. Die Meldung erfolgt durch den Arbeitgeber.</field>
+      <field name="key">employer_form</field>
+      <field name="kind">note</field>
+      <field name="page">3</field>
+      <field name="sequence">470</field>
+      <field name="section">Arbeitgeber/in (zur Bearbeitung durch die Personalabteilung)</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_rv_info_general" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Allgemeines
+Geringfügig entlohnte Beschäftigte sind grundsätzlich rentenversicherungspflichtig. Im gewerblichen Minijob trägt der Arbeitgeber regelmäßig einen Pauschalbeitrag von 15 %, der Arbeitnehmer grundsätzlich den verbleibenden Anteil von 3,6 % zum Gesamtbeitrag von 18,6 %. Bei niedrigen Entgelten ist gegebenenfalls die Mindestbeitragsbemessungsgrundlage zu beachten.</field>
+      <field name="key">rv_info_general</field>
+      <field name="kind">note</field>
+      <field name="page">4</field>
+      <field name="sequence">480</field>
+      <field name="section">Merkblatt über die möglichen Folgen einer Befreiung von der Rentenversicherungspflicht</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_rv_info_advantages" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Vorteile der Pflichtbeiträge
+Die Beschäftigungszeit kann vollständig auf rentenrechtliche Wartezeiten angerechnet werden. Pflichtbeiträge können unter weiteren Voraussetzungen Ansprüche auf Rehabilitation, Erwerbsminderungsrente, Übergangsgeld, frühere Altersrente und staatlich geförderte Altersvorsorge unterstützen. Das Arbeitsentgelt wird bei der Rentenberechnung grundsätzlich stärker berücksichtigt als bei einer Befreiung.</field>
+      <field name="key">rv_info_advantages</field>
+      <field name="kind">note</field>
+      <field name="page">4</field>
+      <field name="sequence">490</field>
+      <field name="section">Merkblatt über die möglichen Folgen einer Befreiung von der Rentenversicherungspflicht</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_rv_info_application" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Antrag und Wirkung
+Eine Befreiung ist beim Arbeitgeber schriftlich oder elektronisch zu beantragen. Der Arbeitgeber dokumentiert den Eingang und meldet die Befreiung zur nächsten Abrechnung, spätestens innerhalb von sechs Wochen. Bei fristgerechter Meldung wirkt sie grundsätzlich ab Monatsbeginn des Antragseingangs, frühestens ab Beschäftigungsbeginn. Seit 1. Juli 2026 ist eine einmalige Aufhebung für die Zukunft möglich. Die Auswirkungen bei mehreren Minijobs sind zu berücksichtigen.</field>
+      <field name="key">rv_info_application</field>
+      <field name="kind">note</field>
+      <field name="page">4</field>
+      <field name="sequence">500</field>
+      <field name="section">Merkblatt über die möglichen Folgen einer Befreiung von der Rentenversicherungspflicht</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_rv_info_consequence" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Konsequenzen
+Bei Befreiung entfällt der Arbeitnehmeranteil; der Arbeitgeber zahlt weiterhin den pauschalen Rentenversicherungsbeitrag. Dadurch können Wartezeiten und Rentenansprüche geringer ausfallen. Bei Fragen wird eine individuelle Beratung durch die Deutsche Rentenversicherung empfohlen. Offizielle Informationen: www.minijob-zentrale.de und www.deutsche-rentenversicherung.de.</field>
+      <field name="key">rv_info_consequence</field>
+      <field name="kind">note</field>
+      <field name="page">4</field>
+      <field name="sequence">510</field>
+      <field name="section">Merkblatt über die möglichen Folgen einer Befreiung von der Rentenversicherungspflicht</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_guidance_general" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Der Arbeitgeber muss die Beschäftigung sozialversicherungsrechtlich beurteilen, melden und Beiträge entrichten. Arbeitnehmer haben die dafür erforderlichen Angaben zu machen und Nachweise vorzulegen. Die Checkliste dient als interne Dokumentation; sie ersetzt weder die Sozialversicherungsmeldung noch den Arbeitsvertrag. Die Angaben sind bei Bedarf durch Nachweise (z. B. Immatrikulationsbescheinigung) zu ergänzen.</field>
+      <field name="key">guidance_general</field>
+      <field name="kind">note</field>
+      <field name="page">5</field>
+      <field name="sequence">520</field>
+      <field name="section">Erläuterungen zur Checkliste – Allgemeines und Punkte 1 bis 3</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_guidance_one" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Zu 1. Persönliche Angaben
+Für die Sozialversicherungsmeldung ist die Rentenversicherungsnummer erforderlich. Falls sie nicht bekannt ist, werden insbesondere Geburtsname, Geburtsdatum, Geburtsort, Geschlecht und Staatsangehörigkeit benötigt.</field>
+      <field name="key">guidance_one</field>
+      <field name="kind">note</field>
+      <field name="page">5</field>
+      <field name="sequence">530</field>
+      <field name="section">Erläuterungen zur Checkliste – Allgemeines und Punkte 1 bis 3</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_guidance_two" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Zu 2. Status
+Der Status bei Beschäftigungsbeginn ist für die versicherungsrechtliche Beurteilung relevant. Bei Schülern, Studierenden, Selbstständigen, Beamten, Beschäftigten mit Hauptbeschäftigung und Personen zwischen Schule und Ausbildung oder Studium gelten unterschiedliche Voraussetzungen. Bei kurzfristiger Beschäftigung sind Vorbeschäftigungen, Zeitgrenzen und gegebenenfalls Berufsmäßigkeit zu prüfen. Die Checkliste ersetzt keine Einzelfallprüfung.</field>
+      <field name="key">guidance_two</field>
+      <field name="kind">note</field>
+      <field name="page">5</field>
+      <field name="sequence">540</field>
+      <field name="section">Erläuterungen zur Checkliste – Allgemeines und Punkte 1 bis 3</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_guidance_three" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Zu 3. Krankenversicherung
+Bei geringfügig entlohnter Beschäftigung hängt die pauschale Krankenversicherung des Arbeitgebers vom Versicherungsstatus ab. Bei privater Krankenversicherung ist ein geeigneter Nachweis zu den Entgeltunterlagen zu nehmen.</field>
+      <field name="key">guidance_three</field>
+      <field name="kind">note</field>
+      <field name="page">5</field>
+      <field name="sequence">550</field>
+      <field name="section">Erläuterungen zur Checkliste – Allgemeines und Punkte 1 bis 3</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_guidance_four" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Zu 4. Weitere Beschäftigungen
+Der Arbeitnehmer muss weitere Beschäftigungen und relevante Vorbeschäftigungen mitteilen. Der Arbeitgeber prüft eine mögliche Zusammenrechnung und dokumentiert die Angaben. Bei grenzüberschreitender Beschäftigung sind gegebenenfalls europäische Rechtsvorschriften und ein Nachweis über die anzuwendenden Rechtsvorschriften (A1) zu beachten.</field>
+      <field name="key">guidance_four</field>
+      <field name="kind">note</field>
+      <field name="page">6</field>
+      <field name="sequence">560</field>
+      <field name="section">Erläuterungen zur Checkliste – Punkte 4 und 5</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_guidance_five" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Zu 5. Wirkung der Befreiung
+Der Befreiungsantrag wird beim Arbeitgeber gestellt und dort dokumentiert. Die Befreiung wird über das Meldeverfahren an die Minijob-Zentrale gemeldet. Die Sechs-Wochen-Frist sowie der tatsächliche Beschäftigungsbeginn sind zu berücksichtigen. Die seit 1. Juli 2026 mögliche einmalige Aufhebung wirkt grundsätzlich für zukünftige Zeiträume. Die Befreiung bzw. Aufhebung gilt bei mehreren gleichzeitig ausgeübten Minijobs grundsätzlich einheitlich.</field>
+      <field name="key">guidance_five</field>
+      <field name="kind">note</field>
+      <field name="page">6</field>
+      <field name="sequence">570</field>
+      <field name="section">Erläuterungen zur Checkliste – Punkte 4 und 5</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_guidance_end" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Weitere Informationen und aktuelle amtliche Formulare: www.minijob-zentrale.de. Die vorliegende digitale Fassung ist eine betriebliche Nachbildung der fotografierten Unterlagen, kein amtlich freigegebenes Original. Bitte vor Verwendung durch Personalabrechnung / Steuerberatung prüfen.</field>
+      <field name="key">guidance_end</field>
+      <field name="kind">note</field>
+      <field name="page">6</field>
+      <field name="sequence">580</field>
+      <field name="section">Erläuterungen zur Checkliste – Punkte 4 und 5</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_sign_place" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Ort</field>
+      <field name="key">sign_place</field>
+      <field name="kind">text</field>
+      <field name="page">6</field>
+      <field name="sequence">590</field>
+      <field name="section">Abschließende Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_sign_date" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Datum</field>
+      <field name="key">sign_date</field>
+      <field name="kind">date</field>
+      <field name="page">6</field>
+      <field name="sequence">600</field>
+      <field name="section">Abschließende Angaben</field>
+      <field name="required" eval="True"/>
+      <field name="full_width" eval="False"/>
+      <field name="prefill" eval="False"/>
+    </record>
+    <record id="field_guardian_name" model="gl.hr.questionnaire.field">
+      <field name="template_id" ref="template_minijob"/>
+      <field name="name">Gesetzliche Vertretung (falls erforderlich)</field>
+      <field name="key">guardian_name</field>
+      <field name="kind">text</field>
+      <field name="page">6</field>
+      <field name="sequence">610</field>
+      <field name="section">Abschließende Angaben</field>
+      <field name="required" eval="False"/>
+      <field name="full_width" eval="True"/>
+      <field name="prefill" eval="False"/>
+    </record>
+  </data>
+</odoo>

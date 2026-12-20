@@ -1,0 +1,33 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_content,gl.app.content,model_gl_app_content,group_app_manager,1,1,1,1
+access_settings,gl.app.settings,model_gl_app_settings,group_app_manager,1,1,0,0
+access_push,gl.app.push,model_gl_app_push,group_app_manager,1,1,1,1
+access_metric,gl.app.metric,model_gl_app_metric,group_app_manager,1,0,0,0
+access_content_admin,gl.app.content admin,model_gl_app_content,base.group_system,1,1,1,1
+access_settings_admin,gl.app.settings admin,model_gl_app_settings,base.group_system,1,1,0,0
+access_push_admin,gl.app.push admin,model_gl_app_push,base.group_system,1,1,1,1
+access_metric_admin,gl.app.metric admin,model_gl_app_metric,base.group_system,1,0,0,0
+access_travel_event_manager,gl.app.travel.event manager,model_gl_app_travel_event,group_app_manager,1,1,1,1
+access_travel_event_admin,gl.app.travel.event admin,model_gl_app_travel_event,base.group_system,1,1,1,1
+access_postcode_admin,gl.app.postcode.dataset admin,model_gl_app_postcode_dataset,base.group_system,1,1,1,1
+access_gl_moment_delivery_admin,gl.app.moment.delivery admin,model_gl_app_moment_delivery,base.group_system,1,0,0,0
+access_media_preview_admin,gl.app.media.preview admin,model_gl_app_media_preview,base.group_system,1,0,0,0
+access_visit_delivery_admin,gl.app.visit.delivery admin,model_gl_app_visit_delivery,base.group_system,1,0,0,0
+access_preorder_bar_user,gl.app.preorder.bar user,model_gl_app_preorder_bar,base.group_user,1,0,0,0
+access_preorder_bar_manager,gl.app.preorder.bar manager,model_gl_app_preorder_bar,group_app_manager,1,1,1,0
+access_preorder_bar_admin,gl.app.preorder.bar admin,model_gl_app_preorder_bar,base.group_system,1,1,1,0
+access_preorder_menu_event,gl.app.preorder.menu event user,model_gl_app_preorder_menu,event.group_event_user,1,1,1,1
+access_preorder_menu_manager,gl.app.preorder.menu manager,model_gl_app_preorder_menu,group_app_manager,1,1,1,1
+access_preorder_menu_admin,gl.app.preorder.menu admin,model_gl_app_preorder_menu,base.group_system,1,1,1,1
+access_gl_gift_offer_manager,gl.app.gift.offer manager,model_gl_app_gift_offer,group_app_manager,1,1,1,0
+access_gl_gift_offer_admin,gl.app.gift.offer admin,model_gl_app_gift_offer,base.group_system,1,1,1,0
+access_gl_credit_pickup_admin,gl.app.credit.pickup admin,model_gl_app_credit_pickup,base.group_system,1,0,0,0
+access_gl_credit_line_admin,gl.app.credit.pickup.line admin,model_gl_app_credit_pickup_line,base.group_system,1,0,0,0
+access_gl_friendship_admin,gl.app.friendship admin,model_gl_app_friendship,base.group_system,1,0,0,0
+access_gl_friend_invite_admin,gl.app.friend.invite admin,model_gl_app_friend_invite,base.group_system,1,0,0,0
+access_gl_default_menu_admin,gl.app.preorder.default.menu admin,model_gl_app_preorder_default_menu,base.group_system,1,1,1,1
+access_gl_default_menu_manager,gl.app.preorder.default.menu manager,model_gl_app_preorder_default_menu,group_app_manager,1,1,1,1
+access_gl_contact_profile_admin,gl.app.contact.profile admin,model_gl_app_contact_profile,base.group_system,1,0,0,0
+access_gl_contact_match_admin,gl.app.contact.match admin,model_gl_app_contact_match,base.group_system,1,0,0,0
+access_gl_app_text_admin,gl.app.text admin,model_gl_app_text,base.group_system,1,1,0,0
+access_gl_app_text_manager,gl.app.text manager,model_gl_app_text,group_app_manager,1,1,0,0

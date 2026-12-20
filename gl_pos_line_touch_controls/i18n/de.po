@@ -1,0 +1,19 @@
+# Translation of GROUNDLIFT POS touch controls.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: gl_pos_line_touch_controls
+#. odoo-javascript
+#: code:addons/gl_pos_line_touch_controls/static/src/xml/quick_actions.xml:0
+msgid "Cancel current order"
+msgstr "Stornieren"
+
+#. module: gl_pos_line_touch_controls
+#. odoo-javascript
+#: code:addons/gl_pos_line_touch_controls/static/src/xml/quick_actions.xml:0
+msgid "Tip"
+msgstr "Trinkgeld"

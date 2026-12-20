@@ -252,3 +252,7 @@ Zusätzlich wurde ein Duplikatschutz ergänzt:
 - **2-wöchiger Newsletter:** Thursday, 18:00, every 14 days.
 - **Spontane Newsletter / neue Events:** Sunday, 17:00, every 14 days.
 - The planning overview is forward-looking from the current moment through the next two months, even while sending is disabled.
+
+## Sicherheitsupdate 19.0.1.5.3
+
+Siehe [UPDATE_19.0.1.5.3.md](UPDATE_19.0.1.5.3.md) für den verbindlichen neuen Startzustand, die zentrale Einstellungsseite und Deployment-Hinweise. Bei Widersprüchen zu früheren Versionshinweisen gilt diese neue Dokumentation.

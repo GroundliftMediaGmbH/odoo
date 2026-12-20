@@ -116,14 +116,17 @@ class GlHaConfig(models.Model):
     )
     power_actual_field_name = fields.Char(
         string="Technisches Feld für IST-Stromkosten",
-        default="x_studio_event_kalk_ist_sonstige_kosten",
+        default="gl_ha_power_actual_cost",
         help="Technischer Feldname auf event.event. Muss ein numerisches Feld (Float/Monetary/Integer) sein.",
     )
     power_budget_field_name = fields.Char(
         string="Technisches Feld für SOLL-Stromkosten",
-        default="x_studio_event_kalk_soll_sonstige_kosten",
-        help="Technischer Feldname auf event.event. Kann später z. B. auf x_studio_event_kalk_soll_stromkosten geändert werden.",
+        default="gl_ha_power_budget_cost",
+        help="Technischer Feldname auf event.event. Nur getrennte numerische Quellfelder, keine Kalkulationsfelder.",
     )
+    power_legacy_average_cost = fields.Float(string="Gesicherter bisheriger Stromkosten-Mittelwert", readonly=True, copy=False)
+    power_max_daily_kwh = fields.Float(string="Plausibilitätsgrenze kWh pro Messtag", default=5000.0, help="Messwerte oberhalb dieser Grenze werden nicht übernommen. An tatsächliche Anlage anpassen.")
+    power_max_event_cost = fields.Float(string="Plausibilitätsgrenze Kosten pro Event", default=1000.0, help="Oberhalb dieser Grenze werden IST- und historische SOLL-Quellen nicht übernommen.")
     power_current_average_cost = fields.Float(
         string="Aktueller SOLL-Mittelwert", digits=(16, 6), readonly=True
     )
@@ -202,7 +205,7 @@ class GlHaConfig(models.Model):
                 (rec.power_actual_field_name, _("IST-Stromkosten")),
                 (rec.power_budget_field_name, _("SOLL-Stromkosten")),
             ):
-                if not value or not pattern.match(value.strip()):
+                if not value or not pattern.match(value.strip()) or value.strip().startswith(("x_studio_event_kalk_", "gl_calc_")):
                     raise ValidationError(_("Ungültiger technischer Feldname für %s.") % label)
 
     def init(self):
@@ -264,13 +267,19 @@ class GlHaConfig(models.Model):
         """)
         self.env.cr.execute("""
             UPDATE gl_ha_config
-               SET power_actual_field_name = 'x_studio_event_kalk_ist_sonstige_kosten'
-             WHERE power_actual_field_name IS NULL OR power_actual_field_name = ''
+               SET power_legacy_average_cost = power_current_average_cost
+             WHERE power_budget_field_name LIKE 'x_studio_event_kalk_%'
+               AND COALESCE(power_legacy_average_cost, 0) = 0
         """)
         self.env.cr.execute("""
             UPDATE gl_ha_config
-               SET power_budget_field_name = 'x_studio_event_kalk_soll_sonstige_kosten'
-             WHERE power_budget_field_name IS NULL OR power_budget_field_name = ''
+               SET power_actual_field_name = 'gl_ha_power_actual_cost'
+             WHERE power_actual_field_name IS NULL OR power_actual_field_name = '' OR power_actual_field_name LIKE 'x_studio_event_kalk_%'
+        """)
+        self.env.cr.execute("""
+            UPDATE gl_ha_config
+               SET power_budget_field_name = 'gl_ha_power_budget_cost'
+             WHERE power_budget_field_name IS NULL OR power_budget_field_name = '' OR power_budget_field_name LIKE 'x_studio_event_kalk_%'
         """)
 
     def write(self, vals):

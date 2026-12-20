@@ -1,6 +1,6 @@
 # Inbox Filter für Odoo 19 SH
 
-Version: 19.0.1.2.1
+Version: 19.0.1.3.0
 
 ## Zweck
 GPT-gestützte Sortierung neuer CRM-Leads aus der Phase „Neu“ in:
@@ -19,6 +19,22 @@ GPT-gestützte Sortierung neuer CRM-Leads aus der Phase „Neu“ in:
 - Kundensupport
 - Zu prüfen
 
+
+## Änderungen in 19.0.1.3.0
+
+- CRM-Formular: **Verschieben in...** öffnet einen Dialog mit allen vorhandenen Filterkategorien; Kundendienst-Teams werden einzeln aus den für den Benutzer verfügbaren aktiven Teams geladen. Kartenbestellungen erhalten eine zusätzliche Team-Auswahl. Ohne installiertes Helpdesk werden diese Ziele ausgeblendet.
+- Projekt, Veranstaltung oder bestehende Projektaufgabe können direkt ausgewählt werden. Im Kundendienst wird ein neues Ticket mit Kontakt und Originalbeschreibung angelegt. Alle vorhandenen Chatter-Nachrichten (außer privaten Benutzernotifikationen), Original-Message-IDs, zugehörige Dokumentanhänge und offene Aktivitäten werden über die native Odoo-Thread-Übertragung dem Ziel zugeordnet. Falls das Ziel keine Aktivitäten unterstützt, verbleiben diese in der Filterhistorie. CRM-Beschreibung wird zusätzlich intern dokumentiert. Keine Wiederholung der ursprünglichen E-Mail durch die Verschiebefunktion.
+- Archivkategorien (inkl. SPAM): CRM-Original bleibt archiviert, Nachrichten und Dateien verbleiben dort. Offene Aktivitäten werden vor dem Archivieren in der Historie dokumentiert. ToDo wird am aktiven Historien-Datensatz angelegt; alte offene Aktivitäten werden dorthin übernommen.
+- Bestehende Filterhistorie wird aktualisiert; bei Datensätzen ohne Historie wird eine erzeugt. Die bisherige Kategorie wird aus der letzten gültigen Kategorie bzw. CRM-Phase abgeleitet. Kategorieänderungen verwenden das vorhandene balancierte KI-Lernen mit Fallback; optionale Begründung wird berücksichtigt. Team-/Zielwechsel innerhalb derselben Kategorie erzeugen keine unnötigen Regeln. Automatische Team-Auswahl der bisherigen KI-Sortierung bleibt unverändert.
+- Manuelle Korrekturen werden als **Perfekt erkannt** geschützt. Bei expliziter Korrektur eines bereits bestätigten Vorgangs muss die Bestätigung im Dialog angehakt werden. Frühere doppelte Historien desselben Leads werden ebenfalls vor Batch-Neueinsortierung geschützt. Nach tatsächlicher Thread-Übertragung ist die alte CRM-Quelle archiviert; die alten Historien-Aktionen zum Zurückholen/erneuten Kopieren sind gesperrt, um keine Duplikate zu erzeugen. Eine Rückübertragung aus dem Ziel ist nicht Bestandteil dieses Updates.
+- Das Modul bleibt unter demselben technischen Namen `inbox_filter`; keine zusätzliche Helpdesk-Pflichtabhängigkeit. Ziele werden unter den normalen Odoo-Rechten geprüft; interne technische Übertragung erfolgt erst nach Quell-/Zielberechtigungsprüfung.
+
+### Staging-Check nach Upgrade
+
+1. CRM-Eingang mit mehreren E-Mails, Antwort, interner Notiz, Anhang und offener Aktivität in ein Kundendienst-Team verschieben. Neues Ticket, Chatter, Datei-Zugriff, Team und Aktivität prüfen. Antwort auf alte Mail testen (Mailgateway/Alias der Installation).
+2. In Newsletter verschieben: CRM archiviert, Historie korrigiert/gesperrt, positive Newsletter- und ggf. negative alte Lernregel. Kein tatsächlicher Löschvorgang.
+3. Projekt, Veranstaltung, Projektaufgabe, ToDo und CRM-Filter testen. Rechte mit normalem Mitarbeiter prüfen, insbesondere Kundendienstteams und Portal-Sichtbarkeit.
+4. Lauf „Alle neu einsortieren“ darf die manuell korrigierten Vorgänge nicht verändern. Bei unveränderter Kategorie keine neue Lernregel.
 
 ## Änderungen in 19.0.1.2.1
 

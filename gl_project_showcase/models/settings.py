@@ -82,3 +82,22 @@ class ResConfigSettings(models.TransientModel):
     gl_text_aria_pdf_preview = fields.Char(string='Barrierefreiheit: PDF-Vorschaubeschreibung', config_parameter=CONFIG_PREFIX + 'aria_pdf_preview', default='PDF-Vorschau')
     gl_text_aria_lightbox = fields.Char(string='Barrierefreiheit: Galeriefenster', config_parameter=CONFIG_PREFIX + 'aria_lightbox', default='Bild in Großansicht')
     gl_text_aria_logo = fields.Char(string='Barrierefreiheit: Logo-Ersatztext', config_parameter=CONFIG_PREFIX + 'aria_logo', default='Logo')
+
+    # Privacy popup defaults, inherited by showcases without an override.
+    gl_text_analytics_title = fields.Char(string='Datenschutz-Popup: Überschrift', config_parameter=CONFIG_PREFIX + 'analytics_title', default=SHOWCASE_TEXTS['analytics_title'][1])
+    gl_text_analytics_body = fields.Text(string='Datenschutz-Popup: Datenschutztext', default=SHOWCASE_TEXTS['analytics_body'][1])
+    gl_text_analytics_privacy_link = fields.Char(string='Datenschutz-Popup: Link zur Datenschutzerklärung', config_parameter=CONFIG_PREFIX + 'analytics_privacy_link', default=SHOWCASE_TEXTS['analytics_privacy_link'][1])
+    gl_text_analytics_accept = fields.Char(string='Datenschutz-Popup: Button: Zustimmung', config_parameter=CONFIG_PREFIX + 'analytics_accept', default=SHOWCASE_TEXTS['analytics_accept'][1])
+    gl_text_analytics_decline = fields.Char(string='Datenschutz-Popup: Button: Ablehnung / Widerruf', config_parameter=CONFIG_PREFIX + 'analytics_decline', default=SHOWCASE_TEXTS['analytics_decline'][1])
+    gl_text_analytics_settings = fields.Char(string='Datenschutz-Popup: Button: Einstellungen', config_parameter=CONFIG_PREFIX + 'analytics_settings', default=SHOWCASE_TEXTS['analytics_settings'][1])
+
+    def get_values(self):
+        values = super().get_values()
+        values['gl_text_analytics_body'] = self.env['ir.config_parameter'].sudo().get_param(
+            CONFIG_PREFIX + 'analytics_body', SHOWCASE_TEXTS['analytics_body'][1])
+        return values
+
+    def set_values(self):
+        super().set_values()
+        self.env['ir.config_parameter'].sudo().set_param(
+            CONFIG_PREFIX + 'analytics_body', self.gl_text_analytics_body or False)

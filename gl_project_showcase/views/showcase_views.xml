@@ -68,7 +68,7 @@
                                 </group>
                             </group>
                         </page>
-                        <page string="Vimeo-Showreel &amp; Videos" name="videos">
+                        <page string="Vimeo / YouTube &amp; Videos" name="videos">
                             <field name="video_ids" mode="list,form" context="{'default_showcase_id': id}">
                                 <list default_order="sequence,id">
                                     <field name="sequence" widget="handle"/>
@@ -76,7 +76,7 @@
                                     <field name="show_title" optional="show"/><field name="vimeo_url"/>
                                     <field name="description" optional="show"/>
                                 <field name="document_count" string="Dateien" readonly="1" optional="show"/></list>
-                                <form string="Vimeo-Video &amp; zugehörige Dateien" class="gl-showcase-video-editor">
+                                <form string="Video &amp; zugehörige Dateien" class="gl-showcase-video-editor">
                                     <sheet>
                                         <group col="2">
                                             <field name="showcase_id" invisible="1"/>
@@ -92,7 +92,7 @@
                                             <group>
                                                 <field name="thumbnail_vimeo" widget="image" readonly="1" options="{'size': [480, 270]}"/>
                                                 <field name="thumbnail_checked_at" readonly="1"/><field name="thumbnail_fetch_note" readonly="1"/>
-                                                <button name="action_gl_refresh_thumbnail" type="object" string="Vimeo-Thumbnail erneut abrufen" class="btn-secondary" icon="fa-refresh"/>
+                                                <button name="action_gl_refresh_thumbnail" type="object" string="Video-Thumbnail erneut abrufen" class="btn-secondary" icon="fa-refresh"/>
                                             </group>
                                         </group>
                                         <separator string="Dateien zu diesem Video"/>
@@ -125,7 +125,7 @@
                                 </form></field>
                         </page>
                         <page string="Dokumente" name="documents">
-                            <div class="alert alert-info" role="alert">Dateien lassen sich einem Vimeo-Video zuordnen. Zugeordnete Dokumente erscheinen direkt unter dem jeweiligen Video; andere in der Dokumenten-Sektion.</div>
+                            <div class="alert alert-info" role="alert">Dateien lassen sich einem Video zuordnen. Zugeordnete Dokumente erscheinen direkt unter dem jeweiligen Video; andere in der Dokumenten-Sektion.</div>
                             <group col="2"><button name="action_gl_upload_documents" type="object" string="Mehrere Dokumente hochladen" class="btn-primary" icon="fa-upload"/><button name="action_gl_edit_documents" type="object" string="Dokumente gemeinsam bearbeiten" class="btn-secondary" icon="fa-pencil"/></group><field name="document_ids" mode="list,form" context="{'default_showcase_id': id}">
                                 <list editable="bottom" default_order="sequence,id">
                                     <field name="sequence" widget="handle"/>

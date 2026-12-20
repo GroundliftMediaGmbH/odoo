@@ -1,0 +1,13 @@
+/* POS shortcut (standalone, never changes native POS controls). */
+#gl-consume-shortcut{position:fixed;z-index:900;right:85px;bottom:14px;padding:12px 18px;border-radius:8px;background:#714b67;color:#fff;text-decoration:none;font:600 16px/1.2 system-ui,sans-serif;box-shadow:0 2px 6px #0003;white-space:nowrap;touch-action:manipulation}
+#gl-consume-shortcut[hidden],#gl-consume-prep-dock[hidden]{display:none!important}
+#gl-consume-shortcut.gl-consume-positioned{right:auto;bottom:auto}
+/* Preparation display: a single responsive navigation dock. Wide header placement
+   is determined by JS from the actual stage tabs, never a fixed x coordinate. */
+#gl-consume-prep-dock{position:fixed;z-index:1001;bottom:max(12px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:4px;border-radius:8px;background:#fff;box-shadow:0 2px 8px #0002;box-sizing:border-box}
+#gl-consume-prep-dock.gl-prep-in-header{right:auto;bottom:auto;padding:0;background:transparent;box-shadow:none}
+#gl-consume-prep-dock #gl-consume-shortcut,#gl-consume-prep-dock #gl-sudhaus-music-navigation{position:static;inset:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0;padding:9px 13px;border:1px solid #d5d8dc;border-radius:5px;background:#f4f5f6;color:#242b33;text-decoration:none;box-shadow:none;font:600 15px/1.2 system-ui,sans-serif;white-space:nowrap;touch-action:manipulation;box-sizing:border-box}
+#gl-consume-prep-dock #gl-consume-shortcut:hover,#gl-consume-prep-dock #gl-sudhaus-music-navigation:hover{background:#e4e6e9;color:#242b33}
+#gl-consume-prep-dock a:focus-visible,#gl-consume-shortcut:focus-visible{outline:2px solid #714b67;outline-offset:3px}
+#gl-consume-prep-dock #gl-sudhaus-music-navigation span{font-size:16px}
+@media(max-width:480px){#gl-consume-prep-dock{flex-wrap:wrap;justify-content:flex-end;gap:6px}#gl-consume-prep-dock #gl-consume-shortcut,#gl-consume-prep-dock #gl-sudhaus-music-navigation{font-size:13px;padding:8px 10px}}

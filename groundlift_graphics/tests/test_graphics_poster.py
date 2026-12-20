@@ -1,4 +1,5 @@
 import base64
+import json
 from datetime import date, datetime
 
 from odoo.tests.common import TransactionCase
@@ -33,7 +34,7 @@ class TestGraphicsPoster(TransactionCase):
         )
         filename = self.env["gl.graphics.poster"]._build_output_filename(
             event=event,
-            template=template,
+            format_suffix=template.output_suffix,
             base_name="Kaulis Ü-40 Disco",
             creation_date=date(2026, 6, 17),
         )
@@ -66,3 +67,32 @@ class TestGraphicsPoster(TransactionCase):
         )
         raw = base64.b64decode(value)
         self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"))
+
+    def test_format_standard_is_frozen_at_creation(self):
+        model = self.env["gl.graphics.poster"]
+        params = self.env["ir.config_parameter"].sudo()
+        key = "groundlift_graphics.template_defaults.kino"
+        image = {"offsetX": 123, "offsetY": -45, "scale": 1.4, "rotation": 12}
+        params.set_param(key, json.dumps({"image": image, "imageCustom": False, "textStyles": {"event_title": {"dx": 77, "size": 50}}}))
+        event = self.env["event.event"].create({"name": "Layout Snapshot", "date_begin": datetime(2026, 12, 8, 18), "date_end": datetime(2026, 12, 8, 22)})
+        first = model.create({"event_id": event.id})
+        self.assertEqual(first.editor_state["globalImage"], image)
+        self.assertEqual(first.editor_state["variants"]["kino"]["textStyles"]["event_title"]["dx"], 77)
+        params.set_param(key, json.dumps({"image": image, "imageCustom": False, "textStyles": {"event_title": {"dx": 0, "size": 0}}}))
+        second = model.create({"event_id": event.id})
+        self.assertEqual(first.editor_state["variants"]["kino"]["textStyles"]["event_title"]["dx"], 77)
+        self.assertEqual(second.editor_state["variants"]["kino"]["textStyles"]["event_title"]["dx"], 0)
+        first.save_editor_data({"ticket_price_text": "", "admission_time_text": ""})
+        self.assertFalse(first.ticket_price_text)
+        self.assertFalse(first.admission_time_text)
+
+    def test_lowest_ticket_price_uses_price_incl(self):
+        company = self.env.company
+        tax = self.env["account.tax"].create({"name": "Grafik Test 19%", "amount": 19, "amount_type": "percent", "type_tax_use": "sale", "price_include_override": "tax_excluded", "company_id": company.id})
+        product = self.env["product.product"].create({"name": "Grafik Ticket", "type": "service", "lst_price": 30, "taxes_id": [(6, 0, tax.ids)]})
+        event = self.env["event.event"].create({"name": "Brutto Test", "date_begin": datetime(2026, 12, 8, 18), "date_end": datetime(2026, 12, 8, 22), "company_id": company.id})
+        ticket_model = self.env["event.event.ticket"]
+        ticket_model.create({"name": "Bezahlt", "event_id": event.id, "product_id": product.id, "price": 30})
+        ticket_model.create({"name": "Gratis", "event_id": event.id, "product_id": product.id, "price": 0})
+        expected = f"35,70 {company.currency_id.name}"
+        self.assertEqual(self.env["gl.graphics.poster"]._lowest_positive_ticket_price_text(event), expected)

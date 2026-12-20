@@ -1,0 +1,24 @@
+<odoo>
+ <record id="friend_settings_form" model="ir.ui.view">
+  <field name="name">gl.app.settings.friends</field><field name="model">gl.app.settings</field>
+  <field name="inherit_id" ref="gl_app_manager.settings_form"/>
+  <field name="arch" type="xml"><xpath expr="//sheet" position="inside">
+   <group string="Meine Crew – Freunde">
+    <field name="friends_enabled"/><field name="friends_contact_enabled" invisible="not friends_enabled"/>
+    <field name="friends_join_title" invisible="not friends_enabled"/>
+    <field name="friends_join_body" invisible="not friends_enabled"/>
+    <field name="friends_gift_title" invisible="not friends_enabled"/>
+    <field name="friends_gift_body" invisible="not friends_enabled"/><field name="friends_gift_arrival_body" invisible="not friends_enabled"/>
+    <field name="friends_gift_minutes" invisible="not friends_enabled"/>
+    <div class="text-muted" colspan="2">Platzhalter: {friend}, {event}. Nur beidseitig freigegebene Freunde mit eigenem Ticket und aktivierten persönlichen Push-Hinweisen. Beim freiwilligen Kontaktabgleich werden nur Prüfsummen verarbeitet; Anwesenheit erst nach beidseitiger Bestätigung. Vorlauf: 1–180 Minuten.</div>
+   </group>
+  </xpath></field>
+ </record>
+ <record id="credit_pickup_list" model="ir.ui.view"><field name="name">gl.app.credit.pickup.list</field><field name="model">gl.app.credit.pickup</field><field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="partner_id"/><field name="company_id"/><field name="gl_preorder_event_id"/><field name="gl_preorder_bar_id"/><field name="gl_preorder_number"/><field name="gl_preorder_ready"/><field name="gl_preorder_collected_at"/><field name="returned_at"/></list></field></record>
+ <record id="credit_pickup_form" model="ir.ui.view"><field name="name">gl.app.credit.pickup.form</field><field name="model">gl.app.credit.pickup</field><field name="arch" type="xml"><form create="0" edit="0" delete="0"><sheet><group><field name="partner_id"/><field name="company_id"/><field name="gl_preorder_event_id"/><field name="gl_preorder_bar_id"/><field name="gl_preorder_number"/><field name="gl_preorder_ready"/><field name="gl_preorder_collected_at"/><field name="returned_at"/></group><field name="line_ids"><list><field name="source_line_id"/><field name="product_id"/><field name="quantity"/></list></field></sheet></form></field></record>
+ <record id="credit_pickup_action" model="ir.actions.act_window"><field name="name">Guthabeneinlösungen</field><field name="res_model">gl.app.credit.pickup</field><field name="view_mode">list,form</field></record>
+ <menuitem id="credit_pickup_menu" name="Guthabeneinlösungen" parent="gl_app_manager.root" action="credit_pickup_action" sequence="34" groups="base.group_system"/>
+ <record id="credit_company_rule" model="ir.rule"><field name="name">Guthabeneinlösungen: Firma</field><field name="model_id" ref="model_gl_app_credit_pickup"/><field name="domain_force">[('company_id','in',company_ids)]</field></record>
+ <record id="credit_line_company_rule" model="ir.rule"><field name="name">Guthabenpositionen: Firma</field><field name="model_id" ref="model_gl_app_credit_pickup_line"/><field name="domain_force">[('pickup_id.company_id','in',company_ids)]</field></record>
+ <record id="cron_gl_credit_return" model="ir.cron"><field name="name">Groundlift App: Nicht abgeholte Guthabeneinlösungen zurückgeben</field><field name="model_id" ref="model_gl_app_credit_pickup"/><field name="state">code</field><field name="code">model._cron_return_expired()</field><field name="interval_number">1</field><field name="interval_type">minutes</field><field name="user_id" ref="base.user_root"/><field name="active" eval="True"/></record>
+</odoo>

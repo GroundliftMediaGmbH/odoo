@@ -93,9 +93,40 @@ def vimeo_embed(url):
     return f'https://player.vimeo.com/video/{clip_id}' + (f'?h={h}' if h else '')
 
 
+def youtube_embed(url):
+    """Accept only individual HTTPS YouTube videos, not arbitrary embeds."""
+    try:
+        parsed = urlparse((url or '').strip())
+        if parsed.scheme != 'https' or parsed.port or parsed.username or parsed.password:
+            return False
+        host, path = parsed.hostname, parsed.path.strip('/')
+        if host == 'youtu.be':
+            video_id = path
+        elif host in ('youtube.com', 'www.youtube.com', 'm.youtube.com', 'www.youtube-nocookie.com', 'youtube-nocookie.com'):
+            if path == 'watch' and host not in ('www.youtube-nocookie.com', 'youtube-nocookie.com'):
+                video_id = parse_qs(parsed.query).get('v', [''])[0]
+            else:
+                match = re.fullmatch(r'(?:embed|shorts|live)/([A-Za-z0-9_-]{11})', path)
+                video_id = match.group(1) if match else ''
+        else:
+            return False
+        if re.fullmatch(r'[A-Za-z0-9_-]{11}', video_id):
+            return 'https://www.youtube-nocookie.com/embed/' + video_id
+    except (ValueError, TypeError):
+        pass
+    return False
+
+
+def video_embed(url):
+    try:
+        return vimeo_embed(url) or youtube_embed(url)
+    except (ValueError, TypeError):
+        return False
+
+
 class ShowcaseVideo(models.Model):
     _name = 'gl.showcase.video'
-    _description = 'Showcase Vimeo-Video'
+    _description = 'Showcase Video'
     _order = 'sequence, id'
 
     sequence = fields.Integer(default=10)
@@ -103,7 +134,7 @@ class ShowcaseVideo(models.Model):
     name = fields.Char(string='Videotitel', required=True)
     show_title = fields.Boolean(string='Titel unter Video anzeigen', default=True)
     description = fields.Text(string='Beschreibung')
-    vimeo_url = fields.Char(string='Vimeo-URL', required=True)
+    vimeo_url = fields.Char(string='Video-URL (Vimeo / YouTube)', required=True)
     embed_url = fields.Char(compute='_compute_embed_url', string='Embed-URL')
     document_ids = fields.One2many(
         'gl.showcase.document', 'video_id', string='Dateien zu diesem Video', copy=False,
@@ -160,41 +191,47 @@ class ShowcaseVideo(models.Model):
                 continue
             unchanged = video.thumbnail_checked_url == video.vimeo_url
             data = video.with_context(bin_size=False).thumbnail_vimeo if unchanged else False
-            note = 'Kein Vimeo-Thumbnail verfügbar. Bei privaten Videos eigenes Bild hochladen.'
+            note = 'Kein Video-Thumbnail verfügbar. Bei privaten Videos eigenes Bild hochladen.'
             try:
                 url = (video.vimeo_url or '').strip()
-                if vimeo_embed(url):
-                    parsed_video = urlparse(url)
-                    # Strip Vimeo UI-only query params for showcase/album links;
-                    # preserve ?h= for unlisted individual videos.
-                    oembed_url = (parsed_video._replace(query='', fragment='').geturl()
-                                  if parsed_video.path.startswith(('/showcase/', '/album/')) else url)
-                    configured = (video.showcase_id.website_id.domain or '').strip()
-                    if configured and not configured.startswith(('https://', 'http://')):
-                        configured = 'https://' + configured
-                    configured = configured.rstrip('/') + '/' if configured else 'https://www.groundlift.de/'
-                    referers = list(dict.fromkeys([configured, 'https://www.groundlift.de/']))
-                    thumb_url = None
-                    last_status = None
-                    for referer in referers:
-                        reply = requests.get(
-                            'https://vimeo.com/api/oembed.json',
-                            params={'url': oembed_url, 'width': 960}, timeout=(2, 4),
-                            allow_redirects=False,
-                            headers={'Accept': 'application/json', 'Referer': referer},
-                        )
-                        last_status = reply.status_code
-                        if reply.status_code != 200 or len(reply.content) > 128 * 1024:
-                            continue
-                        info = reply.json()
-                        thumb_url = info.get('thumbnail_url')
-                        if isinstance(thumb_url, str):
-                            break
+                yt_embed = youtube_embed(url)
+                if vimeo_embed(url) or yt_embed:
+                    if yt_embed:
+                        thumb_url = 'https://i.ytimg.com/vi/' + yt_embed.rsplit('/', 1)[-1] + '/hqdefault.jpg'
+                        last_status = None
+                    else:
+                        parsed_video = urlparse(url)
+                        # Strip Vimeo UI-only query params for showcase/album links;
+                        # preserve ?h= for unlisted individual videos.
+                        oembed_url = (parsed_video._replace(query='', fragment='').geturl()
+                                      if parsed_video.path.startswith(('/showcase/', '/album/')) else url)
+                        configured = (video.showcase_id.website_id.domain or '').strip()
+                        if configured and not configured.startswith(('https://', 'http://')):
+                            configured = 'https://' + configured
+                        configured = configured.rstrip('/') + '/' if configured else 'https://www.groundlift.de/'
+                        referers = list(dict.fromkeys([configured, 'https://www.groundlift.de/']))
+                        thumb_url = None
+                        last_status = None
+                        for referer in referers:
+                            reply = requests.get(
+                                'https://vimeo.com/api/oembed.json',
+                                params={'url': oembed_url, 'width': 960}, timeout=(2, 4),
+                                allow_redirects=False,
+                                headers={'Accept': 'application/json', 'Referer': referer},
+                            )
+                            last_status = reply.status_code
+                            if reply.status_code != 200 or len(reply.content) > 128 * 1024:
+                                continue
+                            info = reply.json()
+                            thumb_url = info.get('thumbnail_url')
+                            if isinstance(thumb_url, str):
+                                break
                     if isinstance(thumb_url, str):
                         parsed = urlparse(thumb_url)
                         if (parsed.scheme == 'https'
                                 and (parsed.hostname == 'vimeocdn.com'
-                                     or (parsed.hostname or '').endswith('.vimeocdn.com'))
+                                     or (parsed.hostname or '').endswith('.vimeocdn.com')
+                                     or (yt_embed and parsed.hostname == 'i.ytimg.com'))
                                 and not parsed.username and not parsed.password
                                 and parsed.port in (None, 443)):
                             response = requests.get(
@@ -217,11 +254,11 @@ class ShowcaseVideo(models.Model):
                                         data = base64.b64encode(payload)
                                         note = 'Vorschaubild vor Wiedergabe erfolgreich abgerufen.'
                                 else:
-                                    note = 'Vimeo-Bildserver antwortet mit HTTP %s.' % response.status_code
+                                    note = 'Video-Bildserver antwortet mit HTTP %s.' % response.status_code
                             finally:
                                 response.close()
                         else:
-                            note = 'Vimeo liefert eine nicht unterstützte Thumbnail-Adresse.'
+                            note = 'Videoanbieter liefert eine nicht unterstützte Thumbnail-Adresse.'
                     else:
                         note = ('Vimeo oEmbed ohne Thumbnail (HTTP %s). '
                                 'Videoprivatsphäre prüfen oder eigenes Bild hochladen.' % last_status)
@@ -259,13 +296,13 @@ class ShowcaseVideo(models.Model):
     @api.depends('vimeo_url')
     def _compute_embed_url(self):
         for rec in self:
-            rec.embed_url = vimeo_embed(rec.vimeo_url)
+            rec.embed_url = video_embed(rec.vimeo_url)
 
     @api.constrains('vimeo_url')
     def _check_vimeo_url(self):
         for rec in self:
-            if not vimeo_embed(rec.vimeo_url):
-                raise ValidationError(_('Nur gültige HTTPS-Links von Vimeo sind zugelassen.'))
+            if not video_embed(rec.vimeo_url):
+                raise ValidationError(_('Nur gültige HTTPS-Links von Vimeo oder einzelnen YouTube-Videos sind zugelassen.'))
 
 
 class ShowcaseDocument(models.Model):

@@ -1,0 +1,63 @@
+<odoo>
+    <record id="preorder_bar_list" model="ir.ui.view">
+        <field name="name">gl.app.preorder.bar.list</field>
+        <field name="model">gl.app.preorder.bar</field>
+        <field name="arch" type="xml">
+            <list default_order="sequence,name">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="pickup_hint" optional="show"/>
+                <field name="company_id" optional="hide" groups="base.group_multi_company"/>
+                <field name="active" optional="hide"/>
+                <button name="action_open_kitchen" type="object" string="Zubereitung" icon="fa-cutlery"/>
+                <button name="action_open_board" type="object" string="Abholanzeige" icon="fa-desktop"/>
+            </list>
+        </field>
+    </record>
+    <record id="preorder_bar_form" model="ir.ui.view">
+        <field name="name">gl.app.preorder.bar.form</field>
+        <field name="model">gl.app.preorder.bar</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_open_kitchen" type="object" string="Zubereitungsdisplay öffnen" class="oe_highlight"/>
+                    <button name="action_open_board" type="object" string="Abholanzeige öffnen"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name"/><field name="pickup_hint"/><field name="active"/>
+                        <field name="sequence"/><field name="company_id" groups="base.group_multi_company"/>
+                    </group>
+                    <group string="Display-Adressen">
+                        <field name="kitchen_url" widget="url" readonly="1"/>
+                        <field name="board_url" widget="url" readonly="1"/>
+                        <button name="action_rotate_display_key" type="object" string="TV-Link erneuern" groups="gl_app_manager.group_app_manager,base.group_system" confirm="Der bisherige TV-Link wird ungültig. Bitte an allen Bildschirmen dieser Ausgabestelle anschließend den neuen Link öffnen."/>
+                        <div class="text-muted" colspan="2">Die Abholanzeige zeigt ausschließlich Abholnummern und deren Status. Der private Link funktioniert ohne Odoo-Anmeldung. Nur an die vorgesehenen Bildschirme weitergeben. Bei Archivierung bleiben bestehende Bestellungen zugeordnet.</div>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="preorder_bar_search" model="ir.ui.view">
+        <field name="name">gl.app.preorder.bar.search</field><field name="model">gl.app.preorder.bar</field>
+        <field name="arch" type="xml"><search><field name="name"/><filter name="archived" string="Archiviert" domain="[('active','=',False)]"/></search></field>
+    </record>
+    <record id="preorder_bar_action" model="ir.actions.act_window">
+        <field name="name">Ausgabestellen</field><field name="res_model">gl.app.preorder.bar</field><field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="preorder_bar_menu" name="Ausgabestellen" parent="gl_app_manager.root" action="preorder_bar_action" sequence="24" groups="gl_app_manager.group_app_manager,base.group_system"/>
+    <record id="preorder_order_form" model="ir.ui.view">
+        <field name="name">sale.order.groundlift.preorder.bar</field><field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Groundlift App – Vorbestellung" invisible="not gl_preorder_event_id">
+                    <field name="gl_preorder_event_id"/><field name="gl_preorder_number"/>
+                    <field name="gl_preorder_slot"/><field name="gl_preorder_bar_id"/>
+                    <field name="gl_preorder_bar_name"/><field name="gl_preorder_bar_hint"/>
+                    <field name="gl_preorder_ready"/><field name="gl_preorder_ready_at"/><field name="gl_preorder_collected_at"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

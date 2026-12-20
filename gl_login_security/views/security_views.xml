@@ -1,0 +1,70 @@
+<odoo>
+    <record id="view_gl_security_settings" model="ir.ui.view">
+        <field name="name">gl.login.security.settings.form</field>
+        <field name="model">gl.login.security.settings</field>
+        <field name="arch" type="xml">
+            <form string="Login-Sicherheit">
+                <sheet>
+                    <div class="oe_title"><h1>Login &amp; Gerätesicherheit</h1></div>
+                    <div class="alert alert-info" role="alert">Gilt für interne Benutzer und den normalen Odoo-Login mit freiwilliger Gerätefreigabe. Portalbenutzer bleiben unverändert. Zeitzone: Europe/Berlin.</div>
+                    <group string="Gerätefreigabe"><field name="period"/></group>
+                    <group string="Diagnose (Odoo-Standard)">
+                        <field name="native_age"/><field name="native_policy"/><field name="short_groups"/>
+                    </group>
+                    <div class="alert alert-warning" role="alert">Kürzere native Gruppen-Timeouts oder eine kürzere native Freigabedauer haben weiterhin Vorrang. Prüfen Sie die Menüseite Gruppen-Timeouts. Beim Wechsel der Richtlinie werden bisherige Browserfreigaben interner Benutzer widerrufen. Aktive Sitzungen bleiben bestehen.</div>
+                </sheet>
+                <footer><button name="action_apply" type="object" string="Richtlinie speichern" class="btn-primary"/><button string="Schließen" special="cancel" class="btn-secondary"/></footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_gl_settings" model="ir.actions.act_window">
+        <field name="name">Einstellungen</field><field name="res_model">gl.login.security.settings</field><field name="view_mode">form</field><field name="view_id" ref="view_gl_security_settings"/><field name="target">new</field>
+    </record>
+    <record id="view_gl_sessions_list" model="ir.ui.view">
+        <field name="priority">99</field>
+        <field name="name">gl.login.security.sessions.list</field><field name="model">res.device</field>
+        <field name="arch" type="xml"><list create="0" edit="0" delete="0" default_order="last_activity desc">
+            <field name="user_id"/><field name="device_type"/><field name="platform"/><field name="browser"/><field name="ip_address" optional="show"/><field name="city" optional="hide"/><field name="first_activity" optional="hide"/><field name="last_activity"/><field name="is_current"/>
+            <button name="action_gl_revoke" type="object" string="Sitzung sperren" icon="fa-ban" groups="base.group_system" confirm="Diese Sitzung wird beendet. Zusätzlich werden alle Browserfreigaben dieses Benutzers widerrufen. Andere Sitzungen bleiben bestehen."/>
+        </list></field>
+    </record>
+    <record id="view_gl_sessions_search" model="ir.ui.view">
+        <field name="priority">99</field>
+        <field name="name">gl.login.security.sessions.search</field><field name="model">res.device</field><field name="arch" type="xml"><search><field name="user_id"/><field name="browser"/><field name="platform"/><filter name="mobile" string="Mobil" domain="[('device_type','=','mobile')]"/><group><filter name="group_user" string="Benutzer" context="{'group_by':'user_id'}"/></group></search></field>
+    </record>
+    <record id="action_gl_sessions" model="ir.actions.act_window">
+        <field name="name">Angemeldete Geräte</field><field name="res_model">res.device</field><field name="view_mode">list</field><field name="view_id" ref="view_gl_sessions_list"/><field name="search_view_id" ref="view_gl_sessions_search"/>
+    </record>
+    <record id="view_gl_grants_list" model="ir.ui.view">
+        <field name="priority">99</field>
+        <field name="name">gl.login.security.grants.list</field><field name="model">auth_totp.device</field><field name="arch" type="xml"><list create="0" edit="0" delete="0" default_order="create_date desc" decoration-muted="not gl_valid">
+            <field name="user_id"/><field name="name"/><field name="create_date"/><field name="expiration_date" optional="hide"/><field name="gl_expiry"/><field name="gl_valid"/>
+            <button name="action_gl_revoke_grant" type="object" string="Freigabe entziehen" icon="fa-ban" groups="base.group_system" confirm="Diese Browserfreigabe widerrufen? Eine bereits aktive Sitzung muss separat beendet werden."/>
+        </list></field>
+    </record>
+    <record id="view_gl_grants_search" model="ir.ui.view">
+        <field name="priority">99</field>
+        <field name="name">gl.login.security.grants.search</field><field name="model">auth_totp.device</field><field name="arch" type="xml"><search><field name="user_id"/><field name="name"/><group><filter name="group_user" string="Benutzer" context="{'group_by':'user_id'}"/></group></search></field>
+    </record>
+    <record id="action_gl_grants" model="ir.actions.act_window">
+        <field name="name">Vertrauenswürdige Browser</field><field name="res_model">auth_totp.device</field><field name="view_mode">list</field><field name="view_id" ref="view_gl_grants_list"/><field name="search_view_id" ref="view_gl_grants_search"/><field name="domain">[('scope','=','browser')]</field>
+    </record>
+    <record id="view_gl_groups_list" model="ir.ui.view">
+        <field name="priority">99</field>
+        <field name="name">gl.login.security.groups.list</field><field name="model">res.groups</field><field name="arch" type="xml"><list create="0" delete="0" editable="bottom">
+            <field name="display_name" readonly="1"/><field name="lock_timeout" string="Sitzung (Min.)"/><field name="lock_timeout_mfa" string="Sitzung mit 2FA"/><field name="lock_timeout_inactivity" string="Inaktivität (Min.)"/><field name="lock_timeout_inactivity_mfa" string="Inaktivität mit 2FA"/>
+        </list></field>
+    </record>
+    <record id="view_gl_groups_search" model="ir.ui.view">
+        <field name="priority">99</field>
+        <field name="name">gl.login.security.groups.search</field><field name="model">res.groups</field><field name="arch" type="xml"><search><field name="name"/><filter name="configured" string="Timeout eingerichtet" domain="['|',('lock_timeout','>',0),('lock_timeout_inactivity','>',0)]"/><filter name="short" string="Unter 24 Stunden" domain="['|','&amp;',('lock_timeout','&gt;',0),('lock_timeout','&lt;',1440),'&amp;',('lock_timeout_inactivity','&gt;',0),('lock_timeout_inactivity','&lt;',1440)]"/></search></field>
+    </record>
+    <record id="action_gl_groups" model="ir.actions.act_window">
+        <field name="name">Gruppen-Timeouts (Minuten)</field><field name="res_model">res.groups</field><field name="view_mode">list</field><field name="view_id" ref="view_gl_groups_list"/><field name="search_view_id" ref="view_gl_groups_search"/><field name="context">{'search_default_configured': 1}</field>
+    </record>
+    <menuitem id="menu_gl_security" name="Login-Sicherheit" sequence="85" groups="base.group_system" web_icon="gl_login_security,static/description/icon.png"/>
+    <menuitem id="menu_gl_sessions" name="Angemeldete Geräte" parent="menu_gl_security" action="action_gl_sessions" sequence="10" groups="base.group_system"/>
+    <menuitem id="menu_gl_grants" name="Vertrauenswürdige Browser" parent="menu_gl_security" action="action_gl_grants" sequence="20" groups="base.group_system"/>
+    <menuitem id="menu_gl_groups" name="Gruppen-Timeouts" parent="menu_gl_security" action="action_gl_groups" sequence="30" groups="base.group_system"/>
+    <menuitem id="menu_gl_settings" name="Einstellungen" parent="menu_gl_security" action="action_gl_settings" sequence="40" groups="base.group_system"/>
+</odoo>

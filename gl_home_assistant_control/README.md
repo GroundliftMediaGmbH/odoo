@@ -197,8 +197,8 @@ Unter **Gebäudesteuerung → Einstellungen → Stromkosten**:
 4. Messfenster festlegen. Standard ist **07:00 Uhr am Veranstaltungstag bis 05:00 Uhr am Folgetag**.
 5. Anzahl der Veranstaltungen für den SOLL-Mittelwert einstellen; Standard: **20**.
 6. Technische Odoo-Felder festlegen. Standard:
-   - IST: `x_studio_event_kalk_ist_sonstige_kosten`
-   - SOLL: `x_studio_event_kalk_soll_sonstige_kosten`
+   - IST: `gl_ha_power_actual_cost`
+   - SOLL: `gl_ha_power_budget_cost`
 
 Die Feldnamen können später z. B. auf eigene Stromkostenfelder umgestellt werden. Die App prüft vor dem Schreiben, ob das konfigurierte Feld auf `event.event` existiert und numerisch ist.
 
@@ -323,3 +323,6 @@ Damit können Lounge und Podcaststudio jeweils eigene Automatikregeln mit eigene
 - Dashboards und Unterseiten können ausgewählte Raumthermostate als Soll-/Ist-Kachel mit +/- Steuerung anzeigen. Standard-Schrittweite: 0,5 °C. Eine manuelle Änderung nutzt die globale Dauer für manuelle Übersteuerungen und kann mit „Automatik“ beendet werden.
 
 Nach dem Update einmal **Zeitfenster aktualisieren**, damit bestehende Kino-/Projekt-Caches die neuen Raumcodes erhalten.
+
+## Update 19.0.1.8.2
+Kalkulationsfelder werden nicht länger als Stromkostenziel akzeptiert. Neue Plausibilitätsgrenzen: 5.000 kWh je Messtag, 1.000 je Veranstaltung (konfigurierbar, keine technischen Grenzwerte für eure Anlage). Unplausible Alt-Historie wird bei der Mittelwertbildung ausgeschlossen. Der Kalkulationsconsumer `gl_event_calculation` übernimmt nur plausibel abgeschlossene Messtage und getrennte Stromkosten. Den bisherigen SOLL-Mittelwert sichert die Migration vor der Umstellung.

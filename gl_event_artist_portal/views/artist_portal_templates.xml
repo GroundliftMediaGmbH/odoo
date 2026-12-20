@@ -183,8 +183,8 @@
                             <summary class="gl-ap-collapsible-summary"><h2>Verkauf &amp; Verfügbarkeit</h2>
                                 </summary><div class="gl-ap-collapsible-body"><section class="gl-ap-stats-grid">
                             <div class="gl-ap-stat">
-                                <div class="gl-ap-stat-value" t-esc="total_sold"/>
-                                <div class="gl-ap-stat-label">Tickets verkauft</div>
+                                <div class="gl-ap-stat-value" t-esc="total_visitors"/>
+                                <div class="gl-ap-stat-label">Besucher</div>
                             </div>
                             <div class="gl-ap-stat">
                                 <div class="gl-ap-stat-value">

@@ -1,0 +1,2 @@
+# Optional, required only for sending Firebase push notifications.
+google-auth>=2.30,<3

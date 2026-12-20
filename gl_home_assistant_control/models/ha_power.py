@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import json
+import math
 import logging
 from datetime import datetime, time, timedelta, timezone
 
@@ -45,7 +46,8 @@ def _numeric_state(value):
     if text.casefold() in INVALID_STATES:
         return False
     try:
-        return float(text)
+        number = float(text)
+        return number if math.isfinite(number) else False
     except (TypeError, ValueError):
         return False
 
@@ -148,6 +150,8 @@ class GlHaPowerDay(models.Model):
         field_name = (field_name or "").strip()
         if not field_name:
             raise ValidationError(_("Bitte das technische Feld für %s eintragen.") % label)
+        if field_name.startswith("x_studio_event_kalk_") or field_name.startswith("gl_calc_"):
+            raise ValidationError(_("Stromkosten dürfen nicht direkt in Kalkulationsfelder geschrieben werden."))
         Event = self.env["event.event"].sudo()
         field = Event._fields.get(field_name)
         if not field:
@@ -164,6 +168,8 @@ class GlHaPowerDay(models.Model):
 
     @api.model
     def validate_power_config(self, config):
+        if not math.isfinite(config.power_price_kwh) or not math.isfinite(config.power_max_daily_kwh) or not math.isfinite(config.power_max_event_cost) or min(config.power_max_daily_kwh, config.power_max_event_cost) <= 0:
+            raise ValidationError(_("Strompreis und Plausibilitätsgrenzen prüfen."))
         if not config.power_entity_ids:
             raise ValidationError(_("Bitte mindestens eine Stromverbrauchs-Entität auswählen."))
         if config.power_price_kwh <= 0:
@@ -234,7 +240,7 @@ class GlHaPowerDay(models.Model):
                 if item_entity not in selected:
                     continue
                 value = _numeric_state(item.get("state"))
-                if value is False:
+                if value is False or value < 0:
                     continue
                 stamp = _parse_ha_datetime(item.get("last_updated") or item.get("last_changed"))
                 if not stamp:
@@ -375,6 +381,26 @@ class GlHaPowerDay(models.Model):
         return max(0.0, total), details
 
     @api.model
+    def _gl_power_valid(self, config, kwh, cost):
+        return (math.isfinite(kwh) and math.isfinite(cost) and 0 <= kwh <= config.power_max_daily_kwh and 0 <= cost <= config.power_max_event_cost)
+
+    @api.model
+    def _gl_publish_power(self, config, events, amount, budget=False, final=False):
+        target = self._validated_event_field(config, config.power_budget_field_name if budget else config.power_actual_field_name, _("Stromkosten"))
+        raw = "gl_ha_power_budget_cost" if budget else "gl_ha_power_actual_cost"
+        if target in ("gl_ha_power_actual_cost", "gl_ha_power_budget_cost") and target != raw:
+            raise ValidationError(_("IST- und SOLL-Stromkostenfelder dürfen nicht vertauscht werden."))
+        vals = {raw: amount, target: amount}
+        if budget:
+            vals["gl_ha_power_budget_known"] = True
+        else:
+            vals["gl_ha_power_actual_known"] = bool(final)
+        for event in events:
+            changed = {key: value for key, value in vals.items() if event[key] != value}
+            if changed:
+                event.sudo().write(changed)
+
+    @api.model
     def calculate_day(self, config, day, force=False):
         self.validate_power_config(config)
         events = self._events_for_day(config, day)
@@ -399,12 +425,10 @@ class GlHaPowerDay(models.Model):
                     "cost_per_event": cost_per_event,
                     "last_calculated_at": now,
                 })
-            actual_field = self._validated_event_field(config, config.power_actual_field_name, _("IST-Stromkosten"))
-            events_to_write = events.filtered(
-                lambda event: abs(float(event[actual_field] or 0.0) - cost_per_event) > 0.0005
-            )
-            if events_to_write:
-                events_to_write.sudo().write({actual_field: cost_per_event})
+            if not self._gl_power_valid(config, existing.consumption_kwh, cost_per_event):
+                events.sudo().write({"gl_ha_power_actual_known": False})
+                raise UserError(_("Historischer Stromwert unplausibel. Zähler/Einheiten prüfen und Historie neu berechnen."))
+            self._gl_publish_power(config, events, cost_per_event, final=True)
             return existing
 
         effective_end = min(end_at, now)
@@ -413,6 +437,8 @@ class GlHaPowerDay(models.Model):
         event_count = len(events)
         cost_per_event = total_cost / event_count if event_count else 0.0
         is_final = now >= end_at
+        if not self._gl_power_valid(config, consumption_kwh, cost_per_event):
+            raise UserError(_("Stromwert überschreitet die Plausibilitätsgrenze. Zähler/Einheiten/Preis prüfen; keine Übernahme."))
 
         vals = {
             "config_id": config.id,
@@ -434,12 +460,7 @@ class GlHaPowerDay(models.Model):
         else:
             day_rec = self.sudo().create(vals)
 
-        actual_field = self._validated_event_field(config, config.power_actual_field_name, _("IST-Stromkosten"))
-        events_to_write = events.filtered(
-            lambda event: abs(float(event[actual_field] or 0.0) - cost_per_event) > 0.0005
-        )
-        if events_to_write:
-            events_to_write.sudo().write({actual_field: cost_per_event})
+        self._gl_publish_power(config, events, cost_per_event, final=is_final)
         return day_rec
 
     @api.model
@@ -514,7 +535,7 @@ class GlHaPowerDay(models.Model):
                     ("is_final", "=", True),
                 ], limit=1)
                 cache[day] = day_rec or False
-            if not day_rec:
+            if not day_rec or not self._gl_power_valid(config, day_rec.consumption_kwh, day_rec.cost_per_event):
                 continue
             samples.append(float(day_rec.cost_per_event or 0.0))
             if len(samples) >= limit:
@@ -539,11 +560,7 @@ class GlHaPowerDay(models.Model):
             self._base_event_domain() + [("date_begin", ">=", start_utc)]
         )
         if future_events:
-            events_to_write = future_events.filtered(
-                lambda event: abs(float(event[budget_field] or 0.0) - average) > 0.0005
-            )
-            if events_to_write:
-                events_to_write.sudo().write({budget_field: average})
+            self._gl_publish_power(config, future_events, average, budget=True)
         return average, len(samples)
 
     @api.model

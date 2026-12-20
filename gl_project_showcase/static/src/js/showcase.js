@@ -5,11 +5,16 @@
     const button = container.querySelector('.gl-video-consent');
     if (!button) return;
     button.addEventListener('click', function () {
-      const url = container.getAttribute('data-vimeo-url');
-      if (!url || !/^https:\/\/(player\.vimeo\.com|vimeo\.com)\//.test(url)) return;
+      const url = container.getAttribute('data-gl-video-url');
+      if (!url || !/^https:\/\/(player\.vimeo\.com|vimeo\.com|www\.youtube-nocookie\.com)\//.test(url)) return;
+      const target = new URL(url);
+      if (target.hostname === 'www.youtube-nocookie.com') {
+        target.searchParams.set('enablejsapi', '1');
+        target.searchParams.set('origin', window.location.origin);
+      }
       const iframe = document.createElement('iframe');
-      iframe.src = url;
-      iframe.title = container.getAttribute('data-vimeo-title') || 'Video';
+      iframe.src = target.href;
+      iframe.title = container.getAttribute('data-gl-video-title') || 'Video';
       iframe.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
       iframe.setAttribute('allowfullscreen', '');
       iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
