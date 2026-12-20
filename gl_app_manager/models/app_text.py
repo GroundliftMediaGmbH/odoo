@@ -22,6 +22,13 @@ REQUIRED_CONTEXT=frozenset({
     'Bitte zeige diese Bestätigung mit deiner Abholnummer vor. Die Ausgabe bestätigt deine Abholung im Live-Display.',
     'Einlass-QR-Code','Kein Barcode verfügbar. Bitte Buchungsbestätigung verwenden.',
     'Bereits eingecheckt',
+    'In Vorbereitung','Deine Bestellung ist abholbereit','Diese Bestellung wurde bereits abgeholt.',
+    '· {quantity} verfügbar',
+    'Du löst diese Bestellung von der Veranstaltung. Alle enthaltenen Getränke und Snacks bleiben bezahlt und können bei einem nächsten Besuch aus deinem Guthaben bestellt werden. Die bisherige Abholnummer wird ungültig.',
+    'Deine Bestellung ist bereits zubereitet. Bitte hole sie nicht mehr mit der alten Nummer ab, wenn du sie zurücklegst.',
+    'Diese Bestellung kann nicht zurückübertragen werden.',
+    'Deine Produkte sind wieder in deinem Guthaben.',
+
 })
 
 class AppText(models.Model):

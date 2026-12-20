@@ -6,7 +6,7 @@
         <meta name="viewport" content="width=device-width,initial-scale=1"/>
         <meta name="robots" content="noindex,nofollow"/>
         <title>App-Texte · Groundlift App Manager</title>
-        <link rel="stylesheet" href="/gl_app_manager/static/src/app_text_manager.css?v=19.0.1.10.3"/>
+        <link rel="stylesheet" href="/gl_app_manager/static/src/app_text_manager.css?v=19.0.1.10.4"/>
       </head>
       <body>
         <header class="topbar">
@@ -16,9 +16,9 @@
         <main class="workspace" id="app" t-att-data-csrf="csrf">
           <section class="preview-panel">
             <div class="section-top"><div><h1>App-Texte &amp; Kacheln</h1><p>Text oder Kachelrahmen antippen, rechts bearbeiten.</p></div><label class="hidden-toggle"><input type="checkbox" id="show-hidden" checked="checked"/> Ausgeblendete zeigen</label></div>
-            <label class="field-label" for="screen">App-Ansicht</label><select id="screen"></select>
-            <div class="phone-stage">
-              <div class="phone" aria-label="Interaktive Smartphone-Vorschau">
+            <label class="field-label" for="screen">App-Ansicht / Zustand</label><select id="screen"></select>
+            <div class="preview-state" id="preview-state" aria-live="polite"></div><div class="phone-stage">
+              <div class="phone" id="phone" aria-label="Interaktive Smartphone-Vorschau">
                 <div class="statusline"><span>9:41</span><span class="status-symbols">●  ◒  ▰</span></div>
                 <div class="phone-head"><img src="/gl_app_manager/static/img/app_logo.png" alt="GROUNDLIFT"/><div id="phone-actions"></div></div>
                 <div class="phone-content" id="phone-content"></div>
@@ -26,7 +26,7 @@
                 <div class="phone-gesture"></div>
               </div>
             </div>
-            <p class="preview-note">Layoutvorschau mit Beispieldaten. Ausgeblendete Elemente werden gestrichelt dargestellt, solange die Vorschauoption aktiv ist.</p>
+            <p class="preview-note">Zustandsvorschau mit fiktiven Daten. Namen, QR-Muster, Preise und Abholnummern sind keine echten Buchungen. Gestrichelte Elemente sind ausgeblendet.</p>
           </section>
           <section class="edit-panel" aria-label="Bearbeitungsbereich">
             <div class="section-top"><div><h2>Bearbeiten</h2><p id="selection-meta">Wähle ein Element aus.</p></div><span class="count" id="counter"></span></div>
@@ -44,7 +44,7 @@
             <div id="catalog" class="catalog" aria-label="Alle Texte"></div>
           </section>
         </main>
-        <script src="/gl_app_manager/static/src/app_text_manager.js?v=19.0.1.10.3" defer="defer"></script>
+        <script src="/gl_app_manager/static/src/app_text_manager.js?v=19.0.1.10.4" defer="defer"></script>
       </body>
     </html>
   </template>

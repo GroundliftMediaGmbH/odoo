@@ -39,7 +39,8 @@ class SaleOrder(models.Model):
     gl_preorder_original_event_id=fields.Many2one('event.event',readonly=True,copy=False,ondelete='restrict',string='Ursprüngliche Veranstaltung')
     gl_preorder_transfer_count=fields.Integer(readonly=True,copy=False,string='Übertragungen')
     gl_preorder_transferred_at=fields.Datetime(readonly=True,copy=False,string='Zuletzt übertragen')
-    gl_credit_detached=fields.Boolean(readonly=True,copy=False,index=True)
+    gl_credit_detached=fields.Boolean(readonly=True,copy=False,index=True,string='Im Produktguthaben')
+    gl_credit_returned_at=fields.Datetime(readonly=True,copy=False,string='Vom Kunden ins Guthaben zurückgelegt')
 
     def _gl_preorder_is_credit(self,now=None):
         self.ensure_one()
@@ -76,6 +77,59 @@ def lock_credit_customer(env,partner):
     # if another transaction has already changed this customer's ledger.
     env.cr.execute('UPDATE res_partner SET gl_credit_revision=COALESCE(gl_credit_revision,0)+1 WHERE id=%s RETURNING id',(partner.id,))
     if not env.cr.fetchone():raise ValidationError('Kundenkonto nicht verfügbar.')
+
+
+def return_target(env,partner,company,kind,oid):
+    """Only direct paid preorders and allocated product credit belonging
+    to this customer/company. Gift source orders are never reassigned here."""
+    model_name={'sale':'sale.order','pickup':'gl.app.credit.pickup'}.get(kind)
+    if not model_name:return False
+    o=env[model_name].sudo().browse(oid).exists()
+    if not o or o.partner_id!=partner or o.company_id!=company:return False
+    if kind=='sale' and (not o.gl_preorder_event_id or o.gl_gift_kind):return False
+    return o
+
+
+def can_return_to_credit(o,now):
+    if not o or o.gl_preorder_collected_at or not o._gl_preorder_paid():return False
+    if o._name=='gl.app.credit.pickup':
+        return bool(not o.returned_at and o._reserves(now))
+    if o._name!='sale.order' or o.gl_gift_kind or o.gl_credit_detached:return False
+    e=o.gl_preorder_event_id
+    return bool(e and e.active and e.kanban_state!='cancel' and e.date_end and e.date_end>now
+                and not o._gl_preorder_is_credit(now))
+
+
+def return_to_credit(env,partner,company,kind,oid):
+    """Serialize with credit redemption, expiry and kitchen collection.
+    Keep the paid sale and number for the audit trail; never create a new sale
+    or a second credit source. A pickup release frees exactly its allocations."""
+    if not return_target(env,partner,company,kind,oid):
+        raise ValidationError('Diese Bestellung kann nicht zurückübertragen werden.')
+    lock_credit_customer(env,partner)
+    if kind=='sale':
+        env.cr.execute('SELECT id FROM sale_order WHERE id=%s FOR UPDATE',(oid,))
+    else:
+        env.cr.execute('SELECT id FROM gl_app_credit_pickup WHERE id=%s FOR UPDATE',(oid,))
+    if not env.cr.fetchone():raise ValidationError('Diese Bestellung kann nicht zurückübertragen werden.')
+    o=return_target(env,partner,company,kind,oid)
+    if not o:raise ValidationError('Diese Bestellung kann nicht zurückübertragen werden.')
+    o.invalidate_recordset()
+    # Recheck ownership and actual settlement after locking. Already-collected
+    # credentials cannot be converted, even from a previously opened screen.
+    o=return_target(env,partner,company,kind,oid)
+    now=fields.Datetime.now()
+    if not o or o.gl_preorder_collected_at or not o._gl_preorder_paid():
+        raise ValidationError('Diese Bestellung kann nicht zurückübertragen werden.')
+    if kind=='sale' and o.gl_credit_detached or kind=='pickup' and o.returned_at:
+        return False  # idempotent retry
+    if not can_return_to_credit(o,now):
+        raise ValidationError('Diese Bestellung kann nicht zurückübertragen werden.')
+    if kind=='sale':
+        o.write({'gl_credit_detached':True,'gl_credit_returned_at':now})
+    else:
+        o.write({'returned_at':now})
+    return True
 
 
 def credit_sources(env,partner,now,lock=False):
