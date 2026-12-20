@@ -25,3 +25,9 @@ access_gl_credit_pickup_admin,gl.app.credit.pickup admin,model_gl_app_credit_pic
 access_gl_credit_line_admin,gl.app.credit.pickup.line admin,model_gl_app_credit_pickup_line,base.group_system,1,0,0,0
 access_gl_friendship_admin,gl.app.friendship admin,model_gl_app_friendship,base.group_system,1,0,0,0
 access_gl_friend_invite_admin,gl.app.friend.invite admin,model_gl_app_friend_invite,base.group_system,1,0,0,0
+access_gl_default_menu_admin,gl.app.preorder.default.menu admin,model_gl_app_preorder_default_menu,base.group_system,1,1,1,1
+access_gl_default_menu_manager,gl.app.preorder.default.menu manager,model_gl_app_preorder_default_menu,group_app_manager,1,1,1,1
+access_gl_contact_profile_admin,gl.app.contact.profile admin,model_gl_app_contact_profile,base.group_system,1,0,0,0
+access_gl_contact_match_admin,gl.app.contact.match admin,model_gl_app_contact_match,base.group_system,1,0,0,0
+access_gl_app_text_admin,gl.app.text admin,model_gl_app_text,base.group_system,1,1,0,0
+access_gl_app_text_manager,gl.app.text manager,model_gl_app_text,group_app_manager,1,1,0,0

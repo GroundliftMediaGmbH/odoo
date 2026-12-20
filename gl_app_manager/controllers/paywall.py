@@ -55,7 +55,8 @@ def page(r,body,seconds=0,auto=False):
           '<link rel="stylesheet" href="/gl_app_manager/static/src/paywall.css?v=2"></head><body><main>'
           +body+f'</main><div id="gl-watch" data-seconds="{max(0,int(seconds))}" data-return="{BASE}{r.id}" data-auto="{int(auto)}"></div>'
           '<script src="/gl_app_manager/static/src/paywall.js?v=2" defer></script></body></html>')
-    return request.make_response(html,headers=[(k,v) for k,v in NO_STORE if k!='Referrer-Policy']+[('Content-Type','text/html; charset=utf-8'),('Referrer-Policy','strict-origin-when-cross-origin'),('X-Frame-Options','DENY'),('Content-Security-Policy',"default-src 'self'; frame-src https://player.vimeo.com https://vimeo.com; style-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")])
+    from .app_copy import app_markup
+    return request.make_response(app_markup(html),headers=[(k,v) for k,v in NO_STORE if k!='Referrer-Policy']+[('Content-Type','text/html; charset=utf-8'),('Referrer-Policy','strict-origin-when-cross-origin'),('X-Frame-Options','DENY'),('Content-Security-Policy',"default-src 'self'; frame-src https://player.vimeo.com https://vimeo.com; style-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")])
 
 def player(url, timed=False):
     return '<iframe id="gl-player" title="Videoplayer" allow="autoplay; fullscreen; encrypted-media; picture-in-picture ' + ("'none'" if timed else "*") + '" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="'+escape(url,quote=True)+'"></iframe>'

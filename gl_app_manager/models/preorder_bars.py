@@ -34,7 +34,12 @@ def eligible_products(products, company):
 def bar_menus(event):
     """Only currently orderable pairs, with no silent fallback in multi-bar mode."""
     company = effective_company(event)
-    if event.gl_preorder_bar_mode == 'multiple':
+    offer_mode=getattr(event,'gl_preorder_offer_mode','custom')
+    if offer_mode=='off':return []
+    if offer_mode=='standard':
+        rows=event.env['gl.app.preorder.default.menu'].sudo().search([('company_id','=',company.id)],order='id')
+        candidates=[(row.bar_id,row.product_ids) for row in rows]
+    elif event.gl_preorder_bar_mode == 'multiple':
         candidates = [(row.bar_id, row.product_ids) for row in event.gl_preorder_bar_menu_ids]
     else:
         candidates = [(event.gl_preorder_bar_id or default_bar(event.env), event.gl_preorder_products)]
@@ -156,8 +161,27 @@ class PreorderMenu(models.Model):
                 raise ValidationError('Die Ausgabestelle gehört zu einem anderen Unternehmen.')
 
 
+class DefaultPreorderMenu(models.Model):
+    _name='gl.app.preorder.default.menu'
+    _description='Standardangebot für App-Vorbestellungen'
+    _order='company_id,bar_id,id'
+    company_id=fields.Many2one('res.company',required=True,default=lambda self:self.env.company,index=True,ondelete='cascade')
+    bar_id=fields.Many2one('gl.app.preorder.bar',required=True,ondelete='restrict',string='Ausgabestelle')
+    product_ids=fields.Many2many('product.product','gl_app_default_menu_product_rel','menu_id','product_id',string='Standardprodukte',domain="[('sale_ok','=',True),('type','=','consu')]")
+    active=fields.Boolean(default=True)
+    _unique_company_bar=models.Constraint('UNIQUE(company_id,bar_id)','Diese Ausgabestelle ist für das Unternehmen bereits definiert.')
+    @api.constrains('company_id','bar_id','product_ids')
+    def _check_company(self):
+        for row in self:
+            if row.bar_id.company_id and row.bar_id.company_id!=row.company_id:
+                raise ValidationError('Die Ausgabestelle gehört zu einem anderen Unternehmen.')
+            if any(p.company_id and p.company_id!=row.company_id for p in row.product_ids):
+                raise ValidationError('Ein Produkt gehört zu einem anderen Unternehmen.')
+
+
 class Event(models.Model):
     _inherit = 'event.event'
+    gl_preorder_offer_mode=fields.Selection([('standard','Standardangebot verwenden'),('custom','Individuell für diese Veranstaltung'),('off','Keine neuen Vorbestellungen')],default='standard',required=True,copy=True,string='Getränke-/Snackangebot',help='Standardangebot aus dem App Manager; individuell: nur die hier ausgewählten Produkte und Bars. Bestehende bezahlte Bestellungen bleiben gültig.')
     gl_preorder_allocation_counter = fields.Integer(default=0, readonly=True, copy=False)
     gl_preorder_bar_mode = fields.Selection([('single','Eine Ausgabestelle'),('multiple','Produkte je Ausgabestelle')], default='single', required=True, string='Ausgabe')
     gl_preorder_bar_id = fields.Many2one('gl.app.preorder.bar', string='Ausgabestelle', ondelete='restrict',

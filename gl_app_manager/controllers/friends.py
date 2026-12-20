@@ -30,12 +30,14 @@ class Friends(http.Controller):
     @http.route(F,type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def friends(self,**kw):
         p=require_customer().sudo();c=cfg()
-        if not c or not c.friends_enabled:return html_page('Freunde','<p>Diese Funktion ist momentan nicht aktiviert.</p>')
-        body='<p>Nur gegenseitig bestätigte Freunde sehen, wenn du ein Ticket für eine baldige Veranstaltung hast oder eingecheckt bist. Es wird kein Adressbuch und kein GPS-Standort übertragen. Aktiviere in der App unter Einstellungen auch die beiden Freunde-Benachrichtigungen und verbinde dein Kundenkonto mit dem Gerät.</p>'
+        if not c or not c.friends_enabled:return html_page('Freunde','<p>Diese Funktion ist momentan nicht aktiviert.</p>'+form(F+'/privacy','Freundesfreigabe ausschalten','<input type="hidden" name="enabled" value="0">'))
+        body='<p>Nur gegenseitig bestätigte Freunde sehen, wenn du ein Ticket für eine baldige Veranstaltung hast oder eingecheckt bist. Es wird kein GPS-Standort übertragen. Der optionale Kontaktabgleich dient nur dazu, andere freiwillig auffindbare Nutzer zu finden. Aktiviere in der App unter Einstellungen auch die beiden Freunde-Benachrichtigungen und verbinde dein Kundenkonto mit dem Gerät.</p>'
         body+=form(F+'/privacy','Freundesfreigabe ausschalten' if p.gl_friend_share else 'Veranstaltungsbesuche mit bestätigten Freunden teilen','<input type="hidden" name="enabled" value="'+('0' if p.gl_friend_share else '1')+'">')
         if p.gl_friend_share:
             body+=form(F+'/invite','Freund aus Kontakten einladen')
             body+=form(F+'/code','Einladung annehmen','<label>Einladungslink oder Code<input name="code" required maxlength="250"></label>')
+        from .contact_discovery import discover_html
+        body+=discover_html(p)
         rows=request.env['gl.app.friendship'].sudo().search(['|',('a_id','=',p.id),('b_id','=',p.id)])
         body+='<h2>Meine Freunde</h2>'
         for rel in rows:
@@ -47,7 +49,10 @@ class Friends(http.Controller):
         p=require_customer().sudo()
         if enabled=='1' and not (cfg() and cfg().friends_enabled):raise Forbidden()
         p.gl_friend_share=enabled=='1'
-        if not p.gl_friend_share:request.env['gl.app.friend.invite'].sudo().search([('partner_id','=',p.id)]).unlink()
+        if not p.gl_friend_share:
+            request.env['gl.app.friend.invite'].sudo().search([('partner_id','=',p.id)]).unlink()
+            from .contact_discovery import remove_discovery
+            remove_discovery(p)
         return request.redirect(F,code=303)
 
     @http.route(F+'/invite',type='http',auth='user',website=True,methods=['POST'],sitemap=False)

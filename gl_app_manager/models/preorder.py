@@ -244,7 +244,8 @@ class VisitDelivery(models.Model):
                 if not rel.permitted(recipient):continue
                 def format_msg(s):return (s or '').replace('{friend}',friend.name or '').replace('{event}',e.name or '')
                 title=cfg.friends_join_title if kind=='friend_join' else cfg.friends_gift_title
-                body=cfg.friends_join_body if kind=='friend_join' else cfg.friends_gift_body
+                from .friends import own_attendance
+                body=cfg.friends_join_body if kind=='friend_join' else (cfg.friends_gift_arrival_body if own_attendance(self.env,friend,e,True) else cfg.friends_gift_body)
                 send(e,[recipient.id],f'{kind}-{rel.id}-{recipient.id}',kind,format_msg(title),format_msg(body),{'category':kind,'relation_id':str(rel.id),'event_id':str(e.id)},min(3600,max(0,(e.date_end-now).total_seconds())))
 
     @api.model
@@ -253,3 +254,4 @@ class VisitDelivery(models.Model):
         self.env['gl.app.visit.device'].sudo().search([('last_seen','<',now-timedelta(days=90))],limit=10000).unlink()
         self.sudo().search([('create_date','<',now-timedelta(days=90))],limit=10000).unlink()
         self.env['gl.app.friend.invite']._purge_expired()
+        self.env['gl.app.contact.match']._purge_expired()

@@ -1,0 +1,2089 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <data noupdate="1">
+    <record id="app_text_bf3296ef51ffb16e684f283e" model="gl.app.text">
+      <field name="key">bf3296ef51ffb16e684f283e</field>
+      <field name="area">App · Android</field>
+      <field name="source">Bei Kinoheld öffnen</field>
+    </record>
+    <record id="app_text_2db5045ca79ac638e4eab944" model="gl.app.text">
+      <field name="key">2db5045ca79ac638e4eab944</field>
+      <field name="area">App · Android</field>
+      <field name="source">Bitte zuerst im Kundenkonto anmelden.</field>
+    </record>
+    <record id="app_text_b3f11da281db59a3391a8fef" model="gl.app.text">
+      <field name="key">b3f11da281db59a3391a8fef</field>
+      <field name="area">App · Android</field>
+      <field name="source">Crew-Einladung senden</field>
+    </record>
+    <record id="app_text_6da33d71a3a3ef235f5d7b97" model="gl.app.text">
+      <field name="key">6da33d71a3a3ef235f5d7b97</field>
+      <field name="area">App · Android</field>
+      <field name="source">Das Kinoprogramm konnte nicht geladen werden.</field>
+    </record>
+    <record id="app_text_f6ef53f9aa1e73cd6e92e9f5" model="gl.app.text">
+      <field name="key">f6ef53f9aa1e73cd6e92e9f5</field>
+      <field name="area">App · Android</field>
+      <field name="source">Die ersten 1500 Kontakte wurden abgeglichen.</field>
+    </record>
+    <record id="app_text_32d2d21421c452f0b8bc98cc" model="gl.app.text">
+      <field name="key">32d2d21421c452f0b8bc98cc</field>
+      <field name="area">App · Android</field>
+      <field name="source">Die Kinogutscheine konnten nicht geladen werden.</field>
+    </record>
+    <record id="app_text_17c9af57bafcaf0670cebf22" model="gl.app.text">
+      <field name="key">17c9af57bafcaf0670cebf22</field>
+      <field name="area">App · Android</field>
+      <field name="source">Einladung konnte nicht geteilt werden</field>
+    </record>
+    <record id="app_text_948643cb59e8274f40500593" model="gl.app.text">
+      <field name="key">948643cb59e8274f40500593</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Erneut versuchen</field>
+    </record>
+    <record id="app_text_c251e78490fe83c7da9bbc18" model="gl.app.text">
+      <field name="key">c251e78490fe83c7da9bbc18</field>
+      <field name="area">App · Android</field>
+      <field name="source">Foto konnte nicht geteilt werden</field>
+    </record>
+    <record id="app_text_fec2f0ff7d8f34b1e1e8c5b2" model="gl.app.text">
+      <field name="key">fec2f0ff7d8f34b1e1e8c5b2</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Geschenk teilen</field>
+    </record>
+    <record id="app_text_18a4e0465f54dd7348014974" model="gl.app.text">
+      <field name="key">18a4e0465f54dd7348014974</field>
+      <field name="area">App · Android</field>
+      <field name="source">Groundlift Moment teilen</field>
+    </record>
+    <record id="app_text_964ca56142baa94c8151e4ea" model="gl.app.text">
+      <field name="key">964ca56142baa94c8151e4ea</field>
+      <field name="area">App · Android</field>
+      <field name="source">Kinogutscheine werden geladen …</field>
+    </record>
+    <record id="app_text_da8b46c7800ee6f794127433" model="gl.app.text">
+      <field name="key">da8b46c7800ee6f794127433</field>
+      <field name="area">App · Android</field>
+      <field name="source">Kinoprogramm wird geladen …</field>
+    </record>
+    <record id="app_text_93ffb2971e985f92b469ea07" model="gl.app.text">
+      <field name="key">93ffb2971e985f92b469ea07</field>
+      <field name="area">App · Android</field>
+      <field name="source">Kontaktabgleich abgeschlossen.</field>
+    </record>
+    <record id="app_text_f979a2b2a2acfd22788c93e9" model="gl.app.text">
+      <field name="key">f979a2b2a2acfd22788c93e9</field>
+      <field name="area">App · Android</field>
+      <field name="source">Kontaktabgleich begrenzt: frühestens nach 5 Minuten, höchstens dreimal pro Tag.</field>
+    </record>
+    <record id="app_text_c822660836d15b3ed987136f" model="gl.app.text">
+      <field name="key">c822660836d15b3ed987136f</field>
+      <field name="area">App · Android</field>
+      <field name="source">Kontaktabgleich momentan nicht verfügbar.</field>
+    </record>
+    <record id="app_text_9d45f86e7ab3d2205984452e" model="gl.app.text">
+      <field name="key">9d45f86e7ab3d2205984452e</field>
+      <field name="area">App · Android</field>
+      <field name="source">Kontaktzugriff nicht erlaubt. Du kannst weiterhin Einladungslinks verwenden.</field>
+    </record>
+    <record id="app_text_86643e3c281881af97ec6cff" model="gl.app.text">
+      <field name="key">86643e3c281881af97ec6cff</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Link konnte nicht geöffnet werden.</field>
+    </record>
+    <record id="app_text_ef11634a862770adb3e4c3ad" model="gl.app.text">
+      <field name="key">ef11634a862770adb3e4c3ad</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Veranstaltung teilen</field>
+    </record>
+    <record id="app_text_1c1316c8db703fbdc2325ba5" model="gl.app.text">
+      <field name="key">1c1316c8db703fbdc2325ba5</field>
+      <field name="area">App · Android</field>
+      <field name="source">Video beim Anbieter nicht verfügbar. Bitte zurückgehen und erneut öffnen oder die Player-URL in Odoo prüfen.</field>
+    </record>
+    <record id="app_text_556639f139582fafbf92c46e" model="gl.app.text">
+      <field name="key">556639f139582fafbf92c46e</field>
+      <field name="area">App · Android</field>
+      <field name="source">Video wird geladen …</field>
+    </record>
+    <record id="app_text_42c1338e3f4293ad854a1d78" model="gl.app.text">
+      <field name="key">42c1338e3f4293ad854a1d78</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Zurück zur Mediathek</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_86fb6c2a32d00b79eb863143" model="gl.app.text">
+      <field name="key">86fb6c2a32d00b79eb863143</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Bitte öffne Android-Einstellungen → Apps → GROUNDLIFT.</field>
+    </record>
+    <record id="app_text_04265cf37e8ac716d4db17f3" model="gl.app.text">
+      <field name="key">04265cf37e8ac716d4db17f3</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Einzugsgebiet derzeit nicht verfügbar.</field>
+    </record>
+    <record id="app_text_8314749b7546c6d89402ec97" model="gl.app.text">
+      <field name="key">8314749b7546c6d89402ec97</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Einzugsgebiet konnte nicht gemeldet werden.</field>
+    </record>
+    <record id="app_text_d80b4b6f0851ea9065a6c9d4" model="gl.app.text">
+      <field name="key">d80b4b6f0851ea9065a6c9d4</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Freigabe beendet. Letzte Meldung verfällt automatisch.</field>
+    </record>
+    <record id="app_text_670a6d9415b56b86d9212d58" model="gl.app.text">
+      <field name="key">670a6d9415b56b86d9212d58</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Freiwillig: Wir möchten ungefähre Anreisebereiche erkennen. Solange die App sichtbar ist, wird etwa alle 3 Minuten ein grobes Standortraster (ca. 3–4 km) gemeldet. Keine Namen, keine Ticketnummern, keine Bewegungsprofile. Die Karte zeigt nur grobe Rasterbereiche; im internen Testbetrieb können auch einzelne Meldungen sichtbar sein. Meldungen verschwinden nach spätestens 10 Minuten ohne Aktualisierung. Du kannst jederzeit stoppen. Bitte nicht während der Fahrt bedienen.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_facb2969f45a4085520f69e1" model="gl.app.text">
+      <field name="key">facb2969f45a4085520f69e1</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Grobe Anreise-Meldung aktiv</field>
+    </record>
+    <record id="app_text_ef7bfb70a7596f6532ddc1eb" model="gl.app.text">
+      <field name="key">ef7bfb70a7596f6532ddc1eb</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Ich bin unterwegs</field>
+    </record>
+    <record id="app_text_0d110219cea86e98af9c8bd6" model="gl.app.text">
+      <field name="key">0d110219cea86e98af9c8bd6</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">IP-Region derzeit nicht verfügbar.</field>
+    </record>
+    <record id="app_text_b2d3d9a984de317f83236d43" model="gl.app.text">
+      <field name="key">b2d3d9a984de317f83236d43</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Kein Standort verfügbar.</field>
+    </record>
+    <record id="app_text_b8bdc5ac8484cbf57dc1b46d" model="gl.app.text">
+      <field name="key">b8bdc5ac8484cbf57dc1b46d</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Meldung derzeit nicht möglich.</field>
+    </record>
+    <record id="app_text_feaf086c945f275c733df687" model="gl.app.text">
+      <field name="key">feaf086c945f275c733df687</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Meldung nicht bestätigt</field>
+    </record>
+    <record id="app_text_98fb8c35dc9443474a146fac" model="gl.app.text">
+      <field name="key">98fb8c35dc9443474a146fac</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Nein danke</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_b8bb6957dd69d6653a3b0846" model="gl.app.text">
+      <field name="key">b8bb6957dd69d6653a3b0846</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Standort momentan nicht verfügbar.</field>
+    </record>
+    <record id="app_text_ca57499a5af69f3ed7372961" model="gl.app.text">
+      <field name="key">ca57499a5af69f3ed7372961</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Standort nicht erlaubt. Du kannst die Berechtigung später in Android ändern.</field>
+    </record>
+    <record id="app_text_cf9a1edfaa6085f125db764a" model="gl.app.text">
+      <field name="key">cf9a1edfaa6085f125db764a</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Standort nicht verfügbar oder nicht erlaubt.</field>
+    </record>
+    <record id="app_text_c24fadd4f0eddae1f0aaadaa" model="gl.app.text">
+      <field name="key">c24fadd4f0eddae1f0aaadaa</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Standort teilen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_ed26334c11e1890df02c22c0" model="gl.app.text">
+      <field name="key">ed26334c11e1890df02c22c0</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Standort wird ermittelt …</field>
+    </record>
+    <record id="app_text_9be8522e94a9e0656c45d51f" model="gl.app.text">
+      <field name="key">9be8522e94a9e0656c45d51f</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Standortberechtigung konnte nicht abgefragt werden.</field>
+    </record>
+    <record id="app_text_a2bcbfb99f71b05013592b84" model="gl.app.text">
+      <field name="key">a2bcbfb99f71b05013592b84</field>
+      <field name="area">App · Anreise / Standort</field>
+      <field name="source">Standortfreigabe beendet.</field>
+    </record>
+    <record id="app_text_287f1edd042020c2aa1b7743" model="gl.app.text">
+      <field name="key">287f1edd042020c2aa1b7743</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Alle erlauben</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_f721d3b8c314e7184adf3035" model="gl.app.text">
+      <field name="key">f721d3b8c314e7184adf3035</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Auswahl speichern</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_e12edaaca2817e9292c8c3df" model="gl.app.text">
+      <field name="key">e12edaaca2817e9292c8c3df</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Deine freiwilligen Freigaben</field>
+    </record>
+    <record id="app_text_b1201b97a2dedd338377fa6b" model="gl.app.text">
+      <field name="key">b1201b97a2dedd338377fa6b</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Du kannst Groundlift auch ohne diese Freigaben nutzen und sie jederzeit in den Einstellungen ändern.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_38b6b314a7ee0196f10a448f" model="gl.app.text">
+      <field name="key">38b6b314a7ee0196f10a448f</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Hilf uns, die App zu optimieren</field>
+    </record>
+    <record id="app_text_1d4511cbe4608c75b2b6a811" model="gl.app.text">
+      <field name="key">1d4511cbe4608c75b2b6a811</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Hilf uns, neue Einzugsgebiete zu erschließen.</field>
+    </record>
+    <record id="app_text_506cb576952c10b5302f27a8" model="gl.app.text">
+      <field name="key">506cb576952c10b5302f27a8</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">IP-Einzugsgebiete</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_716659bc7ea986f5ce8b7b64" model="gl.app.text">
+      <field name="key">716659bc7ea986f5ce8b7b64</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">IP-Einzugsgebiete: Meldet einmal pro Tag eine grobe IP-Region an Groundlift. Keine Ticketverknüpfung. Meldungen verfallen nach 90 Tagen. Im internen Testbetrieb können einzelne Regionen sichtbar sein.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_b64ac05f17e64d037db81a98" model="gl.app.text">
+      <field name="key">b64ac05f17e64d037db81a98</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Live</field>
+    </record>
+    <record id="app_text_dce3b3b58f33ce6a1683ba70" model="gl.app.text">
+      <field name="key">dce3b3b58f33ce6a1683ba70</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Mediathek</field>
+    </record>
+    <record id="app_text_398b3253d49441572c357da4" model="gl.app.text">
+      <field name="key">398b3253d49441572c357da4</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Nutzungsstatistik</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_d9a5c5df3d742fb050b90269" model="gl.app.text">
+      <field name="key">d9a5c5df3d742fb050b90269</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Nutzungsstatistik: Zählt Bereichs- und Ticketshop-Aufrufe, keine Nutzerprofile.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_0184ff4ab32af6d1864f88e9" model="gl.app.text">
+      <field name="key">0184ff4ab32af6d1864f88e9</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Ohne Freigaben</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_bb7489bf7548186e9c81448c" model="gl.app.text">
+      <field name="key">bb7489bf7548186e9c81448c</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Standort für die Anreise</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_d9bd72978749336fa44cf033" model="gl.app.text">
+      <field name="key">d9bd72978749336fa44cf033</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Standort für die Anreise: Android-Berechtigung für einen ungefähren Standort. Eine Meldung an Groundlift erfolgt nur nach „Ich bin unterwegs“, im Veranstaltungszeitfenster und bei sichtbarer App. Kein Hintergrundtracking.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_25ffb453f6c18b4fe1af8c9a" model="gl.app.text">
+      <field name="key">25ffb453f6c18b4fe1af8c9a</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Was wird erfasst?</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_e1de05705aa97f55cea58172" model="gl.app.text">
+      <field name="key">e1de05705aa97f55cea58172</field>
+      <field name="area">App · Freigaben</field>
+      <field name="source">Wir warten auf euch, wenn einige von euch im Stau stehen</field>
+    </record>
+    <record id="app_text_4299b09260b5e1e96e923d38" model="gl.app.text">
+      <field name="key">4299b09260b5e1e96e923d38</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">15 Minuten</field>
+    </record>
+    <record id="app_text_585edc4bbf31e3c5be81f455" model="gl.app.text">
+      <field name="key">585edc4bbf31e3c5be81f455</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Abgeholt</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_18562ac7b11a176fbe65dd85" model="gl.app.text">
+      <field name="key">18562ac7b11a176fbe65dd85</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Abholbereit</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_eb0a324f766d7b42be98f6ea" model="gl.app.text">
+      <field name="key">eb0a324f766d7b42be98f6ea</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">Abholung: {bar}</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_9551b722d7f8917144e5c304" model="gl.app.text">
+      <field name="key">9551b722d7f8917144e5c304</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Abspielen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_3801a35c5182283990f6c7e7" model="gl.app.text">
+      <field name="key">3801a35c5182283990f6c7e7</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Alle</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_72a62fbb1b303606f16f0568" model="gl.app.text">
+      <field name="key">72a62fbb1b303606f16f0568</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Anreise &amp; Parken</field>
+    </record>
+    <record id="app_text_2fa4fa83fbe65dac8d54164c" model="gl.app.text">
+      <field name="key">2fa4fa83fbe65dac8d54164c</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Anreise-Freigabe beenden</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_8e31363947a6c7374c9ccc41" model="gl.app.text">
+      <field name="key">8e31363947a6c7374c9ccc41</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Ansehen</field>
+    </record>
+    <record id="app_text_5fdba0fef2fa9ed9fd4defd8" model="gl.app.text">
+      <field name="key">5fdba0fef2fa9ed9fd4defd8</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Bereits bezahlt</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_057b27bdbc551904257b248a" model="gl.app.text">
+      <field name="key">057b27bdbc551904257b248a</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Bezahlt</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_29319d0afc73161f6cc39045" model="gl.app.text">
+      <field name="key">29319d0afc73161f6cc39045</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Deine Bestellung ist abholbereit</field>
+    </record>
+    <record id="app_text_a77706f9ef646545f93ec5aa" model="gl.app.text">
+      <field name="key">a77706f9ef646545f93ec5aa</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">Einmalig {price} inkl. MwSt.</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_8d14f6e72de8f18ab1ee5c53" model="gl.app.text">
+      <field name="key">8d14f6e72de8f18ab1ee5c53</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Events</field>
+    </record>
+    <record id="app_text_a0c7b76317eb79df52193131" model="gl.app.text">
+      <field name="key">a0c7b76317eb79df52193131</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">Für die Pause</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_17da6f9ff1113dd70058ac37" model="gl.app.text">
+      <field name="key">17da6f9ff1113dd70058ac37</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Guthaben für deinen nächsten Besuch</field>
+    </record>
+    <record id="app_text_aa890cfde9a646e565543c3e" model="gl.app.text">
+      <field name="key">aa890cfde9a646e565543c3e</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Gutscheine</field>
+    </record>
+    <record id="app_text_3a78695388b38b5cceefaf67" model="gl.app.text">
+      <field name="key">3a78695388b38b5cceefaf67</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Home</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_90e5f45a1b8f69aae9de2bff" model="gl.app.text">
+      <field name="key">90e5f45a1b8f69aae9de2bff</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">Jetzt / während der Veranstaltung</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_859207772bccb8c48043fe15" model="gl.app.text">
+      <field name="key">859207772bccb8c48043fe15</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Jetzt ansehen</field>
+    </record>
+    <record id="app_text_d868a58548669bf050eb8953" model="gl.app.text">
+      <field name="key">d868a58548669bf050eb8953</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">Jetzt kaufen – {price}</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_dd8ad2b6b6c35431146029c0" model="gl.app.text">
+      <field name="key">dd8ad2b6b6c35431146029c0</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Kein Barcode verfügbar. Bitte Buchungsbestätigung verwenden.</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_6e16ea985bbea4b8d27f96ac" model="gl.app.text">
+      <field name="key">6e16ea985bbea4b8d27f96ac</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Kino</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_967290f04f5924c5d9fd1876" model="gl.app.text">
+      <field name="key">967290f04f5924c5d9fd1876</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Meine Crew verwalten</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_777a3ae87662b3ef0e8d485b" model="gl.app.text">
+      <field name="key">777a3ae87662b3ef0e8d485b</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Meine Events</field>
+    </record>
+    <record id="app_text_1bece813ec41fbf306131f6e" model="gl.app.text">
+      <field name="key">1bece813ec41fbf306131f6e</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Menge</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_e0ed8dc2b489f64a70e4dbf9" model="gl.app.text">
+      <field name="key">e0ed8dc2b489f64a70e4dbf9</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Merkliste</field>
+    </record>
+    <record id="app_text_858e4ba7a29fd38b630ed73a" model="gl.app.text">
+      <field name="key">858e4ba7a29fd38b630ed73a</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Pause</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_1968b3b255136c05e73e2a42" model="gl.app.text">
+      <field name="key">1968b3b255136c05e73e2a42</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Programm</field>
+    </record>
+    <record id="app_text_aa8792c28c916c4bd677fa91" model="gl.app.text">
+      <field name="key">aa8792c28c916c4bd677fa91</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Start in {hours} h {minutes} min {seconds} s</field>
+    </record>
+    <record id="app_text_5a0b9e9e353d94fd9ec2d6e7" model="gl.app.text">
+      <field name="key">5a0b9e9e353d94fd9ec2d6e7</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Storniert / keine gültige Zahlung</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_688bc9a1e93e88aac11e1832" model="gl.app.text">
+      <field name="key">688bc9a1e93e88aac11e1832</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Telefonkontakte abgleichen</field>
+    </record>
+    <record id="app_text_3d131368b43397ff5fbe0a9b" model="gl.app.text">
+      <field name="key">3d131368b43397ff5fbe0a9b</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Tickets</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_af31af2091d4d4e57c97c24a" model="gl.app.text">
+      <field name="key">af31af2091d4d4e57c97c24a</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Veranstaltung und Abholort</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_95e2feb8b4345a077d4e9047" model="gl.app.text">
+      <field name="key">95e2feb8b4345a077d4e9047</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">Vor der Veranstaltung</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_1e14bdf34c3bdead780c582d" model="gl.app.text">
+      <field name="key">1e14bdf34c3bdead780c582d</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">Weiter</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_c6a02490d6402ad4aa6088dd" model="gl.app.text">
+      <field name="key">c6a02490d6402ad4aa6088dd</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Zahlung noch nicht bestätigt</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_d7b3f3a171b5e8b93419f6c2" model="gl.app.text">
+      <field name="key">d7b3f3a171b5e8b93419f6c2</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">{friend} möchte sich mit dir verbinden. Wenn du annimmst, teile deine bevorstehenden besuchten Events und Check-ins mit deinen bestätigten Freunden. Du kannst diese Freigabe jederzeit ausschalten.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_1b6ef2dc66c4d0d6ce8899fe" model="gl.app.text">
+      <field name="key">1b6ef2dc66c4d0d6ce8899fe</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">{minutes} Minuten gratis reinschnuppern</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_d848ed7419c99a01914e6473" model="gl.app.text">
+      <field name="key">d848ed7419c99a01914e6473</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">· danach {price}</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_62a1f89e1d64c20654ef3b22" model="gl.app.text">
+      <field name="key">62a1f89e1d64c20654ef3b22</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">· {quantity} verfügbar</field>
+    </record>
+    <record id="app_text_4d48da0a8b679470a382868d" model="gl.app.text">
+      <field name="key">4d48da0a8b679470a382868d</field>
+      <field name="area">App · Groundlift Moment</field>
+      <field name="source">Anfrage fehlgeschlagen</field>
+    </record>
+    <record id="app_text_956423722a4d234f9578f7db" model="gl.app.text">
+      <field name="key">956423722a4d234f9578f7db</field>
+      <field name="area">App · Groundlift Moment</field>
+      <field name="source">Benachrichtigungen bitte in Android erlauben.</field>
+    </record>
+    <record id="app_text_46e819d9199e3ec005d0ae89" model="gl.app.text">
+      <field name="key">46e819d9199e3ec005d0ae89</field>
+      <field name="area">App · Groundlift Moment</field>
+      <field name="source">Code fehlt</field>
+    </record>
+    <record id="app_text_9f8e4e8d03bece61047a27d6" model="gl.app.text">
+      <field name="key">9f8e4e8d03bece61047a27d6</field>
+      <field name="area">App · Groundlift Moment</field>
+      <field name="source">Foto auswählen &amp; teilen</field>
+    </record>
+    <record id="app_text_3466804ff37c43cfd365c05c" model="gl.app.text">
+      <field name="key">3466804ff37c43cfd365c05c</field>
+      <field name="area">App · Groundlift Moment</field>
+      <field name="source">Foto konnte nicht geteilt werden. Der Text wurde ggf. kopiert.</field>
+    </record>
+    <record id="app_text_05e843f1ae60cb760ffd9a96" model="gl.app.text">
+      <field name="key">05e843f1ae60cb760ffd9a96</field>
+      <field name="area">App · Groundlift Moment</field>
+      <field name="source">Gerät konnte nicht verbunden werden. Firebase und Odoo prüfen.</field>
+    </record>
+    <record id="app_text_cd643dac2660b8199c22bb9b" model="gl.app.text">
+      <field name="key">cd643dac2660b8199c22bb9b</field>
+      <field name="area">App · Groundlift Moment</field>
+      <field name="source">Hashtag und @groundliftstudio kopiert. Falls nötig im Social-Media-Beitrag einfügen.</field>
+    </record>
+    <record id="app_text_c47401bce409a92aad77abc1" model="gl.app.text">
+      <field name="key">c47401bce409a92aad77abc1</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Später</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_854f0a5e1fa9ca3c4c52f1fe" model="gl.app.text">
+      <field name="key">854f0a5e1fa9ca3c4c52f1fe</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Teile Deinen Groundlift Moment</field>
+    </record>
+    <record id="app_text_2bfd4e2d27309cebc06df170" model="gl.app.text">
+      <field name="key">2bfd4e2d27309cebc06df170</field>
+      <field name="area">App · Groundlift Moment</field>
+      <field name="source">Token fehlt</field>
+    </record>
+    <record id="app_text_aa6125c9f2875a3267f3e786" model="gl.app.text">
+      <field name="key">aa6125c9f2875a3267f3e786</field>
+      <field name="area">App · Groundlift Moment</field>
+      <field name="source">Verknüpfung konnte nicht aufgehoben werden. Bitte bei Internetverbindung erneut versuchen.</field>
+    </record>
+    <record id="app_text_9c38836188fbaa94ff71f9fb" model="gl.app.text">
+      <field name="key">9c38836188fbaa94ff71f9fb</field>
+      <field name="area">App · Kino</field>
+      <field name="source">Kinogutscheine im Browser öffnen</field>
+    </record>
+    <record id="app_text_81f1328be9325c75c873235a" model="gl.app.text">
+      <field name="key">81f1328be9325c75c873235a</field>
+      <field name="area">App · Kino</field>
+      <field name="source">Kinoprogramm im Browser öffnen</field>
+    </record>
+    <record id="app_text_5656f92db78df688863354be" model="gl.app.text">
+      <field name="key">5656f92db78df688863354be</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Aktionen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_96bf0098166f6c3ee6ba53ef" model="gl.app.text">
+      <field name="key">96bf0098166f6c3ee6ba53ef</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Aktualisieren</field>
+    </record>
+    <record id="app_text_3b9c199c127723601bc45b32" model="gl.app.text">
+      <field name="key">3b9c199c127723601bc45b32</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Aktualisierung nicht möglich. Gespeicherte Daten können veraltet sein.</field>
+    </record>
+    <record id="app_text_d7da9b8c78e65d23b76cca38" model="gl.app.text">
+      <field name="key">d7da9b8c78e65d23b76cca38</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Aktuell sind keine Videos veröffentlicht.</field>
+    </record>
+    <record id="app_text_a9c19674ee92746b74c3c388" model="gl.app.text">
+      <field name="key">a9c19674ee92746b74c3c388</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Anfahrt</field>
+    </record>
+    <record id="app_text_137f515e31073fc5bba14b19" model="gl.app.text">
+      <field name="key">137f515e31073fc5bba14b19</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Anonyme Nutzungsstatistik</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_dd52fb8bcf9102d150e604f5" model="gl.app.text">
+      <field name="key">dd52fb8bcf9102d150e604f5</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Anreise</field>
+    </record>
+    <record id="app_text_ba3bb412fcb9ec75d3bd93a8" model="gl.app.text">
+      <field name="key">ba3bb412fcb9ec75d3bd93a8</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Anreise, Vorbestellungen &amp; Abholung</field>
+    </record>
+    <record id="app_text_58cfa48c4cbf60c43ea8c3d0" model="gl.app.text">
+      <field name="key">58cfa48c4cbf60c43ea8c3d0</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Anreise-Freigabe aktiv</field>
+    </record>
+    <record id="app_text_53968e5832d0740b6b71d792" model="gl.app.text">
+      <field name="key">53968e5832d0740b6b71d792</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Aus Merkliste entfernen</field>
+    </record>
+    <record id="app_text_f7205df4f1e2d6bc2514c684" model="gl.app.text">
+      <field name="key">f7205df4f1e2d6bc2514c684</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Benachrichtigungen</field>
+    </record>
+    <record id="app_text_aab5e1379018c9bda6118d27" model="gl.app.text">
+      <field name="key">aab5e1379018c9bda6118d27</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">BENACHRICHTIGUNGEN</field>
+    </record>
+    <record id="app_text_db774e62415871eae93654c4" model="gl.app.text">
+      <field name="key">db774e62415871eae93654c4</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Benachrichtigungen konnten nicht eingerichtet werden. Bitte später in den Einstellungen aktivieren.</field>
+    </record>
+    <record id="app_text_0b984fb31d53f570837caf11" model="gl.app.text">
+      <field name="key">0b984fb31d53f570837caf11</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Benachrichtigungen sind in Android deaktiviert.</field>
+    </record>
+    <record id="app_text_c2e5d37c21a0da75de3f86c7" model="gl.app.text">
+      <field name="key">c2e5d37c21a0da75de3f86c7</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">BÜHNE
+KINO
+LIEBLINGSLOCATION</field>
+    </record>
+    <record id="app_text_bb0343698d08e03113831c68" model="gl.app.text">
+      <field name="key">bb0343698d08e03113831c68</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Das Video ist momentan nicht verfügbar.</field>
+    </record>
+    <record id="app_text_ec73354ee50c5381af40170d" model="gl.app.text">
+      <field name="key">ec73354ee50c5381af40170d</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Das Video ist nicht mehr verfügbar.</field>
+    </record>
+    <record id="app_text_d92ab7b3e47d15b9730cd4f2" model="gl.app.text">
+      <field name="key">d92ab7b3e47d15b9730cd4f2</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Das Video konnte nicht geladen werden.</field>
+    </record>
+    <record id="app_text_be119d2269f239af0c9c3124" model="gl.app.text">
+      <field name="key">be119d2269f239af0c9c3124</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Das Video konnte nicht geöffnet werden. Bitte Internetverbindung prüfen.</field>
+    </record>
+    <record id="app_text_f624fcf0dcbb39c0a0506257" model="gl.app.text">
+      <field name="key">f624fcf0dcbb39c0a0506257</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Datenschutz</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_c99b2e7762d4e8f4973e4757" model="gl.app.text">
+      <field name="key">c99b2e7762d4e8f4973e4757</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">DEINE</field>
+    </record>
+    <record id="app_text_92f3ce37852b0a31753680c6" model="gl.app.text">
+      <field name="key">92f3ce37852b0a31753680c6</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Der Livestream ist beendet.</field>
+    </record>
+    <record id="app_text_1ab1aae9725e11c26705fd8a" model="gl.app.text">
+      <field name="key">1ab1aae9725e11c26705fd8a</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Der Livestream ist nicht mehr verfügbar.</field>
+    </record>
+    <record id="app_text_84d71378e630604fc1bd128d" model="gl.app.text">
+      <field name="key">84d71378e630604fc1bd128d</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Die Ticketansicht ist momentan nicht verfügbar.</field>
+    </record>
+    <record id="app_text_8cdbdfe4056f96e00a9c282b" model="gl.app.text">
+      <field name="key">8cdbdfe4056f96e00a9c282b</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Dieser Bereich ist momentan nicht verfügbar.</field>
+    </record>
+    <record id="app_text_9c644003e5192dcd53ae63fe" model="gl.app.text">
+      <field name="key">9c644003e5192dcd53ae63fe</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Drinks &amp; Snacks verschenken</field>
+    </record>
+    <record id="app_text_f5750a5d7231e1f74f898c95" model="gl.app.text">
+      <field name="key">f5750a5d7231e1f74f898c95</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Einstellungen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_c23fa53096025d4313b5d8ac" model="gl.app.text">
+      <field name="key">c23fa53096025d4313b5d8ac</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Einzugsgebietsstatistik</field>
+    </record>
+    <record id="app_text_f89298650c1b80160522365f" model="gl.app.text">
+      <field name="key">f89298650c1b80160522365f</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Entdecke deine Groundlift-Crew</field>
+    </record>
+    <record id="app_text_5e22d3ddd13bdd53d31d2174" model="gl.app.text">
+      <field name="key">5e22d3ddd13bdd53d31d2174</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Entdecken</field>
+    </record>
+    <record id="app_text_987c0928ab3b0f1954b9d2b6" model="gl.app.text">
+      <field name="key">987c0928ab3b0f1954b9d2b6</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Erlauben</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_d7b1d2b054e91a72f6b29d84" model="gl.app.text">
+      <field name="key">d7b1d2b054e91a72f6b29d84</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">EVENTS &amp;</field>
+    </record>
+    <record id="app_text_5303de539b67bcd859c5192e" model="gl.app.text">
+      <field name="key">5303de539b67bcd859c5192e</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Film-Highlights</field>
+    </record>
+    <record id="app_text_2336bd3599ad78418ad2c5a1" model="gl.app.text">
+      <field name="key">2336bd3599ad78418ad2c5a1</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Freiwillig: zählt Bereichs- und Ticketshop-Aufrufe, keine Nutzerprofile.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_a48bb75ba342a9b06e86585d" model="gl.app.text">
+      <field name="key">a48bb75ba342a9b06e86585d</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Freiwillige Einzugsgebietsstatistik</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_706e9c1cf9091350d6d5adf9" model="gl.app.text">
+      <field name="key">706e9c1cf9091350d6d5adf9</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Freiwillige Erinnerung nach eingecheckten Veranstaltungen.</field>
+    </record>
+    <record id="app_text_dd8f405689a5e6839e79acfe" model="gl.app.text">
+      <field name="key">dd8f405689a5e6839e79acfe</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Freunde verbinden</field>
+    </record>
+    <record id="app_text_1fbcd4aea58055517af1e872" model="gl.app.text">
+      <field name="key">1fbcd4aea58055517af1e872</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Geht auf mich!</field>
+    </record>
+    <record id="app_text_74302dbd0cbb52ca494526bf" model="gl.app.text">
+      <field name="key">74302dbd0cbb52ca494526bf</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Gemerkte Veranstaltungen</field>
+    </record>
+    <record id="app_text_ec29e875bbde2aa0cdbaafa6" model="gl.app.text">
+      <field name="key">ec29e875bbde2aa0cdbaafa6</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Gerät verbinden</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_3bc4e4e8fd4dfe187a6dd7a2" model="gl.app.text">
+      <field name="key">3bc4e4e8fd4dfe187a6dd7a2</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Gerät verbunden – nach besuchten Veranstaltungen erinnern.</field>
+    </record>
+    <record id="app_text_7488cc02eb299b7adbe0a63b" model="gl.app.text">
+      <field name="key">7488cc02eb299b7adbe0a63b</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Geräteverbindung aufheben</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_f2dcec2ed1cf85c745971c56" model="gl.app.text">
+      <field name="key">f2dcec2ed1cf85c745971c56</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Getränke &amp; Snacks</field>
+    </record>
+    <record id="app_text_8cea543d5f9a8e3c53e391b5" model="gl.app.text">
+      <field name="key">8cea543d5f9a8e3c53e391b5</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Getränke/Snacks vorbestellen</field>
+    </record>
+    <record id="app_text_0d5e53b5ac8b4b0fe79c58dc" model="gl.app.text">
+      <field name="key">0d5e53b5ac8b4b0fe79c58dc</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Google Maps konnte nicht geöffnet werden.</field>
+    </record>
+    <record id="app_text_3a35b9289ff7d342a1074687" model="gl.app.text">
+      <field name="key">3a35b9289ff7d342a1074687</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">GROUNDLIFT Creative World</field>
+    </record>
+    <record id="app_text_3048a39516dab0c236fb267f" model="gl.app.text">
+      <field name="key">3048a39516dab0c236fb267f</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Groundlift Moment</field>
+    </record>
+    <record id="app_text_22dede3f0525d0aa21232265" model="gl.app.text">
+      <field name="key">22dede3f0525d0aa21232265</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Gutscheine &amp; Eintrittskarten verschenken</field>
+    </record>
+    <record id="app_text_faab8eff0e6c8fb9247048b5" model="gl.app.text">
+      <field name="key">faab8eff0e6c8fb9247048b5</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">HIGHLIGHTS</field>
+    </record>
+    <record id="app_text_9d539127c2d02d2b8dcec71b" model="gl.app.text">
+      <field name="key">9d539127c2d02d2b8dcec71b</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Im Kalender merken</field>
+    </record>
+    <record id="app_text_b8a6051923e6a6494006784e" model="gl.app.text">
+      <field name="key">b8a6051923e6a6494006784e</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Impressum</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_f543e67db251200cf6fc0f8e" model="gl.app.text">
+      <field name="key">f543e67db251200cf6fc0f8e</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">In Android erlauben oder entziehen</field>
+    </record>
+    <record id="app_text_668a184216d9935fcebd6a17" model="gl.app.text">
+      <field name="key">668a184216d9935fcebd6a17</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Infos &amp; Tickets</field>
+    </record>
+    <record id="app_text_6cc1431321b61133ff4557e8" model="gl.app.text">
+      <field name="key">6cc1431321b61133ff4557e8</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Jetzt öffnen</field>
+    </record>
+    <record id="app_text_56a9cd49c18bf0397ed3c2fd" model="gl.app.text">
+      <field name="key">56a9cd49c18bf0397ed3c2fd</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Kein eindeutiges Datum verfügbar. Bitte Ticketseite verwenden.</field>
+    </record>
+    <record id="app_text_cc85804fd57ae4ba0c6f72f5" model="gl.app.text">
+      <field name="key">cc85804fd57ae4ba0c6f72f5</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Kein Veranstaltungslink verfügbar.</field>
+    </record>
+    <record id="app_text_127d4bfb63e2ba3e8baaa97f" model="gl.app.text">
+      <field name="key">127d4bfb63e2ba3e8baaa97f</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Keine Kalender-App verfügbar.</field>
+    </record>
+    <record id="app_text_8339bef7542675bba8f4f80a" model="gl.app.text">
+      <field name="key">8339bef7542675bba8f4f80a</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Keine passenden Veranstaltungen gefunden.</field>
+    </record>
+    <record id="app_text_4530972499a0658f8e7b627b" model="gl.app.text">
+      <field name="key">4530972499a0658f8e7b627b</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">KINOPROGRAMM</field>
+    </record>
+    <record id="app_text_325eecf9d30156c2e6f261e6" model="gl.app.text">
+      <field name="key">325eecf9d30156c2e6f261e6</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Kontakt</field>
+    </record>
+    <record id="app_text_c7d344cdef17f90b44a9cfba" model="gl.app.text">
+      <field name="key">c7d344cdef17f90b44a9cfba</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Kontakte abgleichen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_37281b24470c5d8f579b7d45" model="gl.app.text">
+      <field name="key">37281b24470c5d8f579b7d45</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Konto verbinden</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_a605226c1daf4c484cdece2d" model="gl.app.text">
+      <field name="key">a605226c1daf4c484cdece2d</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Kundenkonto verbinden</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_7a9ef64a07fe02e9ad9b3a61" model="gl.app.text">
+      <field name="key">7a9ef64a07fe02e9ad9b3a61</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Live-Angebot kann momentan nicht aktualisiert werden.</field>
+    </record>
+    <record id="app_text_73f4d6d6853328122fdc2840" model="gl.app.text">
+      <field name="key">73f4d6d6853328122fdc2840</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Livestream aktiv</field>
+    </record>
+    <record id="app_text_4dca31741007fc2513c7a6f3" model="gl.app.text">
+      <field name="key">4dca31741007fc2513c7a6f3</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Livestreams &amp; TV</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_938b065711fdd0fcd041ebba" model="gl.app.text">
+      <field name="key">938b065711fdd0fcd041ebba</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">MEDIATHEK</field>
+    </record>
+    <record id="app_text_d3133ec6606683e1eeeb97da" model="gl.app.text">
+      <field name="key">d3133ec6606683e1eeeb97da</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">MEINE</field>
+    </record>
+    <record id="app_text_29d2141d26d5c99d9479d8d5" model="gl.app.text">
+      <field name="key">29d2141d26d5c99d9479d8d5</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Meine Crew</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_ee2704bb3b4388b1e17e849b" model="gl.app.text">
+      <field name="key">ee2704bb3b4388b1e17e849b</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Meine Tickets</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_c689ff71e42a18d1b425bc6b" model="gl.app.text">
+      <field name="key">c689ff71e42a18d1b425bc6b</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Meine Vorbestellungen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_b86d589b67fe463e3e784d06" model="gl.app.text">
+      <field name="key">b86d589b67fe463e3e784d06</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Möchtest du freiwillig die ungefähr aus deiner IP-Adresse bestimmte Region melden? Die Karte zeigt grobe Regionen; im internen Testbetrieb können einzelne Meldungen sichtbar sein. VPN und Mobilfunk können den Ort verfälschen. Du kannst die Zustimmung jederzeit zurücknehmen.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_668d73744fcfb11cfd8d58b5" model="gl.app.text">
+      <field name="key">668d73744fcfb11cfd8d58b5</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Möchtest du freiwillig Kontakte abgleichen, um andere Groundlift-App-Nutzer zu finden? Nach gegenseitiger Bestätigung könnt ihr euch über Veranstaltungsbesuche informieren. Der Abgleich ist freiwillig und kann jederzeit beendet werden.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_0a2d87bb63defb1aa37a9c37" model="gl.app.text">
+      <field name="key">0a2d87bb63defb1aa37a9c37</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Möchtest du Nachrichten zu Veranstaltungen, Kino, Livestreams und Aktionen erhalten? Du kannst jede Kategorie später einzeln abschalten.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_90ebc1bde6f3b1ffd73c3d7d" model="gl.app.text">
+      <field name="key">90ebc1bde6f3b1ffd73c3d7d</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Nein</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_62cfe947a5c7b1cb2de9c05b" model="gl.app.text">
+      <field name="key">62cfe947a5c7b1cb2de9c05b</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Neue Nachricht von Groundlift</field>
+    </record>
+    <record id="app_text_19c50a4d99bdf3ff4b44dcfb" model="gl.app.text">
+      <field name="key">19c50a4d99bdf3ff4b44dcfb</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Nur bei sichtbarer App · freiwillig</field>
+    </record>
+    <record id="app_text_bd063c31332dc939c7ad25f7" model="gl.app.text">
+      <field name="key">bd063c31332dc939c7ad25f7</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">NÄCHSTE</field>
+    </record>
+    <record id="app_text_26422de409a26c7c4ce7f4bc" model="gl.app.text">
+      <field name="key">26422de409a26c7c4ce7f4bc</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Persönliche Hinweise aktivieren</field>
+    </record>
+    <record id="app_text_d4490009a13a0eefff8e2965" model="gl.app.text">
+      <field name="key">d4490009a13a0eefff8e2965</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Persönliche Veranstaltungshinweise</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_13db9ff6436da5f83f322bb0" model="gl.app.text">
+      <field name="key">13db9ff6436da5f83f322bb0</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Pro Tag eine grobe IP-Region, keine GPS-Abfrage und keine Verknüpfung mit Tickets. Widerruf stoppt weitere Meldungen; gespeicherte Meldungen verfallen nach 90 Tagen.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_0c0b44aa496ba3e2f740d45e" model="gl.app.text">
+      <field name="key">0c0b44aa496ba3e2f740d45e</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Push ist noch nicht mit Firebase verbunden.</field>
+    </record>
+    <record id="app_text_089de1bfb49fa0c0240e4bef" model="gl.app.text">
+      <field name="key">089de1bfb49fa0c0240e4bef</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Push-Einstellung konnte nicht geändert werden.</field>
+    </record>
+    <record id="app_text_687162fe9a9dd3a97377fd5c" model="gl.app.text">
+      <field name="key">687162fe9a9dd3a97377fd5c</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Route konnte nicht geöffnet werden.</field>
+    </record>
+    <record id="app_text_f674c345d8d7374f462b7bc9" model="gl.app.text">
+      <field name="key">f674c345d8d7374f462b7bc9</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Standortberechtigung</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_39ff84785ea993a1750c7257" model="gl.app.text">
+      <field name="key">39ff84785ea993a1750c7257</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Stoppen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_633f188bb875a54998d19c12" model="gl.app.text">
+      <field name="key">633f188bb875a54998d19c12</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Stream derzeit nicht verfügbar.</field>
+    </record>
+    <record id="app_text_3050e581f29461ae253adfe7" model="gl.app.text">
+      <field name="key">3050e581f29461ae253adfe7</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Teilen</field>
+    </record>
+    <record id="app_text_6b038b38bbd58b24b2e3ba44" model="gl.app.text">
+      <field name="key">6b038b38bbd58b24b2e3ba44</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Teilen nicht möglich.</field>
+    </record>
+    <record id="app_text_23c2427759ae11a20f36fb3e" model="gl.app.text">
+      <field name="key">23c2427759ae11a20f36fb3e</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">TICKETS</field>
+    </record>
+    <record id="app_text_d0de23a0aff43f78679c77b0" model="gl.app.text">
+      <field name="key">d0de23a0aff43f78679c77b0</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">UNSER</field>
+    </record>
+    <record id="app_text_9bf979da4a89806bd340ab52" model="gl.app.text">
+      <field name="key">9bf979da4a89806bd340ab52</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Veranstaltung suchen</field>
+    </record>
+    <record id="app_text_033f0d0b453846e66ab77fca" model="gl.app.text">
+      <field name="key">033f0d0b453846e66ab77fca</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Veranstaltungen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_27c7b4c14c64dfb3a34ed7a0" model="gl.app.text">
+      <field name="key">27c7b4c14c64dfb3a34ed7a0</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Veranstaltungslink kopiert.</field>
+    </record>
+    <record id="app_text_62850776e9463a6fc03351da" model="gl.app.text">
+      <field name="key">62850776e9463a6fc03351da</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Verbinde dein Kundenkonto mit diesem Gerät, damit wir dir Hinweise zu deinen gebuchten Veranstaltungen, Vorbestellungen und abholbereiten Bestellungen senden können. Du kannst jede Kategorie in den Einstellungen abschalten und die Verbindung jederzeit aufheben.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_8f61d1dbcf32b8a8d8d58a35" model="gl.app.text">
+      <field name="key">8f61d1dbcf32b8a8d8d58a35</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Verbindung aufheben</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_b48cf483f7194285adcd437c" model="gl.app.text">
+      <field name="key">b48cf483f7194285adcd437c</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Verbindung noch nicht bestätigt. Bitte im Kundenkonto bestätigen.</field>
+    </record>
+    <record id="app_text_8dc5f1f92eb58fe334a78a18" model="gl.app.text">
+      <field name="key">8dc5f1f92eb58fe334a78a18</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Vollbild</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_8575ee5631df4449e46c0991" model="gl.app.text">
+      <field name="key">8575ee5631df4449e46c0991</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Vorbestellen</field>
+    </record>
+    <record id="app_text_9616660b6e4b8728bf9ecfe0" model="gl.app.text">
+      <field name="key">9616660b6e4b8728bf9ecfe0</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Zum Ticketshop</field>
+    </record>
+    <record id="app_text_9203de1d551aa8f7907626c7" model="gl.app.text">
+      <field name="key">9203de1d551aa8f7907626c7</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Zur Merkliste hinzufügen</field>
+    </record>
+    <record id="app_text_68ee5ef2660567f203b8a767" model="gl.app.text">
+      <field name="key">68ee5ef2660567f203b8a767</field>
+      <field name="area">App · Navigation / Events / Tickets</field>
+      <field name="source">Zustimmen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_08ae3adae491f4c33e3eff81" model="gl.app.text">
+      <field name="key">08ae3adae491f4c33e3eff81</field>
+      <field name="area">App · Parken</field>
+      <field name="source">10 Minuten Fußweg</field>
+    </record>
+    <record id="app_text_cac128de76ad706a033757d8" model="gl.app.text">
+      <field name="key">cac128de76ad706a033757d8</field>
+      <field name="area">App · Parken</field>
+      <field name="source">3 Minuten Fußweg</field>
+    </record>
+    <record id="app_text_a5574e33cfd323d447eaa0e6" model="gl.app.text">
+      <field name="key">a5574e33cfd323d447eaa0e6</field>
+      <field name="area">App · Parken</field>
+      <field name="source">5 Minuten Fußweg</field>
+    </record>
+    <record id="app_text_f7ff1178af202f6ffb67b957" model="gl.app.text">
+      <field name="key">f7ff1178af202f6ffb67b957</field>
+      <field name="area">App · Parken</field>
+      <field name="source">Abbrechen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_4178573ad4be4e9b0dba96dd" model="gl.app.text">
+      <field name="key">4178573ad4be4e9b0dba96dd</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Alternative Parkmöglichkeiten</field>
+    </record>
+    <record id="app_text_11aec0a51ae3d4c9808271e6" model="gl.app.text">
+      <field name="key">11aec0a51ae3d4c9808271e6</field>
+      <field name="area">App · Parken</field>
+      <field name="source">Auf dem Gelände der Alten Brauerei Stegen dürfen Sie bei Abendveranstaltungen auch auf Firmenparkplätzen parken.</field>
+    </record>
+    <record id="app_text_ef87e20f30c8578f8f002e97" model="gl.app.text">
+      <field name="key">ef87e20f30c8578f8f002e97</field>
+      <field name="area">App · Parken</field>
+      <field name="source">Google Maps öffnen</field>
+    </record>
+    <record id="app_text_ba2bb284f12cc101e06dac77" model="gl.app.text">
+      <field name="key">ba2bb284f12cc101e06dac77</field>
+      <field name="area">App · Parken</field>
+      <field name="source">Maps konnte nicht geöffnet werden.</field>
+    </record>
+    <record id="app_text_be586e13e614826e5f184af0" model="gl.app.text">
+      <field name="key">be586e13e614826e5f184af0</field>
+      <field name="area">App · Parken</field>
+      <field name="source">Parkhinweis wird geladen …</field>
+    </record>
+    <record id="app_text_6bc3e7ba5b06193ae97bd777" model="gl.app.text">
+      <field name="key">6bc3e7ba5b06193ae97bd777</field>
+      <field name="area">App · Parken</field>
+      <field name="source">Standardhinweis – aktuell nicht überprüfbar. Bitte beachten Sie die Beschilderung vor Ort.</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_bb97560bec132f0083dd1d24" model="gl.app.text">
+      <field name="key">bb97560bec132f0083dd1d24</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Abholbereit (Bestellungen)</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_c6a42b0ac96ff267d32cdf73" model="gl.app.text">
+      <field name="key">c6a42b0ac96ff267d32cdf73</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Einstellung konnte nicht an Odoo übertragen werden. Bitte bei Internetverbindung erneut versuchen.</field>
+    </record>
+    <record id="app_text_71d4285b10aba1f7b9b9ae8a" model="gl.app.text">
+      <field name="key">71d4285b10aba1f7b9b9ae8a</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Freunde sind bei einem Event</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_050c6ce57ac75dafdf7f2658" model="gl.app.text">
+      <field name="key">050c6ce57ac75dafdf7f2658</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Freunden einen Drink spendieren</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_794c9931ed0adb4ccebf5572" model="gl.app.text">
+      <field name="key">794c9931ed0adb4ccebf5572</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Gerät konnte nicht synchronisiert werden</field>
+    </record>
+    <record id="app_text_d97ac94c305a457aca37d4e4" model="gl.app.text">
+      <field name="key">d97ac94c305a457aca37d4e4</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Gerät konnte nicht verbunden werden. Bitte erneut versuchen.</field>
+    </record>
+    <record id="app_text_d0d71a30e95bd3420a74c284" model="gl.app.text">
+      <field name="key">d0d71a30e95bd3420a74c284</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Getränk vorbestellen (2 Std. vorher)</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_bb392f9a01bebbb2345c4aee" model="gl.app.text">
+      <field name="key">bb392f9a01bebbb2345c4aee</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Im Browser öffnen</field>
+    </record>
+    <record id="app_text_86ee3beb77d1833a504185b6" model="gl.app.text">
+      <field name="key">86ee3beb77d1833a504185b6</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Navigation zu Groundlift (3 Std. vorher)</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_15e82fa93b0a8b9cc8b1bd11" model="gl.app.text">
+      <field name="key">15e82fa93b0a8b9cc8b1bd11</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Push-Einstellung konnte nicht synchronisiert werden.</field>
+    </record>
+    <record id="app_text_80817ab9c356eb4f5f2c91c9" model="gl.app.text">
+      <field name="key">80817ab9c356eb4f5f2c91c9</field>
+      <field name="area">App · Persönliche Hinweise</field>
+      <field name="source">Verbindung konnte nicht aufgehoben werden. Bitte erneut versuchen.</field>
+    </record>
+    <record id="app_text_0dbfd64e267dfdadbfa856e4" model="gl.app.text">
+      <field name="key">0dbfd64e267dfdadbfa856e4</field>
+      <field name="area">App · Preise</field>
+      <field name="source">Einmalig {price}</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_4e1f49a9c8ae8a158434e647" model="gl.app.text">
+      <field name="key">4e1f49a9c8ae8a158434e647</field>
+      <field name="area">App · Preise</field>
+      <field name="source">Event</field>
+    </record>
+    <record id="app_text_2c4913de681ed9693a714e59" model="gl.app.text">
+      <field name="key">2c4913de681ed9693a714e59</field>
+      <field name="area">App · Preise</field>
+      <field name="source">Medien-API nicht verfügbar</field>
+    </record>
+    <record id="app_text_d9c1b133eecfa94857d6f21e" model="gl.app.text">
+      <field name="key">d9c1b133eecfa94857d6f21e</field>
+      <field name="area">App · Preise</field>
+      <field name="source">{minutes} Min. gratis reinschnuppern, danach einmalig {price}</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_5a4c63b7ed2a3df6831df779" model="gl.app.text">
+      <field name="key">5a4c63b7ed2a3df6831df779</field>
+      <field name="area">App · Preise</field>
+      <field name="source">{price_label} · eine Wiedergabesitzung</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_1f878eaf5723f5c9d210bc2a" model="gl.app.text">
+      <field name="key">1f878eaf5723f5c9d210bc2a</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Aktuell keine Drinks oder Snacks im Angebot.</field>
+    </record>
+    <record id="app_text_b5a10580155005459c3e6f55" model="gl.app.text">
+      <field name="key">b5a10580155005459c3e6f55</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Andere Veranstaltung</field>
+    </record>
+    <record id="app_text_41ae10f4db82700a4650c569" model="gl.app.text">
+      <field name="key">41ae10f4db82700a4650c569</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Bereits eingelöst.</field>
+    </record>
+    <record id="app_text_305438953bab9aff0fede48e" model="gl.app.text">
+      <field name="key">305438953bab9aff0fede48e</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Bezahlt – bereit zum Verschenken!</field>
+    </record>
+    <record id="app_text_4a4350683e0f8f11ba6f6239" model="gl.app.text">
+      <field name="key">4a4350683e0f8f11ba6f6239</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Das Geschenk ist nicht verfügbar, bereits angenommen oder noch nicht bezahlt.</field>
+    </record>
+    <record id="app_text_07c17509bb61b519b812072f" model="gl.app.text">
+      <field name="key">07c17509bb61b519b812072f</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Dein Geschenk</field>
+    </record>
+    <record id="app_text_0d9fdbc9baf7a46459a572fd" model="gl.app.text">
+      <field name="key">0d9fdbc9baf7a46459a572fd</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Deinem Produktguthaben gutgeschrieben.</field>
+    </record>
+    <record id="app_text_5071d1b3ce7af0c7260af04b" model="gl.app.text">
+      <field name="key">5071d1b3ce7af0c7260af04b</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Der Geschenkeshop ist momentan geschlossen.</field>
+    </record>
+    <record id="app_text_27318026d017bd0804672f45" model="gl.app.text">
+      <field name="key">27318026d017bd0804672f45</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Der Link oder Code ist ungültig.</field>
+    </record>
+    <record id="app_text_a950a217fd230ec058b75ed9" model="gl.app.text">
+      <field name="key">a950a217fd230ec058b75ed9</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Die Zahlung wurde bereits gestartet. Bei einem Abbruch wende dich bitte an Groundlift, damit die Reservierung sicher freigegeben werden kann.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_3e424375a0f8fdaca3cd38e5" model="gl.app.text">
+      <field name="key">3e424375a0f8fdaca3cd38e5</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Dieses Geschenk kaufen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_7ef419e31c13721258a75912" model="gl.app.text">
+      <field name="key">7ef419e31c13721258a75912</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Dieses Ticket verschenken</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_af10009084eecdd154ad0d6d" model="gl.app.text">
+      <field name="key">af10009084eecdd154ad0d6d</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Du hast ein Geschenk!</field>
+    </record>
+    <record id="app_text_38ea3a2dd344a629d9dacaa8" model="gl.app.text">
+      <field name="key">38ea3a2dd344a629d9dacaa8</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Eine Runde geht auf dich – Drinks und Snacks verschenken.</field>
+    </record>
+    <record id="app_text_7cf94a2b48c9cc9315be2f8b" model="gl.app.text">
+      <field name="key">7cf94a2b48c9cc9315be2f8b</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Einlösbar an:</field>
+    </record>
+    <record id="app_text_afb77a2560476b28f02689a2" model="gl.app.text">
+      <field name="key">afb77a2560476b28f02689a2</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Eintritt bereits genutzt.</field>
+    </record>
+    <record id="app_text_0d67462de7189a1dcd673dfb" model="gl.app.text">
+      <field name="key">0d67462de7189a1dcd673dfb</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Eintritt nicht mehr verfügbar. Bitte Groundlift kontaktieren.</field>
+    </record>
+    <record id="app_text_99197f2d3ce7b77b4321dae8" model="gl.app.text">
+      <field name="key">99197f2d3ce7b77b4321dae8</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Eintrittsgeschenk erhalten?</field>
+    </record>
+    <record id="app_text_d689aee8c1d9ae210cc37d88" model="gl.app.text">
+      <field name="key">d689aee8c1d9ae210cc37d88</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Eintrittskarte verschenken</field>
+    </record>
+    <record id="app_text_e13f25f0b3d390952fd464e5" model="gl.app.text">
+      <field name="key">e13f25f0b3d390952fd464e5</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Eintrittskarten verschenken</field>
+    </record>
+    <record id="app_text_6dd86f1d7a225b25f9bf2d60" model="gl.app.text">
+      <field name="key">6dd86f1d7a225b25f9bf2d60</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Für</field>
+    </record>
+    <record id="app_text_6bb7d506512db36281520faa" model="gl.app.text">
+      <field name="key">6bb7d506512db36281520faa</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Gebucht – bereit zum Verschenken!</field>
+    </record>
+    <record id="app_text_e0793d17a7ca2b036ab31dd3" model="gl.app.text">
+      <field name="key">e0793d17a7ca2b036ab31dd3</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Geschenk annehmen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_c2ba0fee72126449ce243b4e" model="gl.app.text">
+      <field name="key">c2ba0fee72126449ce243b4e</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Geschenk ansehen</field>
+    </record>
+    <record id="app_text_c831d31b637aad4c963229f1" model="gl.app.text">
+      <field name="key">c831d31b637aad4c963229f1</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Geschenk erhalten</field>
+    </record>
+    <record id="app_text_e9abd63dbaeb4630edfebf0c" model="gl.app.text">
+      <field name="key">e9abd63dbaeb4630edfebf0c</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Geschenk erhalten?</field>
+    </record>
+    <record id="app_text_995dde4417f38432847777b9" model="gl.app.text">
+      <field name="key">995dde4417f38432847777b9</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Geschenk nicht verfügbar</field>
+    </record>
+    <record id="app_text_9b5f3cd0bca4508f4ebf44d3" model="gl.app.text">
+      <field name="key">9b5f3cd0bca4508f4ebf44d3</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Geschenk wurde dem Empfängerkonto gutgeschrieben.</field>
+    </record>
+    <record id="app_text_40585319a7b87e5660aedf72" model="gl.app.text">
+      <field name="key">40585319a7b87e5660aedf72</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Geschenk öffnen</field>
+    </record>
+    <record id="app_text_174b29f173f633d39e0da1bc" model="gl.app.text">
+      <field name="key">174b29f173f633d39e0da1bc</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Geschenkgutscheine kaufen</field>
+    </record>
+    <record id="app_text_ed738a5023cd2b251661fb68" model="gl.app.text">
+      <field name="key">ed738a5023cd2b251661fb68</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Geschenklink oder Code</field>
+    </record>
+    <record id="app_text_a32d4eb997e4f2ab2256836b" model="gl.app.text">
+      <field name="key">a32d4eb997e4f2ab2256836b</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Geschenklink zum Kopieren</field>
+    </record>
+    <record id="app_text_4004aee3ba6f0860542a86a0" model="gl.app.text">
+      <field name="key">4004aee3ba6f0860542a86a0</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Kopiere diesen Link und sende ihn an deinen Freund oder deine Freundin.</field>
+    </record>
+    <record id="app_text_278799ce59636fc2c6d41668" model="gl.app.text">
+      <field name="key">278799ce59636fc2c6d41668</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Mein Eintrittsticket</field>
+    </record>
+    <record id="app_text_b95e459b921b62def9260e0c" model="gl.app.text">
+      <field name="key">b95e459b921b62def9260e0c</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Mein Guthaben</field>
+    </record>
+    <record id="app_text_d9bad8c5926b5135eea971a8" model="gl.app.text">
+      <field name="key">d9bad8c5926b5135eea971a8</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Meine Eintrittsgeschenke</field>
+    </record>
+    <record id="app_text_c7bb9d422ea9ca827b39f759" model="gl.app.text">
+      <field name="key">c7bb9d422ea9ca827b39f759</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Meine Geschenke</field>
+    </record>
+    <record id="app_text_56c6f6f5425f1919785e8464" model="gl.app.text">
+      <field name="key">56c6f6f5425f1919785e8464</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Mit „Geschenk annehmen“ wird es deinem angemeldeten Kundenkonto fest gutgeschrieben.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_93b47334ceaa33b74304140b" model="gl.app.text">
+      <field name="key">93b47334ceaa33b74304140b</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Momentan sind keine Eintrittskarten verfügbar.</field>
+    </record>
+    <record id="app_text_139a3f6acb5dcfbbb8411fdd" model="gl.app.text">
+      <field name="key">139a3f6acb5dcfbbb8411fdd</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Noch keine Geschenke erhalten.</field>
+    </record>
+    <record id="app_text_43ec9c7e1a8f7af8d48616f5" model="gl.app.text">
+      <field name="key">43ec9c7e1a8f7af8d48616f5</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Tickets auswählen</field>
+    </record>
+    <record id="app_text_05879bdc20d76df9079d1dec" model="gl.app.text">
+      <field name="key">05879bdc20d76df9079d1dec</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Veranstaltung beendet oder Ticket nicht mehr verfügbar.</field>
+    </record>
+    <record id="app_text_41600174bdd6d8f73d941997" model="gl.app.text">
+      <field name="key">41600174bdd6d8f73d941997</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Verschenkte Eintrittskarten</field>
+    </record>
+    <record id="app_text_635e425b467d07aece33c9aa" model="gl.app.text">
+      <field name="key">635e425b467d07aece33c9aa</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Von mir verschenkt</field>
+    </record>
+    <record id="app_text_3fa46691f693313d78641975" model="gl.app.text">
+      <field name="key">3fa46691f693313d78641975</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Zahlung nicht mehr gültig. Bitte an Groundlift wenden.</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_c4988a237c093e29647ee63d" model="gl.app.text">
+      <field name="key">c4988a237c093e29647ee63d</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Zahlung noch nicht bestätigt.</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_d4c38aefdb77034cbc881913" model="gl.app.text">
+      <field name="key">d4c38aefdb77034cbc881913</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Zur Zahlung</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_22bfdef3b2d0d701f9cc606c" model="gl.app.text">
+      <field name="key">22bfdef3b2d0d701f9cc606c</field>
+      <field name="area">App-Seiten · Geschenke / Gutscheine</field>
+      <field name="source">Zur Übersicht</field>
+    </record>
+    <record id="app_text_548611ce58f71a173404d9cf" model="gl.app.text">
+      <field name="key">548611ce58f71a173404d9cf</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Zurück</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_7be75ced7162010929e317d9" model="gl.app.text">
+      <field name="key">7be75ced7162010929e317d9</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Ablehnen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_dcdbf2ab96928dc61cf5cb80" model="gl.app.text">
+      <field name="key">dcdbf2ab96928dc61cf5cb80</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Anfrage gesendet</field>
+    </record>
+    <record id="app_text_ee241cef795ce5f0234c294f" model="gl.app.text">
+      <field name="key">ee241cef795ce5f0234c294f</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Anfrage zurückziehen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_a566945c215c770c574a8351" model="gl.app.text">
+      <field name="key">a566945c215c770c574a8351</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Auffindbar werden</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_a3ae6e1e11c3d614c04e7a99" model="gl.app.text">
+      <field name="key">a3ae6e1e11c3d614c04e7a99</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Auffindbarkeit und Kontaktvorschläge löschen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_141aef5ce3ed9a94aa04be42" model="gl.app.text">
+      <field name="key">141aef5ce3ed9a94aa04be42</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Bitte gib deine Nummer im internationalen Format ein, zum Beispiel +491701234567.</field>
+    </record>
+    <record id="app_text_218552ae9ffc179d1e0c4ccc" model="gl.app.text">
+      <field name="key">218552ae9ffc179d1e0c4ccc</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Der Kontaktabgleich ist nur in der Android-App verfügbar.</field>
+    </record>
+    <record id="app_text_7e6eaeaa77a84794629f5d5c" model="gl.app.text">
+      <field name="key">7e6eaeaa77a84794629f5d5c</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Eigene Telefonnummer im internationalen Format (+49 …)</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_daaf31e908d0b3b57353b151" model="gl.app.text">
+      <field name="key">daaf31e908d0b3b57353b151</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Finde andere freiwillig auffindbare App-Nutzer aus deinen Kontakten.</field>
+    </record>
+    <record id="app_text_6c32e5abbe6932d37f2b712e" model="gl.app.text">
+      <field name="key">6c32e5abbe6932d37f2b712e</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Freiwillig: Andere teilnehmende App-Nutzer können dein Konto über deine selbst angegebene Telefonnummer finden. Erst nach beidseitiger Freundschaftsbestätigung werden Veranstaltungsbesuche geteilt. Beim Abgleich verarbeitet der Server einmalig Prüfsummen deiner Telefonnummern aus dem Adressbuch. Namen, Nachrichten und Kontaktfotos werden nicht übertragen. Prüfsummen sind nicht anonym. Die angegebene Telefonnummer wird nicht per SMS verifiziert; ein Treffer ist nur ein Vorschlag. Du kannst die Auffindbarkeit jederzeit ausschalten.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_e664c360a9e630d6c9abee7f" model="gl.app.text">
+      <field name="key">e664c360a9e630d6c9abee7f</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Freundschaft anfragen</field>
+    </record>
+    <record id="app_text_053358a1da5db9ee7ef836b7" model="gl.app.text">
+      <field name="key">053358a1da5db9ee7ef836b7</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Freundschaft bestätigen &amp; freigeben</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_44ef988170303087116f27f5" model="gl.app.text">
+      <field name="key">44ef988170303087116f27f5</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Möchte sich mit dir verbinden.</field>
+    </record>
+    <record id="app_text_757e7b4df754aa2e55185146" model="gl.app.text">
+      <field name="key">757e7b4df754aa2e55185146</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Telefonnummer prüfen</field>
+    </record>
+    <record id="app_text_21b496b5f7eafa78192fe16f" model="gl.app.text">
+      <field name="key">21b496b5f7eafa78192fe16f</field>
+      <field name="area">App-Seiten · Kontaktabgleich</field>
+      <field name="source">Verbinde zuerst dein Kundenkonto mit der App, um Kontakte abzugleichen.</field>
+    </record>
+    <record id="app_text_11eae3936641e968886f8bdd" model="gl.app.text">
+      <field name="key">11eae3936641e968886f8bdd</field>
+      <field name="area">App-Seiten · Mediathek</field>
+      <field name="source">Die Gratis-Vorschau ist beendet.</field>
+    </record>
+    <record id="app_text_6023376825ec870eeaf7c771" model="gl.app.text">
+      <field name="key">6023376825ec870eeaf7c771</field>
+      <field name="area">App-Seiten · Mediathek</field>
+      <field name="source">Die Zahlung ist noch nicht bestätigt. Bitte später erneut öffnen.</field>
+    </record>
+    <record id="app_text_5581e72cc7853859a1ddc983" model="gl.app.text">
+      <field name="key">5581e72cc7853859a1ddc983</field>
+      <field name="area">App-Seiten · Mediathek</field>
+      <field name="source">Einmalig</field>
+    </record>
+    <record id="app_text_9b3e694266836bc2e0782bfa" model="gl.app.text">
+      <field name="key">9b3e694266836bc2e0782bfa</field>
+      <field name="area">App-Seiten · Mediathek</field>
+      <field name="source">Gratis-Vorschau · noch</field>
+    </record>
+    <record id="app_text_42eed585d6571aea7ba435bb" model="gl.app.text">
+      <field name="key">42eed585d6571aea7ba435bb</field>
+      <field name="area">App-Seiten · Mediathek</field>
+      <field name="source">Videoplayer</field>
+    </record>
+    <record id="app_text_79cd7bf032afe4b992b44971" model="gl.app.text">
+      <field name="key">79cd7bf032afe4b992b44971</field>
+      <field name="area">App-Seiten · Mediathek</field>
+      <field name="source">· danach</field>
+    </record>
+    <record id="app_text_9996d92be54daa44c66dc684" model="gl.app.text">
+      <field name="key">9996d92be54daa44c66dc684</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Deine Crew wächst!</field>
+    </record>
+    <record id="app_text_095fc220fb562eec337f9723" model="gl.app.text">
+      <field name="key">095fc220fb562eec337f9723</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Die Einladung ist einmalig und sieben Tage gültig. Dein Freund entscheidet selbst, ob er sie annimmt.</field>
+    </record>
+    <record id="app_text_86515db0b21c09363eae8b9b" model="gl.app.text">
+      <field name="key">86515db0b21c09363eae8b9b</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Diese Funktion ist momentan nicht aktiviert.</field>
+    </record>
+    <record id="app_text_e949ec818e8ba01b62f6895f" model="gl.app.text">
+      <field name="key">e949ec818e8ba01b62f6895f</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Dieser Veranstaltungshinweis ist nicht mehr aktuell.</field>
+    </record>
+    <record id="app_text_38b5d0fd4dafaaf9f91e2c28" model="gl.app.text">
+      <field name="key">38b5d0fd4dafaaf9f91e2c28</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Einladung annehmen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_21096d6d488c5ff9191203f1" model="gl.app.text">
+      <field name="key">21096d6d488c5ff9191203f1</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Einladung teilen</field>
+    </record>
+    <record id="app_text_27bb45a19671def5c66a1c82" model="gl.app.text">
+      <field name="key">27bb45a19671def5c66a1c82</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Einladungslink oder Code</field>
+    </record>
+    <record id="app_text_97fdcfbd9f10264a523bc7d3" model="gl.app.text">
+      <field name="key">97fdcfbd9f10264a523bc7d3</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Freund aus Kontakten einladen</field>
+    </record>
+    <record id="app_text_4ee863f73cd9254a7d41a44e" model="gl.app.text">
+      <field name="key">4ee863f73cd9254a7d41a44e</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Freund einladen</field>
+    </record>
+    <record id="app_text_f72d71d3376f5fb1ec0821b9" model="gl.app.text">
+      <field name="key">f72d71d3376f5fb1ec0821b9</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Freunde</field>
+    </record>
+    <record id="app_text_571a5e4358e71361ef0bb2a7" model="gl.app.text">
+      <field name="key">571a5e4358e71361ef0bb2a7</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Freundesfreigabe ausschalten</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_d65da9f1452c232b9e29f7f9" model="gl.app.text">
+      <field name="key">d65da9f1452c232b9e29f7f9</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Freundschaft entfernen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_b26959a0e1e80bd3896ffbd9" model="gl.app.text">
+      <field name="key">b26959a0e1e80bd3896ffbd9</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Hinweis nicht mehr verfügbar</field>
+    </record>
+    <record id="app_text_ca6dcc779f8dcdc21dc6c274" model="gl.app.text">
+      <field name="key">ca6dcc779f8dcdc21dc6c274</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Kontakt auswählen &amp; Einladung senden</field>
+    </record>
+    <record id="app_text_7e0f38edec8e6bca8e63a582" model="gl.app.text">
+      <field name="key">7e0f38edec8e6bca8e63a582</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Kopiere diesen Einladungslink und sende ihn an deinen Freund.</field>
+    </record>
+    <record id="app_text_dd37495c97cf848c2b735aa4" model="gl.app.text">
+      <field name="key">dd37495c97cf848c2b735aa4</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Meine Freunde</field>
+    </record>
+    <record id="app_text_736998e0c948f09acca73aa1" model="gl.app.text">
+      <field name="key">736998e0c948f09acca73aa1</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Nein, danke</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_214b1b3f7bd1099e23e8d78f" model="gl.app.text">
+      <field name="key">214b1b3f7bd1099e23e8d78f</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Nur gegenseitig bestätigte Freunde sehen, wenn du ein Ticket für eine baldige Veranstaltung hast oder eingecheckt bist. Es wird kein GPS-Standort übertragen. Der optionale Kontaktabgleich dient nur dazu, andere freiwillig auffindbare Nutzer zu finden. Aktiviere in der App unter Einstellungen auch die beiden Freunde-Benachrichtigungen und verbinde dein Kundenkonto mit dem Gerät.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_0383983bb67aed531e2cf1c0" model="gl.app.text">
+      <field name="key">0383983bb67aed531e2cf1c0</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Veranstaltungsbesuche mit bestätigten Freunden teilen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_b30a64006df53212574d021b" model="gl.app.text">
+      <field name="key">b30a64006df53212574d021b</field>
+      <field name="area">App-Seiten · Meine Crew</field>
+      <field name="source">Über WhatsApp oder andere Apps teilen</field>
+    </record>
+    <record id="app_text_545f8be33bf06a1cb6eaa138" model="gl.app.text">
+      <field name="key">545f8be33bf06a1cb6eaa138</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">Abmelden</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_996ae0982e6518ebd96bb7b9" model="gl.app.text">
+      <field name="key">996ae0982e6518ebd96bb7b9</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">angemeldet. Möchtest du dieses Gerät mit diesem Konto verbinden, um nach eingecheckten Veranstaltungen eine Erinnerung zum Teilen deiner Bilder zu erhalten?</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_6279a8f2c32708b4e3e27db1" model="gl.app.text">
+      <field name="key">6279a8f2c32708b4e3e27db1</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">Bereits eingecheckt</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_c2779430ef550b89dea3fee2" model="gl.app.text">
+      <field name="key">c2779430ef550b89dea3fee2</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">Dein Gerät wurde mit deinem Kundenkonto verbunden. Du kannst jetzt zur App zurückkehren.</field>
+    </record>
+    <record id="app_text_bcf50d786e9c80abcda800ab" model="gl.app.text">
+      <field name="key">bcf50d786e9c80abcda800ab</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">Die Verknüpfung kann in der App jederzeit aufgehoben werden. Keine automatische Veröffentlichung.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_1163241dec8c02051434ba9a" model="gl.app.text">
+      <field name="key">1163241dec8c02051434ba9a</field>
+      <field name="area">Gemeinsam · App / App-Seiten</field>
+      <field name="source">Du bist als</field>
+    </record>
+    <record id="app_text_7f4a53b86337cbe2d4575146" model="gl.app.text">
+      <field name="key">7f4a53b86337cbe2d4575146</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">Einlass-QR-Code</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_20bce3332dc0a51dc96a5875" model="gl.app.text">
+      <field name="key">20bce3332dc0a51dc96a5875</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">GROUNDLIFT · Gekaufte Tickets</field>
+    </record>
+    <record id="app_text_78e028dfc1fbec3d9795ddc5" model="gl.app.text">
+      <field name="key">78e028dfc1fbec3d9795ddc5</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">Hinweis zur Anreise &amp; zum Parken</field>
+    </record>
+    <record id="app_text_e4fc514ceb9ccabb6f08bf63" model="gl.app.text">
+      <field name="key">e4fc514ceb9ccabb6f08bf63</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">Keine aktuellen Tickets vorhanden.</field>
+    </record>
+    <record id="app_text_67f3db9aafd2239b0f994070" model="gl.app.text">
+      <field name="key">67f3db9aafd2239b0f994070</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">Keine passenden Tickets vorhanden. Gastbuchungen, externe Veranstalter und Kinoheld sind hier nicht automatisch enthalten.</field>
+    </record>
+    <record id="app_text_1559297699797abdfd5dac1a" model="gl.app.text">
+      <field name="key">1559297699797abdfd5dac1a</field>
+      <field name="area">App-Seiten · Tickets / Freigaben</field>
+      <field name="source">Kundenkonto</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_ede02d580755df5421d846f2" model="gl.app.text">
+      <field name="key">ede02d580755df5421d846f2</field>
+      <field name="area">App-Seiten · Ticketshop</field>
+      <field name="source">Ticketshop wird geöffnet …</field>
+    </record>
+    <record id="app_text_071060e48c0df3d8ce45dafd" model="gl.app.text">
+      <field name="key">071060e48c0df3d8ce45dafd</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Abholung</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_443f717cf5e38d3f2bbf12d5" model="gl.app.text">
+      <field name="key">443f717cf5e38d3f2bbf12d5</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Abholung:</field>
+    </record>
+    <record id="app_text_7a61171a2847e3ccfddaed2f" model="gl.app.text">
+      <field name="key">7a61171a2847e3ccfddaed2f</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Abholzeit</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_cc1a0d0d3a6cd7ab118f997c" model="gl.app.text">
+      <field name="key">cc1a0d0d3a6cd7ab118f997c</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Andere Ausgabestelle</field>
+    </record>
+    <record id="app_text_a0467131447d1e170d44fd6f" model="gl.app.text">
+      <field name="key">a0467131447d1e170d44fd6f</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">angemeldet. Verbinde dieses Gerät für persönliche Anreise-, Vorbestell- und Abholhinweise. Die einzelnen Hinweise sind in der App abschaltbar.</field>
+      <field name="fixed" eval="True"/>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_1bcd6373fc78c94aea39def5" model="gl.app.text">
+      <field name="key">1bcd6373fc78c94aea39def5</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Aus deiner früheren Bestellung übernommen – bereits bezahlt.</field>
+    </record>
+    <record id="app_text_92dc689435c8fbec7cb6e673" model="gl.app.text">
+      <field name="key">92dc689435c8fbec7cb6e673</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Ausgabestelle ändern</field>
+    </record>
+    <record id="app_text_9be1324103573802692e235a" model="gl.app.text">
+      <field name="key">9be1324103573802692e235a</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Bereits abgeholt</field>
+    </record>
+    <record id="app_text_aba0473bcc27938ee6e5824a" model="gl.app.text">
+      <field name="key">aba0473bcc27938ee6e5824a</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Bestellung aktualisiert</field>
+    </record>
+    <record id="app_text_57237220a71c7bc90bf16c15" model="gl.app.text">
+      <field name="key">57237220a71c7bc90bf16c15</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Bestellung öffnen</field>
+    </record>
+    <record id="app_text_20a0553e1fdd3cec6b755fc5" model="gl.app.text">
+      <field name="key">20a0553e1fdd3cec6b755fc5</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Bitte wähle deine Ausgabestelle.</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_24bcd4d645d41c3eb9cf599c" model="gl.app.text">
+      <field name="key">24bcd4d645d41c3eb9cf599c</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Bitte zeige diese Bestätigung mit deiner Abholnummer vor. Die Ausgabe bestätigt deine Abholung im Live-Display.</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_d1dab2bf6f58c2689390bee5" model="gl.app.text">
+      <field name="key">d1dab2bf6f58c2689390bee5</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Dein Guthaben</field>
+    </record>
+    <record id="app_text_3cb40d7ca9fbb2b74773e51b" model="gl.app.text">
+      <field name="key">3cb40d7ca9fbb2b74773e51b</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Deine Bestellung</field>
+    </record>
+    <record id="app_text_ca07b83e356621ab8d43f8da" model="gl.app.text">
+      <field name="key">ca07b83e356621ab8d43f8da</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Deine Bestellung bleibt gültig – löse sie bei deinem nächsten Besuch ein.</field>
+    </record>
+    <record id="app_text_6439d519cfcdac72d3a65dec" model="gl.app.text">
+      <field name="key">6439d519cfcdac72d3a65dec</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Deine Bestellung bleibt gültig – löse sie bei deinem nächsten Besuch ein. Wähle deine Produkte unter Meine Vorbestellungen.</field>
+    </record>
+    <record id="app_text_416147dceb9d857abfd52560" model="gl.app.text">
+      <field name="key">416147dceb9d857abfd52560</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Deine Bestellungen</field>
+    </record>
+    <record id="app_text_d60387e468dbf9298e324bd6" model="gl.app.text">
+      <field name="key">d60387e468dbf9298e324bd6</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Die Ausgabestelle oder das Angebot wurde geändert. Bitte neu bestellen.</field>
+    </record>
+    <record id="app_text_5ce1c605d58487d01b64a408" model="gl.app.text">
+      <field name="key">5ce1c605d58487d01b64a408</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Die Veranstaltung ist beendet. Neue Bestellungen sind nicht mehr möglich.</field>
+    </record>
+    <record id="app_text_95c2cd5f71d8ab4905d7e63f" model="gl.app.text">
+      <field name="key">95c2cd5f71d8ab4905d7e63f</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Diese Bestellung wurde bereits abgeholt.</field>
+    </record>
+    <record id="app_text_5bcf7a7fbfeb5f24b9b5d233" model="gl.app.text">
+      <field name="key">5bcf7a7fbfeb5f24b9b5d233</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Du kannst dein Guthaben bei einer passenden gebuchten Veranstaltung einlösen.</field>
+    </record>
+    <record id="app_text_de20698659d94b75a7cd1f78" model="gl.app.text">
+      <field name="key">de20698659d94b75a7cd1f78</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Erneut auswählen</field>
+    </record>
+    <record id="app_text_839556b345eeb2a55216698a" model="gl.app.text">
+      <field name="key">839556b345eeb2a55216698a</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Für deine gebuchten Veranstaltungen sind momentan keine neuen Vorbestellungen möglich.</field>
+    </record>
+    <record id="app_text_3fe817216e815526c342958b" model="gl.app.text">
+      <field name="key">3fe817216e815526c342958b</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Für diese Veranstaltung sind momentan keine neuen Bestellungen möglich.</field>
+    </record>
+    <record id="app_text_4c3f36e7bdb77a8092090d27" model="gl.app.text">
+      <field name="key">4c3f36e7bdb77a8092090d27</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Geschenk</field>
+    </record>
+    <record id="app_text_22f2eff5951ec618c1734753" model="gl.app.text">
+      <field name="key">22f2eff5951ec618c1734753</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Getränke &amp; Snacks vorbestellen</field>
+    </record>
+    <record id="app_text_e744123f00754bfc68f81804" model="gl.app.text">
+      <field name="key">e744123f00754bfc68f81804</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Guthaben einlösen</field>
+    </record>
+    <record id="app_text_4a4b4c1378841ce36129637a" model="gl.app.text">
+      <field name="key">4a4b4c1378841ce36129637a</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Hier abholen</field>
+    </record>
+    <record id="app_text_32cf0b6f77a8796b1ab3782c" model="gl.app.text">
+      <field name="key">32cf0b6f77a8796b1ab3782c</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">In Vorbereitung</field>
+    </record>
+    <record id="app_text_8f212e1167c916a3b9aa4b55" model="gl.app.text">
+      <field name="key">8f212e1167c916a3b9aa4b55</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Jetzt bestellen</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_94668bff44eb46dc417c07e9" model="gl.app.text">
+      <field name="key">94668bff44eb46dc417c07e9</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Keine bezahlten, freigegebenen Vorbestellungen.</field>
+    </record>
+    <record id="app_text_a0e91ff8ee527db157c80242" model="gl.app.text">
+      <field name="key">a0e91ff8ee527db157c80242</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Keine kommenden Veranstaltungen mit bestätigten Tickets in diesem Kundenkonto.</field>
+    </record>
+    <record id="app_text_b592f36339d46d09880b12a0" model="gl.app.text">
+      <field name="key">b592f36339d46d09880b12a0</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Keine offenen Vorbestellungen.</field>
+    </record>
+    <record id="app_text_29eee7b6bce541121434690e" model="gl.app.text">
+      <field name="key">29eee7b6bce541121434690e</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Navigation starten</field>
+    </record>
+    <record id="app_text_fc83c75622b3e4abb2d23d43" model="gl.app.text">
+      <field name="key">fc83c75622b3e4abb2d23d43</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Neu bestellen</field>
+    </record>
+    <record id="app_text_b713b85fed0902e105741951" model="gl.app.text">
+      <field name="key">b713b85fed0902e105741951</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Nur angehakte Produkte werden bestellt. Der Rest bleibt im Guthaben.</field>
+    </record>
+    <record id="app_text_4511794a7a9051d09f256a6b" model="gl.app.text">
+      <field name="key">4511794a7a9051d09f256a6b</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Ohne Verbindung weiter</field>
+    </record>
+    <record id="app_text_da6ea8743236b5a11dfe83fe" model="gl.app.text">
+      <field name="key">da6ea8743236b5a11dfe83fe</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Vorbestellbar ab</field>
+    </record>
+    <record id="app_text_fdc27c6e842c303575c0ca79" model="gl.app.text">
+      <field name="key">fdc27c6e842c303575c0ca79</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Weiter zur Zahlung</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_2d03f8f3dfe1ed62f34159b1" model="gl.app.text">
+      <field name="key">2d03f8f3dfe1ed62f34159b1</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Wird geladen …</field>
+    </record>
+    <record id="app_text_98f3da862b7782e22303a405" model="gl.app.text">
+      <field name="key">98f3da862b7782e22303a405</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Wo möchtest du abholen?</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_72b68efeeb4ba786ba809bf9" model="gl.app.text">
+      <field name="key">72b68efeeb4ba786ba809bf9</field>
+      <field name="area">App-Seiten · Vorbestellungen / Guthaben</field>
+      <field name="source">Zahlungsstatus / Zahlung</field>
+      <field name="protected" eval="True"/>
+    </record>
+    <record id="app_text_aeacc3f5811d75842c3a378f" model="gl.app.text">
+      <field name="key">aeacc3f5811d75842c3a378f</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">GROUNDLIFT</field>
+    </record>
+    <record id="app_text_0d04d3cf39a9c65e60e46d2a" model="gl.app.text">
+      <field name="key">0d04d3cf39a9c65e60e46d2a</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">Version 1.0.21</field>
+    </record>
+    <record id="app_text_9210539fa2fa262ce02bb99c" model="gl.app.text">
+      <field name="key">9210539fa2fa262ce02bb99c</field>
+      <field name="area">App · Groundlift Moment</field>
+      <field name="source">Danke, dass du dabei warst! Wähle dein Lieblingsfoto und teile es mit Freunden oder auf Social Media.
+
+{caption}</field>
+    </record>
+  </data>
+</odoo>

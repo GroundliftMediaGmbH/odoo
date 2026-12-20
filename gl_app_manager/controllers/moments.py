@@ -12,7 +12,8 @@ HEX=re.compile(r'[a-f0-9]{64}')
 def hashed(s):return hashlib.sha256(s.encode()).hexdigest()
 
 def page(template,values):
-    return request.make_response(request.render(template,values,lazy=False),headers=NO_STORE+[('Content-Type','text/html; charset=utf-8')])
+    from .app_copy import app_markup
+    return request.make_response(app_markup(request.render(template,values,lazy=False)),headers=NO_STORE+[('Content-Type','text/html; charset=utf-8')])
 
 class MomentAPI(http.Controller):
     @http.route('/groundlift/app/v1/moments/device',type='http',auth='public',methods=['POST'],csrf=False,sitemap=False,save_session=False)

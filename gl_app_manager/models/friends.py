@@ -35,6 +35,7 @@ class FriendSettings(models.Model):
     friends_join_body=fields.Char(default='{friend} ist bei {event} – komm dazu!')
     friends_gift_title=fields.Char(default='Eine Runde für deine Crew?')
     friends_gift_body=fields.Char(default='{friend} ist gleich bei {event} – spendier einen Drink!')
+    friends_gift_arrival_body=fields.Char(default='{friend} ist bei {event} – spendier einen Drink!')
     friends_gift_minutes=fields.Integer(default=60)
     @api.constrains('friends_gift_minutes')
     def _check_friend_minutes(self):
@@ -78,9 +79,10 @@ class Friendship(models.Model):
                 if not rel.exists():continue
                 for recipient,friend in ((rel.a_id,rel.b_id),(rel.b_id,rel.a_id)):
                     if not rel.permitted(recipient):continue
-                    if friend_offers(self.env,e,now) and now<e.date_begin<=horizon and own_attendance(self.env,friend,e):
+                    checked=bool(own_attendance(self.env,friend,e,True))
+                    if friend_offers(self.env,e,now) and (checked or (now<e.date_begin<=horizon and own_attendance(self.env,friend,e))):
                         yield e,rel,recipient,friend,'friend_gift'
-                    if own_attendance(self.env,friend,e,True) and not self.env['event.registration'].sudo().search_count(ticket_domain(recipient,e),limit=1):
+                    if checked and not self.env['event.registration'].sudo().search_count(ticket_domain(recipient,e),limit=1):
                         # Don't advertise sold-out events.
                         from .gift_catalog import catalog_pairs
                         websites=self.env['website'].sudo().search([('company_id','=',(e.company_id or self.env.company).id)],limit=1)

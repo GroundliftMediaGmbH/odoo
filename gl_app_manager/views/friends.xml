@@ -4,13 +4,13 @@
   <field name="inherit_id" ref="gl_app_manager.settings_form"/>
   <field name="arch" type="xml"><xpath expr="//sheet" position="inside">
    <group string="Meine Crew – Freunde">
-    <field name="friends_enabled"/>
+    <field name="friends_enabled"/><field name="friends_contact_enabled" invisible="not friends_enabled"/>
     <field name="friends_join_title" invisible="not friends_enabled"/>
     <field name="friends_join_body" invisible="not friends_enabled"/>
     <field name="friends_gift_title" invisible="not friends_enabled"/>
-    <field name="friends_gift_body" invisible="not friends_enabled"/>
+    <field name="friends_gift_body" invisible="not friends_enabled"/><field name="friends_gift_arrival_body" invisible="not friends_enabled"/>
     <field name="friends_gift_minutes" invisible="not friends_enabled"/>
-    <div class="text-muted" colspan="2">Platzhalter: {friend}, {event}. Nur beidseitig freigegebene Freunde mit eigenem Ticket und aktivierten persönlichen Push-Hinweisen. Kontaktinformationen werden nicht an Odoo übertragen. Vorlauf: 1–180 Minuten.</div>
+    <div class="text-muted" colspan="2">Platzhalter: {friend}, {event}. Nur beidseitig freigegebene Freunde mit eigenem Ticket und aktivierten persönlichen Push-Hinweisen. Beim freiwilligen Kontaktabgleich werden nur Prüfsummen verarbeitet; Anwesenheit erst nach beidseitiger Bestätigung. Vorlauf: 1–180 Minuten.</div>
    </group>
   </xpath></field>
  </record>

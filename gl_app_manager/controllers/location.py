@@ -12,6 +12,7 @@ from odoo.http import request
 from werkzeug.exceptions import Forbidden, NotFound
 from ..models.location import DEFAULT_PARKING_NOTICE
 from .buyer_stats import buyer_data, MIN_GROUP
+from .app_copy import app_markup
 
 BASE = '/groundlift/app/v1'
 MAPS = 'https://www.google.com/maps/dir/?api=1&destination=' + quote('Landsberger Straße 57, 82266 Inning am Ammersee, Alte Brauerei Stegen')
@@ -207,7 +208,7 @@ class LocationAPI(http.Controller):
             cards.append({'id':r.id,'title':r.event_id.name,'attendee':r.name or '', 'date':local(start).strftime('%d.%m.%Y · %H:%M Uhr') if start else '', 'today':bool(start and local(start).date()==local(t).date()),'used':r.state=='done','qr':bool(r.barcode),'end_epoch':int(registration_end(r).replace(tzinfo=timezone.utc).timestamp()*1000)})
         refresh_seconds=min([60]+[max(1,ceil((registration_end(r)-t).total_seconds())) for r in regs])
         html=request.render('gl_app_manager.my_tickets_page',{'cards':cards,'refresh_seconds':refresh_seconds,'server_epoch':int(t.replace(tzinfo=timezone.utc).timestamp()*1000),'maps_url':MAPS,'parking_notice':c._public_parking_notice()},lazy=False)
-        return request.make_response(html, headers=NO_STORE+[('Content-Type','text/html; charset=utf-8')])
+        return request.make_response(app_markup(html), headers=NO_STORE+[('Content-Type','text/html; charset=utf-8')])
 
     @http.route('/groundlift/app/my-tickets/qr/<int:registration_id>',type='http',auth='user',methods=['GET'],sitemap=False)
     def qr(self, registration_id, **kw):
