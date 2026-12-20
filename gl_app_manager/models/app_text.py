@@ -30,6 +30,7 @@ class AppText(models.Model):
     _rec_name='source'
     _order='area,source,id'
     key=fields.Char(required=True,index=True,readonly=True)
+    kind=fields.Selection([('text','Text / Button'),('tile','Kachel')],default='text',required=True,index=True,readonly=True,string='Elementtyp')
     area=fields.Char(required=True,readonly=True,string='Bereich')
     source=fields.Text(required=True,readonly=True,string='Originaltext')
     replacement=fields.Text(string='Eigener Text',help='Leer = Originaltext. Nur Text, kein HTML. Platzhalter {…} beibehalten.')
@@ -38,9 +39,10 @@ class AppText(models.Model):
     fixed=fields.Boolean(readonly=True,string='Pflichtinformation im konkreten Vorgang')
     _unique_key=models.Constraint('UNIQUE(key)','Dieser Textschlüssel ist bereits vorhanden.')
 
-    @api.constrains('replacement','visible','protected','fixed','source')
+    @api.constrains('replacement','visible','protected','fixed','source','kind')
     def _check_copy(self):
         for row in self:
+            if row.kind=='tile' and row.replacement:raise ValidationError('Kacheln haben eine eigene Sichtbarkeit. Texte bitte separat bearbeiten.')
             if row.replacement and len(row.replacement)>4000:raise ValidationError('App-Texte dürfen höchstens 4000 Zeichen lang sein.')
             if row.replacement and sorted(PLACEHOLDER.findall(row.replacement))!=sorted(PLACEHOLDER.findall(row.source)):
                 raise ValidationError('Bitte alle vorhandenen Platzhalter unverändert beibehalten.')
@@ -53,12 +55,16 @@ class AppText(models.Model):
     def _overrides(self,legacy=False):
         # Older Android releases lack contextual fallbacks. Keep their former
         # protection, while new clients receive every saved visibility choice.
-        rows=self.sudo().search(['|',('replacement','!=',False),('visible','=',False)])
+        rows=self.sudo().search([('kind','=','text'),'|',('replacement','!=',False),('visible','=',False)])
         return {r.source:{
             'text':r.source if legacy and r.fixed else (r.replacement or r.source),
             'visible':bool(r.visible or (legacy and (r.protected or r.fixed))),
             'fixed':bool(r.fixed),
         } for r in rows}
+
+    @api.model
+    def _tile_overrides(self):
+        return {r.key:False for r in self.sudo().search([('kind','=','tile'),('visible','=',False)])}
 
     def action_reset(self):
         self.write({'replacement':False,'visible':True})

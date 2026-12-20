@@ -12,6 +12,7 @@ class GroundliftAPI(http.Controller):
         rows=request.env['gl.app.content'].sudo().search([('published','=',True),'|',('publish_from','=',False),('publish_from','<=',now),'|',('publish_until','=',False),('publish_until','>',now)],limit=500)
         result={'schema':1,'items':[r._public_data() for r in rows]}
         result.update({k:bool(cfg[k]) if cfg else k!='analytics' for k in ('events','cinema','live','vouchers','analytics')})
+        result['app_tiles']=request.env['gl.app.text'].sudo()._tile_overrides()
         result['app_texts']=request.env['gl.app.text'].sudo()._overrides(legacy=kw.get('copy_schema')!='2')
         result['friends_contacts']=bool(cfg and cfg.friends_enabled and cfg.friends_contact_enabled)
         result['moments']=bool(cfg and cfg.moments_enabled and cfg.push)

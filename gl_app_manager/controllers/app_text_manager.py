@@ -24,9 +24,9 @@ def authorized():
         raise Forbidden()
 
 def row_data(row):
-    return {'id':row.id,'area':row.area,'source':row.source,
+    return {'id':row.id,'key':row.key,'kind':row.kind,'area':row.area,'source':row.source,
             'replacement':row.replacement or '', 'visible':bool(row.visible),
-            'required':bool(row.fixed or row.source in REQUIRED_CONTEXT or row.source in CONSENT_LABELS),
+            'required':bool(row.kind!='tile' and (row.fixed or row.source in REQUIRED_CONTEXT or row.source in CONSENT_LABELS)),
             'fixed':bool(row.fixed)}
 
 def json_reply(data,status=200):
