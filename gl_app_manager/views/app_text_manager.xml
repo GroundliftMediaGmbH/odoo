@@ -1,0 +1,51 @@
+<odoo>
+  <template id="app_text_manager_page" name="Groundlift App-Texte Manager">
+    <html lang="de">
+      <head>
+        <meta charset="utf-8"/>
+        <meta name="viewport" content="width=device-width,initial-scale=1"/>
+        <meta name="robots" content="noindex,nofollow"/>
+        <title>App-Texte · Groundlift App Manager</title>
+        <link rel="stylesheet" href="/gl_app_manager/static/src/app_text_manager.css?v=19.0.1.10.2"/>
+      </head>
+      <body>
+        <header class="topbar">
+          <div class="brand"><img src="/gl_app_manager/static/img/app_logo.png" alt="GROUNDLIFT"/><span>App Manager</span></div>
+          <div class="top-actions"><a class="quiet" href="/odoo">Zurück zu Odoo</a><button type="button" class="quiet" id="reload">Neu laden</button><button type="button" class="primary" id="save" disabled="disabled">Speichern</button></div>
+        </header>
+        <main class="workspace" id="app" t-att-data-csrf="csrf">
+          <section class="preview-panel">
+            <div class="section-top"><div><h1>App-Texte</h1><p>Element antippen, rechts bearbeiten.</p></div><label class="hidden-toggle"><input type="checkbox" id="show-hidden" checked="checked"/> Ausgeblendete zeigen</label></div>
+            <label class="field-label" for="screen">App-Ansicht</label><select id="screen"></select>
+            <div class="phone-stage">
+              <div class="phone" aria-label="Interaktive Smartphone-Vorschau">
+                <div class="statusline"><span>9:41</span><span class="status-symbols">●  ◒  ▰</span></div>
+                <div class="phone-head"><img src="/gl_app_manager/static/img/app_logo.png" alt="GROUNDLIFT"/><div id="phone-actions"></div></div>
+                <div class="phone-content" id="phone-content"></div>
+                <nav class="phone-nav" id="phone-nav" aria-label="App-Navigation"></nav>
+                <div class="phone-gesture"></div>
+              </div>
+            </div>
+            <p class="preview-note">Layoutvorschau mit Beispieldaten. Ausgeblendete Elemente werden gestrichelt dargestellt, solange die Vorschauoption aktiv ist.</p>
+          </section>
+          <section class="edit-panel" aria-label="Bearbeitungsbereich">
+            <div class="section-top"><div><h2>Bearbeiten</h2><p id="selection-meta">Wähle ein Element aus.</p></div><span class="count" id="counter"></span></div>
+            <div id="notice" role="status" aria-live="polite"></div>
+            <div class="edit-card" id="edit-card" hidden="hidden">
+              <div class="field-label">Originaltext</div><div class="original" id="original"></div>
+              <label class="field-label" for="replacement">Eigener Text</label>
+              <textarea id="replacement" rows="4" maxlength="4000" placeholder="Leer lassen, um den Originaltext zu verwenden"></textarea>
+              <div id="placeholders" class="field-hint"></div>
+              <fieldset><legend>Sichtbarkeit</legend><div class="visibility-options"><label><input type="radio" name="visibility" value="show" id="visible-yes"/> Anzeigen</label><label><input type="radio" name="visibility" value="hide" id="visible-no"/> Nicht anzeigen</label></div></fieldset>
+              <p class="context-note" id="context" hidden="hidden"></p>
+              <div class="editor-footer"><button type="button" class="quiet" id="reset">Original wiederherstellen</button><span id="selected-status"></span></div>
+            </div>
+            <div class="catalog-header"><h2>Alle App-Texte</h2><div class="catalog-filters"><input type="search" id="search" placeholder="Text suchen …" aria-label="Text suchen"/><select id="area" aria-label="Bereich filtern"><option value="">Alle Bereiche</option></select><select id="filter" aria-label="Status filtern"><option value="all">Alle</option><option value="hidden">Ausgeblendet</option><option value="custom">Geändert</option></select></div></div>
+            <div id="catalog" class="catalog" aria-label="Alle Texte"></div>
+          </section>
+        </main>
+        <script src="/gl_app_manager/static/src/app_text_manager.js?v=19.0.1.10.2" defer="defer"></script>
+      </body>
+    </html>
+  </template>
+</odoo>

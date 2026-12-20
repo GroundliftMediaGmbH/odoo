@@ -2085,5 +2085,10 @@ LIEBLINGSLOCATION</field>
 
 {caption}</field>
     </record>
+    <record id="app_text_99ce613f75cdbc33d0a38fad" model="gl.app.text">
+      <field name="key">99ce613f75cdbc33d0a38fad</field>
+      <field name="area">App · Gemeinsame Texte</field>
+      <field name="source">Version 1.0.22</field>
+    </record>
   </data>
 </odoo>

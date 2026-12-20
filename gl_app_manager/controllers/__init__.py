@@ -13,3 +13,5 @@ from . import gifts
 from . import friends
 
 from . import contact_discovery
+
+from . import app_text_manager

@@ -1,10 +1,28 @@
-"""Public presentation strings. Technical identifiers and permissions never
-depend on editable copy. User-supplied replacement strings are plain text."""
+"""Editable presentation strings, with independent contextual safety fallbacks."""
 import re
 from odoo import api,fields,models
 from odoo.exceptions import AccessError,ValidationError
 
 PLACEHOLDER=re.compile(r'\{[a-zA-Z_][a-zA-Z0-9_]*\}')
+# These actions/data have a separate, non-optional function when actually
+# needed for consent revocation, legal access, or a payment/fulfilment.
+# Ordinary navigation (Home, Kino, Tickets, Meine Tickets, etc.) is not here.
+REQUIRED_CONTEXT=frozenset({
+    'Einstellungen','Datenschutz','Impressum','Meine Crew verwalten',
+    'Geräteverbindung aufheben','Verbindung aufheben','Standortberechtigung',
+    'Anreise-Freigabe beenden','Stoppen','Freundesfreigabe ausschalten',
+    'Auffindbarkeit und Kontaktvorschläge löschen','Freundschaft entfernen',
+    'Anfrage zurückziehen','Ablehnen','Abmelden',
+    'Abholung: {bar}','Einmalig {price} inkl. MwSt.','· danach {price}',
+    'Einmalig {price}','{minutes} Min. gratis reinschnuppern, danach einmalig {price}',
+    '{price_label} · eine Wiedergabesitzung','{minutes} Minuten gratis reinschnuppern',
+    'Jetzt kaufen – {price}','Bereits bezahlt','Bezahlt','Abgeholt',
+    'Storniert / keine gültige Zahlung','Zahlung noch nicht bestätigt',
+    'Zahlung noch nicht bestätigt.','Zahlung nicht mehr gültig. Bitte an Groundlift wenden.',
+    'Bitte zeige diese Bestätigung mit deiner Abholnummer vor. Die Ausgabe bestätigt deine Abholung im Live-Display.',
+    'Einlass-QR-Code','Kein Barcode verfügbar. Bitte Buchungsbestätigung verwenden.',
+    'Bereits eingecheckt',
+})
 
 class AppText(models.Model):
     _name='gl.app.text'
@@ -16,16 +34,14 @@ class AppText(models.Model):
     source=fields.Text(required=True,readonly=True,string='Originaltext')
     replacement=fields.Text(string='Eigener Text',help='Leer = Originaltext. Nur Text, kein HTML. Platzhalter {…} beibehalten.')
     visible=fields.Boolean(default=True,string='Anzeigen')
-    protected=fields.Boolean(readonly=True,string='Notwendiges Bedienelement')
-    fixed=fields.Boolean(readonly=True,string='Geschützter Pflichttext')
+    protected=fields.Boolean(readonly=True,string='Historische Kennzeichnung')
+    fixed=fields.Boolean(readonly=True,string='Pflichtinformation im konkreten Vorgang')
     _unique_key=models.Constraint('UNIQUE(key)','Dieser Textschlüssel ist bereits vorhanden.')
 
     @api.constrains('replacement','visible','protected','fixed','source')
     def _check_copy(self):
         for row in self:
             if row.replacement and len(row.replacement)>4000:raise ValidationError('App-Texte dürfen höchstens 4000 Zeichen lang sein.')
-            if row.fixed and row.replacement and row.replacement!=row.source:raise ValidationError('Dieser Datenschutz-/Pflichttext bleibt unverändert.')
-            if (row.protected or row.fixed) and not row.visible:raise ValidationError('Dieses notwendige Bedienelement bzw. dieser Pflichttext kann nicht ausgeblendet werden.')
             if row.replacement and sorted(PLACEHOLDER.findall(row.replacement))!=sorted(PLACEHOLDER.findall(row.source)):
                 raise ValidationError('Bitte alle vorhandenen Platzhalter unverändert beibehalten.')
 
@@ -34,10 +50,15 @@ class AppText(models.Model):
         return super().write(vals)
 
     @api.model
-    def _overrides(self):
-        # Only send differences, not the whole catalog. No customer data.
+    def _overrides(self,legacy=False):
+        # Older Android releases lack contextual fallbacks. Keep their former
+        # protection, while new clients receive every saved visibility choice.
         rows=self.sudo().search(['|',('replacement','!=',False),('visible','=',False)])
-        return {r.source:{'text':r.source if r.fixed else (r.replacement or r.source),'visible':bool(r.visible or r.protected or r.fixed)} for r in rows}
+        return {r.source:{
+            'text':r.source if legacy and r.fixed else (r.replacement or r.source),
+            'visible':bool(r.visible or (legacy and (r.protected or r.fixed))),
+            'fixed':bool(r.fixed),
+        } for r in rows}
 
     def action_reset(self):
         self.write({'replacement':False,'visible':True})

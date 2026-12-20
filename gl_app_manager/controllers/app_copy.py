@@ -3,11 +3,21 @@ the POS kitchen display, or externally embedded provider documents."""
 import re
 from lxml import html, etree
 from odoo.http import request
+from ..models.app_text import REQUIRED_CONTEXT
 
 def overrides():
     if not hasattr(request,'_gl_app_copy_cache'):
-        request._gl_app_copy_cache=request.env['gl.app.text'].sudo()._overrides()
+        rows=request.env['gl.app.text'].sudo()._overrides()
+        # The general layout respects every visibility switch. Actual consent,
+        # revocation and paid/collected status are independent safety contexts.
+        # No suppressed disclosure may leave an enabled consent submission.
+        request._gl_app_copy_cache=contextual_rows(rows)
     return request._gl_app_copy_cache
+
+def contextual_rows(rows):
+    return {key:({'text':key,'visible':True} if row.get('fixed') or
+        (key in REQUIRED_CONTEXT and not row.get('visible',True)) else row)
+        for key,row in rows.items()}
 
 def resolve(source,rows,params=None):
     row=rows.get(source,{})
