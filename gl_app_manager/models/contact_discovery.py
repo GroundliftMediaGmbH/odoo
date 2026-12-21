@@ -1,5 +1,6 @@
 """Opt-in, contact-only account discovery. No raw address book, attendance
 or unmatched hashes are retained. Matching is not proof of phone ownership."""
+from datetime import timedelta
 import hashlib
 import hmac
 import re
@@ -33,7 +34,7 @@ def valid_hashes(raw):
 
 class ContactSettings(models.Model):
     _inherit='gl.app.settings'
-    friends_contact_enabled=fields.Boolean(default=False,string='Freiwilligen Telefonkontakt-Abgleich erlauben')
+    friends_contact_enabled=fields.Boolean(default=True,string='Freiwilligen Telefonkontakt-Abgleich erlauben')
 
 class ContactPartner(models.Model):
     _inherit='res.partner'
@@ -46,6 +47,11 @@ class ContactProfile(models.Model):
     partner_id=fields.Many2one('res.partner',required=True,index=True,ondelete='cascade')
     phone_key=fields.Char(required=True,index=True,groups='base.group_system')
     last_scan=fields.Datetime()
+    # Legacy independently verified number stays distinct from a Phone Hint.
+    verified_key=fields.Char(index=True,copy=False,groups='base.group_system')
+    hint_selected=fields.Boolean(default=False,copy=False)
+    hint_account_match=fields.Boolean(default=False,copy=False)
+    _unique_verified=models.Constraint('UNIQUE(verified_key)','Telefonnummer bereits verifiziert.')
     _unique_partner=models.Constraint('UNIQUE(partner_id)','Kontaktprofil bereits vorhanden.')
 
 class ContactMatch(models.Model):
@@ -61,3 +67,116 @@ class ContactMatch(models.Model):
     @api.model
     def _purge_expired(self):
         self.sudo().search([('expires_at','<=',fields.Datetime.now())],limit=10000).unlink()
+
+class ContactVerification(models.Model):
+    _name='gl.app.contact.verification'
+    _description='Kurzlebige SMS-Nummernverifizierung'
+    partner_id=fields.Many2one('res.partner',required=True,index=True,ondelete='cascade')
+    phone_key=fields.Char(required=True,index=True)
+    code_mac=fields.Char(required=True)
+    expires_at=fields.Datetime(required=True,index=True)
+    attempts=fields.Integer(default=0)
+    consumed=fields.Boolean(default=False)
+
+    @api.model
+    def _purge_expired(self):
+        self.sudo().search([('create_date','<',fields.Datetime.now()-timedelta(days=1))],limit=10000).unlink()
+
+class ContactConfirmation(models.Model):
+    _name='gl.app.contact.confirmation'
+    _description='Beidseitige Freigabe eines automatischen Kontakttreffers'
+    a_id=fields.Many2one('res.partner',required=True,index=True,ondelete='cascade')
+    b_id=fields.Many2one('res.partner',required=True,index=True,ondelete='cascade')
+    a_approved=fields.Boolean(default=False)
+    b_approved=fields.Boolean(default=False)
+    rejected=fields.Boolean(default=False)
+    expires_at=fields.Datetime(required=True,index=True)
+    _pair=models.Constraint('UNIQUE(a_id,b_id)','Kontakttreffer bereits vorhanden.')
+    _ordered=models.Constraint('CHECK(a_id < b_id)','Ungültiger Kontakttreffer.')
+
+    @api.model
+    def _purge_expired(self):
+        self.sudo().search([('rejected','=',False),('expires_at','<=',fields.Datetime.now())],limit=10000).unlink()
+
+def verified_profile(env,p):
+    return env['gl.app.contact.profile'].sudo().search([('partner_id','=',p.id),('verified_key','!=',False)],limit=1)
+
+def active_profile(env,p):
+    return env['gl.app.contact.profile'].sudo().search([('partner_id','=',p.id),'|',('verified_key','!=',False),('hint_selected','=',True)],limit=1)
+
+def normalize_account_phone(raw,country):
+    if not isinstance(raw,str):return None
+    raw=re.sub(r'[\s().-]','',raw)
+    if raw.startswith('00'):raw='+'+raw[2:]
+    if raw.startswith('0') and country=='DE':raw='+49'+raw[1:]
+    return raw if PHONE.fullmatch(raw) else None
+
+def account_phone_keys(env,partner,key):
+    # Compare against a number already recorded for the signed-in customer.
+    # This is corroboration only, NOT an independent verification.
+    country=partner.country_id.code or 'DE'
+    result=set()
+    for raw in (partner.phone,getattr(partner,'mobile',False)):
+        number=normalize_account_phone(raw,country)
+        if number:result.add(keyed_digest(key,phone_digest(number)))
+    return result
+
+def contact_devices(env,p,now):
+    return env['gl.app.visit.device'].sudo().search([('partner_id','=',p.id),('auto_contacts','=',True),
+        ('contact_scan_at','>=',now-timedelta(days=14)),('last_seen','>=',now-timedelta(days=14))])
+
+def unambiguous_profile(env,p):
+    row=active_profile(env,p)
+    if not row:return False
+    if row.verified_key:return row
+    model=env['gl.app.contact.profile'].sudo()
+    # Existing verified owner wins; otherwise duplicate hints are ambiguous
+    # and are never turned into a suggestion or an accepted match.
+    if model.search_count([('verified_key','=',row.phone_key)],limit=1):return False
+    if model.search_count([('phone_key','=',row.phone_key),('hint_selected','=',True)],limit=2)!=1:return False
+    return row
+
+def reciprocal(env,a,b,now):
+    from .preorder import settings
+    c=settings(env)
+    if not c or not c.friends_enabled or not c.friends_contact_enabled or not unambiguous_profile(env,a) or not unambiguous_profile(env,b):
+        return False
+    return any(b in d.contact_partner_ids for d in contact_devices(env,a,now)) and any(a in d.contact_partner_ids for d in contact_devices(env,b,now))
+
+def approved_reciprocal(rel,p,now):
+    other=rel.other(p)
+    if not other or rel.blocked:return False
+    # A SIM hint, even matching Odoo data, must NEVER become verified_key.
+    # Explicit bilateral confirmation applies to the actual account pair.
+    if not rel.contact_confirmed and not (verified_profile(rel.env,p) and verified_profile(rel.env,other)):return False
+    return reciprocal(rel.env,p,other,now)
+
+def has_interest(env,p,e,now):
+    return any(e in d.favorite_event_ids for d in contact_devices(env,p,now))
+
+def reconcile_contacts(device,hashes,now):
+    env=device.env
+    p=device.partner_id
+    key=discovery_secret(env)
+    keys=[keyed_digest(key,h) for h in hashes]
+    peers=env['gl.app.contact.profile'].sudo().search([('phone_key','in',keys),('partner_id','!=',p.id),'|',('verified_key','!=',False),('hint_selected','=',True)])
+    peers=peers.filtered(lambda r:bool(unambiguous_profile(env,r.partner_id)))
+    device.write({'contact_partner_ids':[(6,0,peers.mapped('partner_id').ids)],'contact_scan_at':now})
+    relations=env['gl.app.friendship'].sudo()
+    confirmations=env['gl.app.contact.confirmation'].sudo()
+    for other in peers.mapped('partner_id'):
+        if not reciprocal(env,p,other,now):continue
+        a,b=sorted((p.id,other.id))
+        env.cr.execute('SELECT pg_advisory_xact_lock(%s,%s)',(a,b))
+        rel=relations.search([('a_id','=',a),('b_id','=',b)],limit=1)
+        if rel and (rel.blocked or rel.contact_confirmed):continue
+        if verified_profile(env,p) and verified_profile(env,other):
+            if not rel:relations.create({'a_id':a,'b_id':b,'automatic':True})
+            elif not rel.automatic and not (p.gl_friend_share and other.gl_friend_share):rel.automatic=True
+            continue
+        suggestion=confirmations.search([('a_id','=',a),('b_id','=',b)],limit=1)
+        if suggestion and suggestion.rejected:continue
+        if suggestion and suggestion.expires_at<=now:
+            suggestion.write({'a_approved':False,'b_approved':False,'expires_at':now+timedelta(days=14)})
+        elif not suggestion:
+            confirmations.create({'a_id':a,'b_id':b,'expires_at':now+timedelta(days=14)})

@@ -12,7 +12,7 @@ REQUIRED_CONTEXT=frozenset({
     'Geräteverbindung aufheben','Verbindung aufheben','Standortberechtigung',
     'Anreise-Freigabe beenden','Stoppen','Freundesfreigabe ausschalten',
     'Auffindbarkeit und Kontaktvorschläge löschen','Freundschaft entfernen',
-    'Anfrage zurückziehen','Ablehnen','Abmelden',
+    'Anfrage zurückziehen','Ablehnen','Abmelden','Telefonnummer und automatische Verbindungen löschen',
     'Abholung: {bar}','Einmalig {price} inkl. MwSt.','· danach {price}',
     'Einmalig {price}','{minutes} Min. gratis reinschnuppern, danach einmalig {price}',
     '{price_label} · eine Wiedergabesitzung','{minutes} Minuten gratis reinschnuppern',

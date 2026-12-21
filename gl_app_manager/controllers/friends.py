@@ -19,7 +19,9 @@ def friend_context(rid,eid,kind):
     if not c or not c.friends_enabled or not rel or not rel.permitted(p) or not e or not public_event(e,now):raise NotFound()
     if (e.website_id and e.website_id!=request.website) or (e.company_id and e.company_id!=request.website.company_id):raise NotFound()
     friend=rel.other(p)
-    if kind=='friend_join':
+    if kind in ('friend_interest','friend_plan'):
+        if not rel.signal_allowed(p,e,kind,now):raise NotFound()
+    elif kind=='friend_join':
         if not own_attendance(request.env,friend,e,True):raise NotFound()
     elif kind=='friend_gift':
         if not (e.date_begin<=now+timedelta(minutes=max(1,min(180,c.friends_gift_minutes or 60))) and own_attendance(request.env,friend,e) and friend_offers(request.env,e,now)):raise NotFound()
@@ -31,16 +33,18 @@ class Friends(http.Controller):
     def friends(self,**kw):
         p=require_customer().sudo();c=cfg()
         if not c or not c.friends_enabled:return html_page('Freunde','<p>Diese Funktion ist momentan nicht aktiviert.</p>'+form(F+'/privacy','Freundesfreigabe ausschalten','<input type="hidden" name="enabled" value="0">'))
-        body='<p>Nur gegenseitig bestätigte Freunde sehen, wenn du ein Ticket für eine baldige Veranstaltung hast oder eingecheckt bist. Es wird kein GPS-Standort übertragen. Der optionale Kontaktabgleich dient nur dazu, andere freiwillig auffindbare Nutzer zu finden. Aktiviere in der App unter Einstellungen auch die beiden Freunde-Benachrichtigungen und verbinde dein Kundenkonto mit dem Gerät.</p>'
+        body='<p>Deine Crew findet gegenseitig gespeicherte Kontakte automatisch. Nach einmaliger beidseitiger Kontaktbestätigung können Favoriten, eigene Tickets und Check-ins automatisch geteilt werden. Es wird kein GPS-Standort übertragen. Du kannst den automatischen Abgleich in der App deaktivieren. Manuelle Einladungen bleiben möglich.</p>'
         body+=form(F+'/privacy','Freundesfreigabe ausschalten' if p.gl_friend_share else 'Veranstaltungsbesuche mit bestätigten Freunden teilen','<input type="hidden" name="enabled" value="'+('0' if p.gl_friend_share else '1')+'">')
         if p.gl_friend_share:
             body+=form(F+'/invite','Freund aus Kontakten einladen')
             body+=form(F+'/code','Einladung annehmen','<label>Einladungslink oder Code<input name="code" required maxlength="250"></label>')
         from .contact_discovery import discover_html
-        body+=discover_html(p)
+        from .contact_discovery import automatic_html
+        body+=automatic_html(p)+discover_html(p)
         rows=request.env['gl.app.friendship'].sudo().search(['|',('a_id','=',p.id),('b_id','=',p.id)])
         body+='<h2>Meine Freunde</h2>'
         for rel in rows:
+            if not rel.permitted(p):continue
             body+='<article><h2>'+esc(rel.other(p).name)+'</h2>'+form(F+'/remove/'+str(rel.id),'Freundschaft entfernen')+'</article>'
         return html_page('Meine Crew',body+link(BASE+'/orders','Meine Vorbestellungen'))
 
@@ -94,7 +98,9 @@ class Friends(http.Controller):
             a,b=sorted([p.id,other.id])
             request.env.cr.execute('SELECT pg_advisory_xact_lock(%s,%s)',(a,b))
             model=request.env['gl.app.friendship'].sudo()
-            if not model.search_count([('a_id','=',a),('b_id','=',b)],limit=1):model.create({'a_id':a,'b_id':b})
+            existing=model.search([('a_id','=',a),('b_id','=',b)],limit=1)
+            if existing:existing.write({'automatic':False,'blocked':False})
+            else:model.create({'a_id':a,'b_id':b})
             p.gl_friend_share=True
             row.unlink()
             return request.redirect(F,code=303)
@@ -104,12 +110,12 @@ class Friends(http.Controller):
     def remove(self,rid,**kw):
         p=require_customer().sudo();rel=request.env['gl.app.friendship'].sudo().browse(rid).exists()
         if not rel or not rel.other(p):raise NotFound()
-        rel.unlink()
+        rel.blocked=True
         return request.redirect(F,code=303)
 
     @http.route(F+'/notice/<int:rid>/<int:eid>/<string:kind>',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def notice(self,rid,eid,kind,**kw):
         try:rel,e,friend=friend_context(rid,eid,kind)
         except NotFound:return html_page('Hinweis nicht mehr verfügbar','<p>Dieser Veranstaltungshinweis ist nicht mehr aktuell.</p>'+link(F,'Meine Crew'))
-        if kind=='friend_join':return request.redirect('/groundlift/app/buy?target='+quote('/event/'+str(e.id)+'/register',safe=''),code=303)
+        if kind in ('friend_join','friend_plan','friend_interest'):return request.redirect('/groundlift/app/buy?target='+quote('/event/'+str(e.id)+'/register',safe=''),code=303)
         return request.redirect(BASE+'/gifts?friend='+str(rel.id)+'&event='+str(e.id),code=303)

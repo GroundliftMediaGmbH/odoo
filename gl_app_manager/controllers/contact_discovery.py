@@ -31,12 +31,21 @@ def paired(p):
     return bool(request.env['gl.app.visit.device'].sudo().search_count([('partner_id','=',p.id),('last_seen','>=',fields.Datetime.now()-timedelta(days=90))],limit=1))
 
 def remove_discovery(p):
+    request.env.cr.execute('SELECT pg_advisory_xact_lock(%s)',(613728437,))
+    request.env.cr.execute('SELECT pg_advisory_xact_lock(%s)',(706285,))
+    dev=request.env['gl.app.visit.device'].sudo()
+    dev.search([('partner_id','=',p.id)]).write({'auto_contacts':False,'contact_partner_ids':[(5,0,0)],'favorite_event_ids':[(5,0,0)],'contact_scan_at':False})
+    dev.search([('contact_partner_ids','in',[p.id])]).write({'contact_partner_ids':[(3,p.id,0)]})
     profile(p).unlink()
+    request.env['gl.app.contact.confirmation'].sudo().search([('rejected','=',False),'|',('a_id','=',p.id),('b_id','=',p.id)]).unlink()
+    request.env['gl.app.friendship'].sudo().search(['|',('a_id','=',p.id),('b_id','=',p.id)]).write({'contact_confirmed':False})
+    request.env['gl.app.contact.verification'].sudo().search([('partner_id','=',p.id)]).write({'consumed':True})
     matches().search(['|',('sender_id','=',p.id),('recipient_id','=',p.id)]).unlink()
     request.session.pop(SESSION,None)
 
 def discover_html(p):
     row=profile(p)
+    if row and (row.verified_key or row.hint_selected) and not p.gl_friend_share:return ''
     if not enabled() or not p.gl_friend_share:
         return form(F+'/discovery/disable','Auffindbarkeit und Kontaktvorschläge löschen') if row else ''
     body='<h2>Kontakte abgleichen</h2>'
@@ -150,7 +159,132 @@ class ContactDiscovery(http.Controller):
             a,b=sorted([m.sender_id.id,m.recipient_id.id])
             request.env.cr.execute('SELECT pg_advisory_xact_lock(%s,%s)',(a,b))
             model=request.env['gl.app.friendship'].sudo()
-            if not model.search_count([('a_id','=',a),('b_id','=',b)],limit=1):model.create({'a_id':a,'b_id':b})
+            existing=model.search([('a_id','=',a),('b_id','=',b)],limit=1)
+            if existing:existing.write({'automatic':False,'blocked':False})
+            else:model.create({'a_id':a,'b_id':b})
             matches().search(['|','&',('sender_id','=',a),('recipient_id','=',b),'&',('sender_id','=',b),('recipient_id','=',a)]).unlink()
         else:raise NotFound()
         return request.redirect(F,code=303)
+
+# Automatic contact discovery with Google Phone Number Hint. A hint is
+# a self-asserted association, never independent proof of number ownership.
+from .moments import hashed, HEX
+from ..models.contact_discovery import active_profile, verified_profile, reconcile_contacts, reciprocal, account_phone_keys
+from ..models.friends import public_event
+
+AUTO=F+'/automatic'
+AUTO_API='/groundlift/app/v1/visit/community'
+
+def automatic_html(p):
+    if not paired(p) or not enabled():return ''
+    row=active_profile(request.env,p)
+    body='<h2>Automatischer Kontaktabgleich</h2>'
+    if not row:
+        return body+'<p>Wähle deine Telefonnummer einmal mit der Android-Telefonnummernauswahl. Gegenseitig gespeicherte Kontakte werden automatisch gefunden. Erst wenn beide den Kontakt bestätigen, werden Favoriten, Tickets und Check-ins geteilt.</p>'+link(AUTO+'/hint','Telefonnummer auswählen')
+    body+='<p>Deine Telefonnummer wurde deinem Kundenkonto zugeordnet. '+('Die Nummer stimmt auch mit deinem Odoo-Kundenkonto überein. ' if row.hint_account_match else '')+'Eine Telefonnummernauswahl allein bestätigt nicht deren Besitz.</p>'
+    body+=form(AUTO+'/remove','Telefonnummer und automatische Verbindungen löschen')
+    now=fields.Datetime.now()
+    rows=request.env['gl.app.contact.confirmation'].sudo().search([('rejected','=',False),('expires_at','>',now),'|',('a_id','=',p.id),('b_id','=',p.id)],limit=200)
+    body+='<h2>Gefundene Kontakte</h2>'
+    for suggestion in rows:
+        other=suggestion.b_id if suggestion.a_id==p else suggestion.a_id
+        if not reciprocal(request.env,p,other,now):continue
+        rel=request.env['gl.app.friendship'].sudo().search([('a_id','=',suggestion.a_id.id),('b_id','=',suggestion.b_id.id)],limit=1)
+        if rel and (rel.blocked or rel.contact_confirmed):continue
+        approved=suggestion.a_approved if suggestion.a_id==p else suggestion.b_approved
+        body+='<article><h2>'+esc(other.name)+'</h2>'
+        if approved:body+='<p>Wartet auf Bestätigung deines Kontakts.</p>'
+        else:body+=form(AUTO+'/confirm/'+str(suggestion.id),'Kontakt bestätigen & freigeben','<p>Wenn ihr beide bestätigt, teilt ihr eure Favoriten, Ticketkäufe und Check-ins.</p>')
+        body+=form(AUTO+'/reject/'+str(suggestion.id),'Ablehnen')+'</article>'
+    return body+link(F,'Kontakte aktualisieren')
+
+class AutomaticCommunity(http.Controller):
+    @http.route(AUTO+'/hint',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
+    def hint_page(self,**kw):
+        return html_page('Telefonnummer auswählen','<p>Die Android-Telefonnummernauswahl ist in der Groundlift-App verfügbar. Falls sie auf deinem Gerät keine Nummer findet, sind manuelle Einladungen weiterhin möglich.</p>'+link(F,'Zurück'))
+
+    @http.route(AUTO+'/remove',type='http',auth='user',website=True,methods=['POST'],sitemap=False)
+    def remove(self,**kw):
+        remove_discovery(require_customer().sudo())
+        return request.redirect(F,code=303)
+
+    @http.route([AUTO+'/confirm/<int:cid>',AUTO+'/reject/<int:cid>'],type='http',auth='user',website=True,methods=['POST'],sitemap=False)
+    def confirm(self,cid,**kw):
+        p=require_customer().sudo();now=fields.Datetime.now()
+        request.env.cr.execute('SELECT pg_advisory_xact_lock(%s)',(613728437,))
+        candidate=request.env['gl.app.contact.confirmation'].sudo().browse(cid).exists()
+        if not candidate or p not in (candidate.a_id,candidate.b_id) or candidate.rejected or candidate.expires_at<=now:raise NotFound()
+        a,b=candidate.a_id,candidate.b_id
+        request.env.cr.execute('SELECT pg_advisory_xact_lock(%s,%s)',(a.id,b.id))
+        relations=request.env['gl.app.friendship'].sudo()
+        rel=relations.search([('a_id','=',a.id),('b_id','=',b.id)],limit=1)
+        if request.httprequest.path.startswith(AUTO+'/reject/'):
+            candidate.write({'rejected':True,'a_approved':False,'b_approved':False})
+            return request.redirect(F,code=303)
+        if not reciprocal(request.env,a,b,now) or (rel and rel.blocked):raise NotFound()
+        # Each signed-in account must make its own explicit choice.
+        candidate.write({'a_approved' if p==a else 'b_approved':True})
+        if candidate.a_approved and candidate.b_approved:
+            if rel:
+                rel.write({'contact_confirmed':True,**({'automatic':True} if not (a.gl_friend_share and b.gl_friend_share) else {})})
+            else:relations.create({'a_id':a.id,'b_id':b.id,'automatic':True,'contact_confirmed':True})
+            candidate.unlink()
+        return request.redirect(F,code=303)
+
+    @http.route(AUTO_API,type='http',auth='public',methods=['POST'],csrf=False,sitemap=False,save_session=False)
+    def sync(self,**kw):
+        req=request.httprequest
+        if req.mimetype!='application/json' or not req.content_length or req.content_length>125000:return reply({'ok':False},400)
+        try:
+            d=json.loads(req.get_data());secret=d['secret'];action=d['action']
+        except (ValueError,TypeError,KeyError):return reply({'ok':False},400)
+        if not isinstance(secret,str) or not HEX.fullmatch(secret) or action not in ('status','clear','hint','scan','favorites'):return reply({'ok':False},400)
+        now=fields.Datetime.now()
+        request.env.cr.execute('SELECT pg_try_advisory_xact_lock(%s)',(613728437,))
+        if not request.env.cr.fetchone()[0]:return reply({'ok':False},429)
+        dev=request.env['gl.app.visit.device'].sudo()
+        row=dev.search([('secret_hash','=',hashed(secret)),('partner_id','!=',False)],limit=1)
+        if not row:return reply({'ok':False},404)
+        request.env.cr.execute('SELECT id FROM gl_app_visit_device WHERE id=%s FOR UPDATE',(row.id,))
+        row.invalidate_recordset()
+        p=row.partner_id
+        registered=bool(active_profile(request.env,p))
+        verified=bool(verified_profile(request.env,p))
+        if action=='clear' or not enabled():
+            row.write({'auto_contacts':False,'contact_partner_ids':[(5,0,0)],'favorite_event_ids':[(5,0,0)],'contact_scan_at':False})
+            return reply({'ok':True,'registered':registered,'verified':verified,'enabled':enabled()})
+        if action=='hint':
+            own=d.get('own_hash')
+            if not isinstance(own,str) or not HEX.fullmatch(own):return reply({'ok':False},400)
+            key=discovery_secret(request.env);pk=keyed_digest(key,own)
+            old=profile(p)
+            if (old and (old.verified_key or old.hint_selected) and old.phone_key!=pk) or profiles().search_count([('verified_key','=',pk),('partner_id','!=',p.id)],limit=1):
+                return reply({'ok':False,'reason':'number_conflict'},409)
+            vals={'phone_key':pk,'hint_selected':True,'hint_account_match':pk in account_phone_keys(request.env,p,key)}
+            if old:
+                if old.phone_key!=pk:
+                    dev.search([('contact_partner_ids','in',[p.id])]).write({'contact_partner_ids':[(3,p.id,0)]})
+                    matches().search(['|',('sender_id','=',p.id),('recipient_id','=',p.id)]).unlink()
+                old.write(vals)
+            else:profiles().create(dict(vals,partner_id=p.id))
+            return reply({'ok':True,'registered':True,'verified':verified,'enabled':True})
+        if not registered:
+            row.write({'auto_contacts':False,'contact_partner_ids':[(5,0,0)],'favorite_event_ids':[(5,0,0)],'contact_scan_at':False})
+            return reply({'ok':True,'registered':False,'verified':False,'enabled':True})
+        if action=='status':
+            candidates=request.env['gl.app.contact.confirmation'].sudo().search([('rejected','=',False),('expires_at','>',now),'|','&',('a_id','=',p.id),('a_approved','=',False),'&',('b_id','=',p.id),('b_approved','=',False)],limit=100)
+            pending=sum(1 for c in candidates if reciprocal(request.env,p,c.b_id if c.a_id==p else c.a_id,now))
+            return reply({'ok':True,'registered':True,'verified':verified,'enabled':True,'pending':pending})
+        # Old app 1.0.25 only reads verified; no hint is reported as verified.
+        event_ids=d.get('events')
+        if not isinstance(event_ids,list) or len(event_ids)>500 or any(type(i) is not int or not 0<i<2147483648 for i in event_ids):return reply({'ok':False},400)
+        events=request.env['event.event'].sudo().browse(list(set(event_ids))).exists().filtered(lambda e:public_event(e,now) and e.date_begin>now)
+        if action=='scan':
+            hashes=valid_hashes(d.get('hashes'))
+            if hashes is None:return reply({'ok':False},400)
+            if row.contact_scan_at and row.contact_scan_at>now-timedelta(minutes=5):return reply({'ok':False},429)
+            row.auto_contacts=True
+            reconcile_contacts(row,hashes,now)
+        elif not row.auto_contacts:return reply({'ok':False},403)
+        row.favorite_event_ids=[(6,0,events.ids)]
+        return reply({'ok':True,'registered':True,'verified':verified,'enabled':True})

@@ -209,6 +209,15 @@
             ['action','Freund aus Kontakten einladen'],['action','Telefonkontakte abgleichen'],['action','Freundschaft anfragen'],
             ['action','Freundschaft bestätigen & freigeben'],['action','Auffindbarkeit und Kontaktvorschläge löschen'],['action','Freundesfreigabe ausschalten']
         ]},
+        {id:'crew-auto-verify',name:'Community · Nummer auswählen',group:'Crew & Kontakte',web:true,areas:['App-Seiten · Automatischer Kontaktabgleich'],blocks:[
+            ['title','Automatischer Kontaktabgleich'],['text','Deine Telefonnummer'],['demo','+49 170 1234567'],['action','Telefonnummer auswählen']
+        ]},
+        {id:'crew-auto-matches',name:'Community · Gefundene Kontakte',group:'Crew & Kontakte',web:true,areas:['App-Seiten · Automatischer Kontaktabgleich'],blocks:[
+            ['title','Gefundene Kontakte'],['panel',[['demo','Lisa Muster'],['action','Kontakt bestätigen & freigeben'],['action','Ablehnen']]],['text','Wartet auf Bestätigung deines Kontakts.'],['action','Kontakte aktualisieren']
+        ]},
+        {id:'crew-auto-active',name:'Community · Automatisch verbunden',group:'Crew & Kontakte',web:true,areas:['App-Seiten · Automatischer Kontaktabgleich'],blocks:[
+            ['title','Automatischer Kontaktabgleich'],['heading','Meine Freunde'],['demo','Lisa Muster'],['action','Freundschaft entfernen'],['action','Telefonnummer und automatische Verbindungen löschen']
+        ]},
         {id:'crew-disabled',name:'Crew · Funktion deaktiviert',group:'Crew & Kontakte',web:true,areas:[],blocks:[
             ['title','Freunde'],['text','Diese Funktion ist momentan nicht aktiviert.'],['action','Freundesfreigabe ausschalten']
         ]},
@@ -229,7 +238,7 @@
         {id:'settings',name:'Einstellungen & Hinweise',areas:['App · Persönliche Hinweise'],blocks:[
             ['heading','Einstellungen'],['heading','DEINE','BENACHRICHTIGUNGEN'],['switch','Veranstaltungen'],['switch','Kino'],['switch','Livestreams & TV'],['switch','Aktionen'],
             ['heading','Persönliche Veranstaltungshinweise'],['switch','Navigation zu Groundlift (3 Std. vorher)'],['switch','Getränk vorbestellen (2 Std. vorher)'],
-            ['switch','Abholbereit (Bestellungen)'],['switch','Freunde sind bei einem Event'],['switch','Freunden einen Drink spendieren'],
+            ['switch','Abholbereit (Bestellungen)'],['switch','Freunde sind bei einem Event'],['switch','Freunden einen Drink spendieren'],['switch','Freunde merken sich Events'],['switch','Freunde haben ein Ticket'],['switch','Automatischer Kontaktabgleich'],['text','Freunde finden und Favoriten, Tickets und Check-ins teilen'],
             ['action','Meine Crew verwalten'],['action','Telefonkontakte abgleichen'],['action','Geräteverbindung aufheben'],
             ['switch','Anonyme Nutzungsstatistik'],['switch','Freiwillige Einzugsgebietsstatistik'],['action','Standortberechtigung'],
             ['action','Datenschutz'],['action','Impressum'],['tile','Kontakt','','⌖','tile.settings.contact']

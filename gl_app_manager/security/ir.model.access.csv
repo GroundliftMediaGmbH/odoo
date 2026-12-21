@@ -31,3 +31,5 @@ access_gl_contact_profile_admin,gl.app.contact.profile admin,model_gl_app_contac
 access_gl_contact_match_admin,gl.app.contact.match admin,model_gl_app_contact_match,base.group_system,1,0,0,0
 access_gl_app_text_admin,gl.app.text admin,model_gl_app_text,base.group_system,1,1,0,0
 access_gl_app_text_manager,gl.app.text manager,model_gl_app_text,group_app_manager,1,1,0,0
+access_gl_contact_verification_admin,gl.app.contact.verification admin,model_gl_app_contact_verification,base.group_system,1,0,0,0
+access_gl_contact_confirmation_admin,gl.app.contact.confirmation admin,model_gl_app_contact_confirmation,base.group_system,1,0,0,0

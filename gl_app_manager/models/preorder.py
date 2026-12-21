@@ -187,7 +187,7 @@ class VisitDelivery(models.Model):
         except Exception:return
         # At most 100 sends per run; each event/device/key is unique. Never retry ambiguous sends.
         remaining=100
-        def send(event,partner_ids,key,flag,title,body,data,ttl):
+        def send(event,partner_ids,key,flag,title,body,data,ttl,require_auto=False,validate=None):
             nonlocal remaining
             if not partner_ids or remaining<=0:return
             devices=dev.search([('partner_id','in',partner_ids),('last_seen','>=',now-timedelta(days=90)),(flag,'=',True),('token','!=',False)])
@@ -197,7 +197,8 @@ class VisitDelivery(models.Model):
                 self.env.cr.execute('SELECT id FROM gl_app_visit_device WHERE id=%s FOR UPDATE SKIP LOCKED',(d.id,))
                 if not self.env.cr.fetchone():continue
                 d.invalidate_recordset()
-                if not d[flag] or d.partner_id.id not in partner_ids or not d.token:continue
+                if not d[flag] or d.partner_id.id not in partner_ids or not d.token or require_auto and not d.auto_contacts:continue
+                if validate and not validate():continue
                 if ledger.search_count([('event_id','=',event.id),('device_id','=',d.id),('key','=',key)],limit=1):continue
                 row=ledger.create({'event_id':event.id,'device_id':d.id,'key':key}); remaining-=1
                 token=d.token
@@ -241,17 +242,20 @@ class VisitDelivery(models.Model):
                 # Check permissions again after each FCM transaction commit.
                 if not rel.exists():continue
                 rel.invalidate_recordset();recipient.invalidate_recordset();friend.invalidate_recordset()
-                if not rel.permitted(recipient):continue
+                if not rel.signal_allowed(recipient,e,kind,fields.Datetime.now()):continue
                 def format_msg(s):return (s or '').replace('{friend}',friend.name or '').replace('{event}',e.name or '')
-                title=cfg.friends_join_title if kind=='friend_join' else cfg.friends_gift_title
+                title={'friend_join':cfg.friends_join_title,'friend_interest':cfg.friends_interest_title,'friend_plan':cfg.friends_plan_title,'friend_gift':cfg.friends_gift_title}[kind]
                 from .friends import own_attendance
-                body=cfg.friends_join_body if kind=='friend_join' else (cfg.friends_gift_arrival_body if own_attendance(self.env,friend,e,True) else cfg.friends_gift_body)
-                send(e,[recipient.id],f'{kind}-{rel.id}-{recipient.id}',kind,format_msg(title),format_msg(body),{'category':kind,'relation_id':str(rel.id),'event_id':str(e.id)},min(3600,max(0,(e.date_end-now).total_seconds())))
+                body={'friend_join':cfg.friends_join_body,'friend_interest':cfg.friends_interest_body,'friend_plan':cfg.friends_plan_body,'friend_gift':cfg.friends_gift_arrival_body if own_attendance(self.env,friend,e,True) else cfg.friends_gift_body}[kind]
+                send(e,[recipient.id],f'{kind}-{rel.id}-{recipient.id}',kind,format_msg(title),format_msg(body),{'category':kind,'relation_id':str(rel.id),'event_id':str(e.id)},min(3600,max(0,(e.date_end-now).total_seconds())),require_auto=rel.automatic or kind in ('friend_interest','friend_plan'),validate=lambda:rel.exists() and rel.signal_allowed(recipient,e,kind,fields.Datetime.now()))
 
     @api.model
     def _purge_visit(self):
         now=fields.Datetime.now()
         self.env['gl.app.visit.device'].sudo().search([('last_seen','<',now-timedelta(days=90))],limit=10000).unlink()
-        self.sudo().search([('create_date','<',now-timedelta(days=90))],limit=10000).unlink()
+        self.sudo().search([('create_date','<',now-timedelta(days=90)),('event_id.date_end','<',now)],limit=10000).unlink()
         self.env['gl.app.friend.invite']._purge_expired()
         self.env['gl.app.contact.match']._purge_expired()
+        self.env['gl.app.contact.verification']._purge_expired()
+        self.env['gl.app.contact.confirmation']._purge_expired()
+        self.env['gl.app.visit.device'].sudo().search([('contact_scan_at','<',now-timedelta(days=14))],limit=10000).write({'auto_contacts':False,'contact_partner_ids':[(5,0,0)],'favorite_event_ids':[(5,0,0)],'contact_scan_at':False})

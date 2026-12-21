@@ -41,7 +41,7 @@ def own_order(oid):
 
 def html_page(title,body,refresh=False,embedded=False):
     seconds=15 if refresh is True else int(refresh)
-    markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=19.0.1.10.4">'+('<meta http-equiv="refresh" content="'+str(seconds)+'">' if seconds else '')+'</head><body><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>'
+    markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=19.0.1.10.6">'+('<meta http-equiv="refresh" content="'+str(seconds)+'">' if seconds else '')+'</head><body><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>'
     # Staff kitchen actions keep operational wording/controls.
     if not request.httprequest.path.startswith(BASE+'/kitchen'):
         from .app_copy import app_markup
@@ -164,6 +164,8 @@ class Visit(http.Controller):
         token=d.get('token')
         if token is not None and (not isinstance(token,str) or not 20<=len(token)<=4096 or not re.fullmatch(r'[A-Za-z0-9_:\-\.]+',token)):return reply({'ok':False},400)
         vals={k:d.get(k) is True for k in ('arrival','preorder','ready','friend_join','friend_gift')}
+        for k in ('friend_interest','friend_plan'):
+            if k in d:vals[k]=d[k] is True
         vals.update(token=token or False,last_seen=now)
         if action=='sync':
             if not row:return reply({'ok':False,'paired':False},404)
@@ -189,8 +191,8 @@ class Visit(http.Controller):
             if row.partner_id or row.pairing_hash!=hashed(code) or row.pairing_until<=fields.Datetime.now():raise NotFound()
             if row.token and dev.search_count([('token','=',row.token),('id','!=',row.id),('partner_id','!=',False)],limit=1):raise Forbidden()
             row.write({'partner_id':require_customer().id,'pairing_hash':False,'pairing_until':False,'last_seen':fields.Datetime.now()})
-            return request.redirect(BASE+'/events',code=303)
-        return html_page('Konto verbinden','<p>Du bist als <strong>'+esc(request.env.user.name)+'</strong> angemeldet. Verbinde dieses Gerät für persönliche Anreise-, Vorbestell- und Abholhinweise. Die einzelnen Hinweise sind in der App abschaltbar.</p>'+form(BASE+'/connect','Gerät verbinden','<input type="hidden" name="code" value="'+esc(code)+'">')+link(BASE+'/events','Ohne Verbindung weiter'))
+            return request.redirect(BASE+('/friends' if kw.get('community')=='1' else '/events'),code=303)
+        return html_page('Konto verbinden','<p>Du bist als <strong>'+esc(request.env.user.name)+'</strong> angemeldet. Verbinde dieses Gerät für persönliche Anreise-, Vorbestell- und Abholhinweise. Die einzelnen Hinweise sind in der App abschaltbar.</p>'+form(BASE+'/connect','Gerät verbinden','<input type="hidden" name="code" value="'+esc(code)+'"><input type="hidden" name="community" value="'+('1' if kw.get('community')=='1' else '0')+'">')+link(BASE+'/events','Ohne Verbindung weiter'))
 
     @http.route(BASE+'/availability',type='http',auth='public',methods=['GET'],sitemap=False,save_session=False)
     def availability(self,**kw):

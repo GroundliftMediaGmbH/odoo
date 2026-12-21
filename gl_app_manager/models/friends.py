@@ -30,7 +30,11 @@ def friend_offers(env,e,now):
 
 class FriendSettings(models.Model):
     _inherit='gl.app.settings'
-    friends_enabled=fields.Boolean(default=False,string='Freunde-Funktion aktiv')
+    friends_enabled=fields.Boolean(default=True,string='Freunde-Funktion aktiv')
+    friends_interest_title=fields.Char(default='Deine Crew hat was vor!')
+    friends_interest_body=fields.Char(default='{friend} hat sich {event} gemerkt. Auch Lust?')
+    friends_plan_title=fields.Char(default='Zusammen zu Groundlift!')
+    friends_plan_body=fields.Char(default='{friend} hat ein Ticket für {event} – komm mit!')
     friends_join_title=fields.Char(default='Deine Crew ist da!')
     friends_join_body=fields.Char(default='{friend} ist bei {event} – komm dazu!')
     friends_gift_title=fields.Char(default='Eine Runde für deine Crew?')
@@ -50,12 +54,21 @@ class Device(models.Model):
     _inherit='gl.app.visit.device'
     friend_join=fields.Boolean(default=False)
     friend_gift=fields.Boolean(default=False)
+    friend_interest=fields.Boolean(default=False)
+    friend_plan=fields.Boolean(default=False)
+    auto_contacts=fields.Boolean(default=False)
+    contact_scan_at=fields.Datetime(copy=False)
+    contact_partner_ids=fields.Many2many('res.partner','gl_app_device_contact_rel','device_id','partner_id',copy=False,groups='base.group_system')
+    favorite_event_ids=fields.Many2many('event.event','gl_app_device_favorite_rel','device_id','event_id',copy=False,groups='base.group_system')
 
 class Friendship(models.Model):
     _name='gl.app.friendship'
     _description='Freiwillig bestätigte App-Freundschaft'
     a_id=fields.Many2one('res.partner',required=True,index=True,ondelete='cascade')
     b_id=fields.Many2one('res.partner',required=True,index=True,ondelete='cascade')
+    automatic=fields.Boolean(default=False)
+    contact_confirmed=fields.Boolean(default=False,copy=False)
+    blocked=fields.Boolean(default=False)
     _unique_pair=models.Constraint('UNIQUE(a_id,b_id)','Freundschaft besteht bereits.')
     _ordered_pair=models.Constraint('CHECK(a_id < b_id)','Ungültige Freundschaft.')
 
@@ -65,12 +78,28 @@ class Friendship(models.Model):
 
     def permitted(self,p):
         other=self.other(p)
-        return bool(other and p.gl_friend_share and other.gl_friend_share)
+        if not other or self.blocked:return False
+        if self.automatic:
+            from .contact_discovery import approved_reciprocal
+            return approved_reciprocal(self,p,fields.Datetime.now())
+        return bool(p.gl_friend_share and other.gl_friend_share)
+
+    def signal_allowed(self,recipient,e,kind,now):
+        if not self.permitted(recipient) or not public_event(e,now):return False
+        friend=self.other(recipient)
+        if kind in ('friend_interest','friend_plan'):
+            from .contact_discovery import approved_reciprocal,has_interest
+            if not approved_reciprocal(self,recipient,now) or e.date_begin<=now:return False
+            if kind=='friend_plan':return bool(own_attendance(self.env,friend,e))
+            return has_interest(self.env,friend,e,now) and not own_attendance(self.env,friend,e)
+        if kind=='friend_join':return bool(own_attendance(self.env,friend,e,True))
+        if kind=='friend_gift':return bool(own_attendance(self.env,friend,e) and (own_attendance(self.env,friend,e,True) or now<e.date_begin<=now+timedelta(minutes=max(1,min(180,settings(self.env).friends_gift_minutes or 60)))) and friend_offers(self.env,e,now))
+        return False
 
     @api.model
     def _notification_candidates(self,now,cfg):
         if not cfg.friends_enabled:return
-        links=self.sudo().search([('a_id.gl_friend_share','=',True),('b_id.gl_friend_share','=',True)])
+        links=self.sudo().search([('blocked','=',False)])
         horizon=now+timedelta(minutes=max(1,min(180,cfg.friends_gift_minutes or 60)))
         events=self.env['event.event'].sudo().search([('active','=',True),('kanban_state','!=','cancel'),('website_published','=',True),('website_visibility','=','public'),('date_begin','<=',horizon),('date_end','>',now),('is_multi_slots','=',False)])
         for e in events:
@@ -82,12 +111,28 @@ class Friendship(models.Model):
                     checked=bool(own_attendance(self.env,friend,e,True))
                     if friend_offers(self.env,e,now) and (checked or (now<e.date_begin<=horizon and own_attendance(self.env,friend,e))):
                         yield e,rel,recipient,friend,'friend_gift'
-                    if checked and not self.env['event.registration'].sudo().search_count(ticket_domain(recipient,e),limit=1):
+                    if checked and rel.automatic:
+                        yield e,rel,recipient,friend,'friend_join'
+                    elif checked and not self.env['event.registration'].sudo().search_count(ticket_domain(recipient,e),limit=1):
                         # Don't advertise sold-out events.
                         from .gift_catalog import catalog_pairs
                         websites=self.env['website'].sudo().search([('company_id','=',(e.company_id or self.env.company).id)],limit=1)
                         website=e.website_id or websites
                         if website and catalog_pairs(e,website,now):yield e,rel,recipient,friend,'friend_join'
+
+        # Booked and bookmarked public future events, independently of the
+        # short arrival/gift window. Query only relevant event IDs per friend.
+        from .contact_discovery import approved_reciprocal,contact_devices
+        from .gift_catalog import catalog_pairs
+        for rel in links:
+            for recipient,friend in ((rel.a_id,rel.b_id),(rel.b_id,rel.a_id)):
+                if not rel.permitted(recipient) or not approved_reciprocal(rel,recipient,now):continue
+                booked=self.env['event.registration'].sudo().search(ticket_domain(friend)).filtered(lambda r:self_registration(r,friend)).mapped('event_id')
+                favorites=contact_devices(self.env,friend,now).mapped('favorite_event_ids')
+                for e in (booked|favorites).filtered(lambda e:public_event(e,now) and e.date_begin>now):
+                    kind='friend_plan' if e in booked else 'friend_interest'
+                    if not rel.signal_allowed(recipient,e,kind,now):continue
+                    yield e,rel,recipient,friend,kind
 
 class FriendInvite(models.Model):
     _name='gl.app.friend.invite'
