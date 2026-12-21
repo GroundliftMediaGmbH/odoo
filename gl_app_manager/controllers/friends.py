@@ -36,6 +36,9 @@ class Friends(http.Controller):
         body='<p>Deine Crew findet gegenseitig gespeicherte Kontakte automatisch. Nach einmaliger beidseitiger Kontaktbestätigung können Favoriten, eigene Tickets und Check-ins automatisch geteilt werden. Es wird kein GPS-Standort übertragen. Du kannst den automatischen Abgleich in der App deaktivieren. Manuelle Einladungen bleiben möglich.</p>'
         body+=form(F+'/privacy','Freundesfreigabe ausschalten' if p.gl_friend_share else 'Veranstaltungsbesuche mit bestätigten Freunden teilen','<input type="hidden" name="enabled" value="'+('0' if p.gl_friend_share else '1')+'">')
         if p.gl_friend_share:
+            # Consent and revocation are not controlled by hideable App-Texte entries.
+            explanation='Wenn du dies erlaubst, teilst du deine Merkliste und eigenen Ticketkäufe mit bestätigten Freunden, die ebenfalls zugestimmt haben. Keine Telefonnummer oder Telefonkontakte erforderlich. Du kannst diese Freigabe jederzeit widerrufen.'
+            body+='<article><h2>Merkliste &amp; Ticketpläne</h2>'+form(F+'/favorite-privacy','Merkliste und Ticketpläne nicht mehr teilen' if p.gl_friend_favorites_share else 'Merkliste und Ticketpläne teilen','<p>'+esc(explanation)+'</p><input type="hidden" name="enabled" value="'+('0' if p.gl_friend_favorites_share else '1')+'">')+'</article>'
             body+=form(F+'/invite','Freund aus Kontakten einladen')
             body+=form(F+'/code','Einladung annehmen','<label>Einladungslink oder Code<input name="code" required maxlength="250"></label>')
         from .contact_discovery import discover_html
@@ -45,18 +48,39 @@ class Friends(http.Controller):
         body+='<h2>Meine Freunde</h2>'
         for rel in rows:
             if not rel.permitted(p):continue
-            body+='<article><h2>'+esc(rel.other(p).name)+'</h2>'+form(F+'/remove/'+str(rel.id),'Freundschaft entfernen')+'</article>'
+            status=''
+            if not rel.automatic:
+                from ..models.contact_discovery import manual_relationship,approved_reciprocal
+                status='<p>'+('Merkliste freigegeben' if manual_relationship(rel,p) or approved_reciprocal(rel,p,fields.Datetime.now()) else 'Merkliste: Freigabe auf beiden Konten erforderlich')+'</p>'
+            body+='<article><h2>'+esc(rel.other(p).name)+'</h2>'+status+form(F+'/remove/'+str(rel.id),'Freundschaft entfernen')+'</article>'
         return html_page('Meine Crew',body+link(BASE+'/orders','Meine Vorbestellungen'))
 
     @http.route(F+'/privacy',type='http',auth='user',website=True,methods=['POST'],sitemap=False)
     def privacy(self,enabled='0',**kw):
         p=require_customer().sudo()
         if enabled=='1' and not (cfg() and cfg().friends_enabled):raise Forbidden()
+        request.env.cr.execute('SELECT pg_advisory_xact_lock(%s)',(613728437,))
         p.gl_friend_share=enabled=='1'
         if not p.gl_friend_share:
+            from ..models.contact_discovery import clear_manual_favorites
+            p.gl_friend_favorites_share=False
+            clear_manual_favorites(request.env,p)
             request.env['gl.app.friend.invite'].sudo().search([('partner_id','=',p.id)]).unlink()
             from .contact_discovery import remove_discovery
             remove_discovery(p)
+        return request.redirect(F,code=303)
+
+    @http.route(F+'/favorite-privacy',type='http',auth='user',website=True,methods=['POST'],sitemap=False)
+    def favorite_privacy(self,enabled='0',**kw):
+        from ..models.contact_discovery import clear_manual_favorites,trigger_community
+        p=require_customer().sudo()
+        request.env.cr.execute('SELECT pg_advisory_xact_lock(%s)',(613728437,))
+        p.invalidate_recordset()
+        if enabled not in ('0','1'):raise Forbidden()
+        if enabled=='1' and not (cfg() and cfg().friends_enabled and p.gl_friend_share):raise Forbidden()
+        p.gl_friend_favorites_share=enabled=='1'
+        if not p.gl_friend_favorites_share:clear_manual_favorites(request.env,p)
+        else:trigger_community(request.env)
         return request.redirect(F,code=303)
 
     @http.route(F+'/invite',type='http',auth='user',website=True,methods=['POST'],sitemap=False)

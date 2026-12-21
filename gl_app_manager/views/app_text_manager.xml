@@ -6,7 +6,7 @@
         <meta name="viewport" content="width=device-width,initial-scale=1"/>
         <meta name="robots" content="noindex,nofollow"/>
         <title>App-Texte · Groundlift App Manager</title>
-        <link rel="stylesheet" href="/gl_app_manager/static/src/app_text_manager.css?v=19.0.1.10.7"/>
+        <link rel="stylesheet" href="/gl_app_manager/static/src/app_text_manager.css?v=19.0.1.10.8"/>
       </head>
       <body>
         <header class="topbar">
@@ -44,7 +44,7 @@
             <div id="catalog" class="catalog" aria-label="Alle Texte"></div>
           </section>
         </main>
-        <script src="/gl_app_manager/static/src/app_text_manager.js?v=19.0.1.10.7" defer="defer"></script>
+        <script src="/gl_app_manager/static/src/app_text_manager.js?v=19.0.1.10.8" defer="defer"></script>
       </body>
     </html>
   </template>

@@ -205,7 +205,7 @@
             ['image','Videoplayer · Wiedergabe']
         ]},
         {id:'crew',name:'Übersicht / Kontaktabgleich',group:'Crew & Kontakte',web:true,areas:['App-Seiten · Meine Crew','App-Seiten · Kontaktabgleich'],blocks:[
-            ['heading','Meine Crew'],['action','Veranstaltungsbesuche mit bestätigten Freunden teilen'],['heading','Meine Freunde'],['demo','Lisa · Beispiel'],
+            ['heading','Meine Crew'],['action','Veranstaltungsbesuche mit bestätigten Freunden teilen'],['heading','Merkliste & Ticketpläne'],['action','Merkliste und Ticketpläne teilen'],['heading','Meine Freunde'],['demo','Lisa · Beispiel'],
             ['action','Freund aus Kontakten einladen'],['action','Telefonkontakte abgleichen'],['action','Freundschaft anfragen'],
             ['action','Freundschaft bestätigen & freigeben'],['action','Auffindbarkeit und Kontaktvorschläge löschen'],['action','Freundesfreigabe ausschalten']
         ]},
@@ -228,7 +228,7 @@
             ['title','Meine Crew'],['panel',[['demo','Lisa Muster'],['status','Anfrage gesendet'],['action','Anfrage zurückziehen']]]
         ]},
         {id:'crew-connected',name:'Crew · Freundschaft bestätigt',group:'Crew & Kontakte',web:true,areas:[],blocks:[
-            ['title','Meine Crew'],['subheading','Meine Freunde'],['panel',[['demo','Lisa Muster'],['action','Freundschaft entfernen']]],['action','Freundesfreigabe ausschalten']
+            ['title','Meine Crew'],['heading','Merkliste & Ticketpläne'],['action','Merkliste und Ticketpläne nicht mehr teilen'],['subheading','Meine Freunde'],['panel',[['demo','Lisa Muster'],['action','Freundschaft entfernen']]],['action','Freundesfreigabe ausschalten']
         ]},
         {id:'parking',name:'Anreise & Parken',areas:['App · Parken','App · Anreise / Standort'],blocks:[
             ['heading','Anreise & Parken'],['text','Auf dem Gelände der Alten Brauerei Stegen dürfen Sie bei Abendveranstaltungen auch auf Firmenparkplätzen parken.'],

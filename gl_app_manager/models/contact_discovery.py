@@ -203,6 +203,70 @@ def interest_counts(device,now):
     return dict(counts)
 
 
+
+def manual_share_enabled(p):
+    return bool(p and p.gl_friend_share and p.gl_friend_favorites_share)
+
+
+def manual_relationship(rel,p):
+    return bool(not rel.automatic and not rel.blocked and manual_share_enabled(p) and manual_share_enabled(rel.other(p)))
+
+
+def auto_device_active(device,now):
+    return bool(device and device.auto_contacts and device.contact_scan_at and device.contact_scan_at>=now-timedelta(days=14)
+                and device.last_seen>=now-timedelta(days=14))
+
+
+def share_modes(rel,p,now,device=None):
+    """Manual and automatic permissions are independent; never trust a Phone Hint as proof."""
+    from .preorder import settings
+    c=settings(rel.env)
+    if not c or not c.friends_enabled or not rel.permitted(p):
+        return False,False
+    if device is not None and device.partner_id!=p:
+        return False,False
+    manual=manual_relationship(rel,p)
+    auto=(device is None or auto_device_active(device,now)) and approved_reciprocal(rel,p,now)
+    return manual,auto
+
+
+def shared_favorite_events(rel,p,now,device=None):
+    """Union across authorized paths, but never leak a contact-only share to a manual-only recipient."""
+    manual,auto=share_modes(rel,p,now,device)
+    env=rel.env
+    result=env['event.event'].sudo().browse()
+    other=rel.other(p)
+    if manual:
+        result |= env['gl.app.visit.device'].sudo().search([
+            ('partner_id','=',other.id),('manual_favorite_sync_at','>=',now-timedelta(days=14)),
+            ('last_seen','>=',now-timedelta(days=14))]).mapped('manual_favorite_event_ids')
+    if auto:
+        result |= contact_devices(env,other,now).mapped('favorite_event_ids')
+    return result
+
+
+def combined_interest_counts(device,now):
+    """Distinct confirmed friend count across both approved paths for this authenticated device."""
+    from .friends import public_event
+    from collections import Counter
+    p=device.partner_id
+    if not p:return {}
+    counts=Counter()
+    seen=set()
+    links=device.env['gl.app.friendship'].sudo().search([('blocked','=',False),'|',('a_id','=',p.id),('b_id','=',p.id)])
+    for rel in links:
+        other=rel.other(p)
+        if not other or other.id in seen:continue
+        seen.add(other.id)
+        events=shared_favorite_events(rel,p,now,device)
+        counts.update({e.id for e in events if public_event(e,now) and e.date_begin>now})
+    return dict(counts)
+
+
+def clear_manual_favorites(env,p):
+    env['gl.app.visit.device'].sudo().search([('partner_id','=',p.id)]).write({
+        'manual_favorite_event_ids':[(5,0,0)],'manual_favorite_sync_at':False})
+
 def trigger_community(env):
     # Queue after transaction commit; no FCM HTTP calls in the app request.
     cron=env.ref('gl_app_manager.cron_community_delivery',raise_if_not_found=False)

@@ -81,7 +81,7 @@ class AppPurchase(http.Controller):
         flows = get_flows(request.session, t)
         # Bound session storage; no legacy session-wide marker is consulted.
         flows = dict(sorted(flows.items(), key=lambda item: item[1]['until'])[-15:])
-        flows[token] = {'event': event_id, 'website': request.website.id, 'buyer':request.env.user.partner_id.id,'native':bool(re.search(r'GroundliftCheckout/1\.0\.(?:17|18|19|20|21|22|23|24|25|26|27)\b',request.httprequest.headers.get('User-Agent',''))),'until': t + FLOW_TTL}
+        flows[token] = {'event': event_id, 'website': request.website.id, 'buyer':request.env.user.partner_id.id,'native':bool(re.search(r'GroundliftCheckout/1\.0\.(?:17|18|19|20|21|22|23|24|25|26|27|28)\b',request.httprequest.headers.get('User-Agent',''))),'until': t + FLOW_TTL}
         request.session[FLOW_KEY] = flows
         # Tab-specific sessionStorage, not a cookie or global session flag.
         # If storage is unavailable, the explicit URL still identifies the registration;

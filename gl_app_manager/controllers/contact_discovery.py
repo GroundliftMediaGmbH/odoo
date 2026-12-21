@@ -169,7 +169,7 @@ class ContactDiscovery(http.Controller):
 # Automatic contact discovery with Google Phone Number Hint. A hint is
 # a self-asserted association, never independent proof of number ownership.
 from .moments import hashed, HEX
-from ..models.contact_discovery import active_profile, verified_profile, reconcile_contacts, reciprocal, account_phone_keys, interest_counts, trigger_community
+from ..models.contact_discovery import active_profile, verified_profile, reconcile_contacts, reciprocal, account_phone_keys, interest_counts, trigger_community, manual_share_enabled, combined_interest_counts
 from ..models.friends import public_event
 
 AUTO=F+'/automatic'
@@ -180,7 +180,7 @@ def automatic_html(p):
     row=active_profile(request.env,p)
     body='<h2>Automatischer Kontaktabgleich</h2>'
     if not row:
-        return body+'<p>Wähle deine Telefonnummer einmal mit der Android-Telefonnummernauswahl. Gegenseitig gespeicherte Kontakte werden automatisch gefunden. Erst wenn beide den Kontakt bestätigen, werden Favoriten, Tickets und Check-ins geteilt.</p>'+link(AUTO+'/hint','Telefonnummer auswählen')
+        return body+'<p>Wähle deine Telefonnummer einmal mit der Android-Telefonnummernauswahl. Gegenseitig gespeicherte Kontakte werden automatisch gefunden. Erst wenn beide den Kontakt bestätigen, werden Favoriten, Tickets und Check-ins geteilt. Falls Google keine Nummer anbieten kann, nutze eine manuelle Freundschaft und die Freigabe „Merkliste und Ticketpläne teilen“.</p>'+link(AUTO+'/hint','Telefonnummer auswählen')
     body+='<p>Deine Telefonnummer wurde deinem Kundenkonto zugeordnet. '+('Die Nummer stimmt auch mit deinem Odoo-Kundenkonto überein. ' if row.hint_account_match else '')+'Eine Telefonnummernauswahl allein bestätigt nicht deren Besitz.</p>'
     body+=form(AUTO+'/remove','Telefonnummer und automatische Verbindungen löschen')
     now=fields.Datetime.now()
@@ -239,7 +239,7 @@ class AutomaticCommunity(http.Controller):
         try:
             d=json.loads(req.get_data());secret=d['secret'];action=d['action']
         except (ValueError,TypeError,KeyError):return reply({'ok':False},400)
-        if not isinstance(secret,str) or not HEX.fullmatch(secret) or action not in ('status','clear','hint','scan','favorites'):return reply({'ok':False},400)
+        if not isinstance(secret,str) or not HEX.fullmatch(secret) or action not in ('status','clear','hint','scan','favorites','manual_status','manual_favorites'):return reply({'ok':False},400)
         now=fields.Datetime.now()
         request.env.cr.execute('SELECT pg_try_advisory_xact_lock(%s)',(613728437,))
         if not request.env.cr.fetchone()[0]:return reply({'ok':False},429)
@@ -249,6 +249,23 @@ class AutomaticCommunity(http.Controller):
         request.env.cr.execute('SELECT id FROM gl_app_visit_device WHERE id=%s FOR UPDATE',(row.id,))
         row.invalidate_recordset()
         p=row.partner_id
+        # This path authenticates a paired Odoo account, not a SIM number.
+        # Keep its data separate so Android contact permission/scan expiry cannot erase it.
+        if action in ('manual_status','manual_favorites'):
+            c=cfg()
+            manual=bool(c and c.friends_enabled and manual_share_enabled(p))
+            if action=='manual_favorites' and manual:
+                ids=d.get('events')
+                if not isinstance(ids,list) or len(ids)>500 or any(type(i) is not int or not 0<i<2147483648 for i in ids):
+                    return reply({'ok':False},400)
+                events=request.env['event.event'].sudo().browse(list(set(ids))).exists().filtered(lambda e:public_event(e,now) and e.date_begin>now)
+                changed=set(row.manual_favorite_event_ids.ids)!=set(events.ids)
+                row.write({'manual_favorite_event_ids':[(6,0,events.ids)],'manual_favorite_sync_at':now,'last_seen':now})
+                if changed:trigger_community(request.env)
+            if not manual and row.manual_favorite_sync_at:
+                row.write({'manual_favorite_event_ids':[(5,0,0)],'manual_favorite_sync_at':False})
+            return reply({'ok':True,'manual_enabled':manual,'manual_fresh':bool(row.manual_favorite_sync_at and row.manual_favorite_sync_at>=now-timedelta(days=1)),
+                          'favorite_counts':combined_interest_counts(row,now) if c and c.friends_enabled else {}})
         registered=bool(active_profile(request.env,p))
         verified=bool(verified_profile(request.env,p))
         if action=='clear' or not enabled():

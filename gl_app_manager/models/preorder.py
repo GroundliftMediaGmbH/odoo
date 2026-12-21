@@ -199,7 +199,7 @@ class VisitDelivery(models.Model):
             return
         # At most 100 sends per run; retry explicitly rejected community pushes only. Never retry ambiguous sends.
         remaining=100
-        def send(event,partner_ids,key,flag,title,body,data,ttl,require_auto=False,validate=None):
+        def send(event,partner_ids,key,flag,title,body,data,ttl,require_auto=False,validate=None,validate_device=None):
             nonlocal remaining
             if not partner_ids or remaining<=0:return
             devices=dev.search([('partner_id','in',partner_ids),('last_seen','>=',now-timedelta(days=90)),(flag,'=',True),('token','!=',False)])
@@ -214,6 +214,7 @@ class VisitDelivery(models.Model):
                 d.invalidate_recordset()
                 if not d[flag] or d.partner_id.id not in partner_ids or not d.token or require_auto and not d.auto_contacts:continue
                 if validate and not validate():continue
+                if validate_device and not validate_device(d):continue
                 row=ledger.search([('event_id','=',event.id),('device_id','=',d.id),('key','=',key)],limit=1)
                 if row:
                     row.invalidate_recordset()
@@ -245,7 +246,7 @@ class VisitDelivery(models.Model):
                 if kind=='friend_gift':
                     from .friends import own_attendance
                     if own_attendance(self.env,friend,e,True):body=cfg.friends_gift_arrival_body
-                send(e,[recipient.id],f'{kind}-{rel.id}-{recipient.id}',kind,format_msg(title),format_msg(body),{'category':kind,'relation_id':str(rel.id),'event_id':str(e.id)},min(3600,max(0,(e.date_end-now).total_seconds())),require_auto=rel.automatic or kind in ('friend_interest','friend_plan'),validate=lambda:rel.exists() and rel.signal_allowed(recipient,e,kind,fields.Datetime.now()))
+                send(e,[recipient.id],f'{kind}-{rel.id}-{recipient.id}',kind,format_msg(title),format_msg(body),{'category':kind,'relation_id':str(rel.id),'event_id':str(e.id)},min(3600,max(0,(e.date_end-now).total_seconds())),require_auto=rel.automatic and kind not in ('friend_interest','friend_plan'),validate=lambda:rel.exists() and rel.signal_allowed(recipient,e,kind,fields.Datetime.now()),validate_device=lambda d:rel.signal_allowed(recipient,e,kind,fields.Datetime.now(),device=d))
             return
         regs=self.env['event.registration'].sudo()
         events=self.env['event.event'].sudo().search([('active','=',True),('kanban_state','!=','cancel'),('is_multi_slots','=',False),('date_begin','>',now),('date_begin','<=',now+timedelta(hours=3)),('date_end','>',now)])
@@ -284,4 +285,5 @@ class VisitDelivery(models.Model):
         self.env['gl.app.contact.match']._purge_expired()
         self.env['gl.app.contact.verification']._purge_expired()
         self.env['gl.app.contact.confirmation']._purge_expired()
+        self.env['gl.app.visit.device'].sudo().search([('manual_favorite_sync_at','<',now-timedelta(days=14))],limit=10000).write({'manual_favorite_event_ids':[(5,0,0)],'manual_favorite_sync_at':False})
         self.env['gl.app.visit.device'].sudo().search([('contact_scan_at','<',now-timedelta(days=14))],limit=10000).write({'auto_contacts':False,'contact_partner_ids':[(5,0,0)],'favorite_event_ids':[(5,0,0)],'contact_scan_at':False})

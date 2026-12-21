@@ -49,6 +49,7 @@ class FriendSettings(models.Model):
 class Partner(models.Model):
     _inherit='res.partner'
     gl_friend_share=fields.Boolean(default=False,copy=False,groups='base.group_system')
+    gl_friend_favorites_share=fields.Boolean(default=False,copy=False,groups='base.group_system',string='Merkliste und Ticketpläne mit bestätigten Freunden teilen')
 
 class Device(models.Model):
     _inherit='gl.app.visit.device'
@@ -66,6 +67,15 @@ class Device(models.Model):
     def _compute_has_push_token(self):
         for row in self:
             row.has_push_token=bool(row.token)
+
+    manual_favorite_event_ids=fields.Many2many('event.event','gl_app_device_manual_favorite_rel','device_id','event_id',copy=False,groups='base.group_system',string='Merkliste (Einladungen)')
+    manual_favorite_sync_at=fields.Datetime(copy=False,readonly=True,string='Merkliste (Einladungen) synchronisiert')
+    manual_favorites_enabled=fields.Boolean(compute='_compute_manual_favorites_enabled',string='Freigabe per Einladung')
+
+    @api.depends('partner_id.gl_friend_share','partner_id.gl_friend_favorites_share')
+    def _compute_manual_favorites_enabled(self):
+        for row in self:
+            row.manual_favorites_enabled=bool(row.partner_id.gl_friend_share and row.partner_id.gl_friend_favorites_share)
 
     favorite_event_ids=fields.Many2many('event.event','gl_app_device_favorite_rel','device_id','event_id',copy=False,groups='base.group_system')
 
@@ -92,14 +102,14 @@ class Friendship(models.Model):
             return approved_reciprocal(self,p,fields.Datetime.now())
         return bool(p.gl_friend_share and other.gl_friend_share)
 
-    def signal_allowed(self,recipient,e,kind,now):
+    def signal_allowed(self,recipient,e,kind,now,device=None):
         if not self.permitted(recipient) or not public_event(e,now):return False
         friend=self.other(recipient)
         if kind in ('friend_interest','friend_plan'):
-            from .contact_discovery import approved_reciprocal,has_interest
-            if not approved_reciprocal(self,recipient,now) or e.date_begin<=now:return False
+            from .contact_discovery import share_modes,shared_favorite_events
+            if not any(share_modes(self,recipient,now,device)) or e.date_begin<=now:return False
             if kind=='friend_plan':return bool(own_attendance(self.env,friend,e))
-            return has_interest(self.env,friend,e,now)
+            return e in shared_favorite_events(self,recipient,now,device)
         if kind=='friend_join':return bool(own_attendance(self.env,friend,e,True))
         if kind=='friend_gift':return bool(own_attendance(self.env,friend,e) and (own_attendance(self.env,friend,e,True) or now<e.date_begin<=now+timedelta(minutes=max(1,min(180,settings(self.env).friends_gift_minutes or 60)))) and friend_offers(self.env,e,now))
         return False
@@ -109,11 +119,10 @@ class Friendship(models.Model):
         if not cfg.friends_enabled:return
         links=self.sudo().search([('blocked','=',False)])
         # Bookmarks are independent of ticket sales, and get processed first.
-        from .contact_discovery import approved_reciprocal,contact_devices
+        from .contact_discovery import share_modes,shared_favorite_events
         for rel in links:
             for recipient,friend in ((rel.a_id,rel.b_id),(rel.b_id,rel.a_id)):
-                if not rel.permitted(recipient) or not approved_reciprocal(rel,recipient,now):continue
-                for e in contact_devices(self.env,friend,now).mapped('favorite_event_ids'):
+                for e in shared_favorite_events(rel,recipient,now):
                     if rel.signal_allowed(recipient,e,'friend_interest',now):
                         yield e,rel,recipient,friend,'friend_interest'
         horizon=now+timedelta(minutes=max(1,min(180,cfg.friends_gift_minutes or 60)))
@@ -138,11 +147,9 @@ class Friendship(models.Model):
 
         # Booked and bookmarked public future events, independently of the
         # short arrival/gift window. Query only relevant event IDs per friend.
-        from .contact_discovery import approved_reciprocal,contact_devices
-        from .gift_catalog import catalog_pairs
         for rel in links:
             for recipient,friend in ((rel.a_id,rel.b_id),(rel.b_id,rel.a_id)):
-                if not rel.permitted(recipient) or not approved_reciprocal(rel,recipient,now):continue
+                if not any(share_modes(rel,recipient,now)):continue
                 booked=self.env['event.registration'].sudo().search(ticket_domain(friend)).filtered(lambda r:self_registration(r,friend)).mapped('event_id')
                 for e in booked.filtered(lambda e:public_event(e,now) and e.date_begin>now):
                     kind='friend_plan'
