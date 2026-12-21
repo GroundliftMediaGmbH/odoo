@@ -180,3 +180,32 @@ def reconcile_contacts(device,hashes,now):
             suggestion.write({'a_approved':False,'b_approved':False,'expires_at':now+timedelta(days=14)})
         elif not suggestion:
             confirmations.create({'a_id':a,'b_id':b,'expires_at':now+timedelta(days=14)})
+
+
+def interest_counts(device,now):
+    """Authenticated device's count of distinct confirmed friends per future event."""
+    from .friends import public_event
+    from collections import Counter
+    p=device.partner_id
+    if not p or not device.auto_contacts or not device.contact_scan_at or device.contact_scan_at<now-timedelta(days=14):
+        return {}
+    counts=Counter()
+    links=device.env['gl.app.friendship'].sudo().search([('blocked','=',False),'|',('a_id','=',p.id),('b_id','=',p.id)])
+    seen=set()
+    for rel in links:
+        other=rel.other(p)
+        if not other or other.id in seen or not rel.permitted(p) or not approved_reciprocal(rel,p,now):
+            continue
+        seen.add(other.id)
+        favorites=contact_devices(device.env,other,now).mapped('favorite_event_ids')
+        ids={e.id for e in favorites if public_event(e,now) and e.date_begin>now}
+        counts.update(ids)
+    return dict(counts)
+
+
+def trigger_community(env):
+    # Queue after transaction commit; no FCM HTTP calls in the app request.
+    cron=env.ref('gl_app_manager.cron_community_delivery',raise_if_not_found=False)
+    if cron:
+        cron=cron.sudo()
+        if cron.active:cron._trigger()

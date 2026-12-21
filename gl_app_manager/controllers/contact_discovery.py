@@ -169,7 +169,7 @@ class ContactDiscovery(http.Controller):
 # Automatic contact discovery with Google Phone Number Hint. A hint is
 # a self-asserted association, never independent proof of number ownership.
 from .moments import hashed, HEX
-from ..models.contact_discovery import active_profile, verified_profile, reconcile_contacts, reciprocal, account_phone_keys
+from ..models.contact_discovery import active_profile, verified_profile, reconcile_contacts, reciprocal, account_phone_keys, interest_counts, trigger_community
 from ..models.friends import public_event
 
 AUTO=F+'/automatic'
@@ -229,6 +229,7 @@ class AutomaticCommunity(http.Controller):
                 rel.write({'contact_confirmed':True,**({'automatic':True} if not (a.gl_friend_share and b.gl_friend_share) else {})})
             else:relations.create({'a_id':a.id,'b_id':b.id,'automatic':True,'contact_confirmed':True})
             candidate.unlink()
+            trigger_community(request.env)
         return request.redirect(F,code=303)
 
     @http.route(AUTO_API,type='http',auth='public',methods=['POST'],csrf=False,sitemap=False,save_session=False)
@@ -272,19 +273,29 @@ class AutomaticCommunity(http.Controller):
             row.write({'auto_contacts':False,'contact_partner_ids':[(5,0,0)],'favorite_event_ids':[(5,0,0)],'contact_scan_at':False})
             return reply({'ok':True,'registered':False,'verified':False,'enabled':True})
         if action=='status':
+            row.last_seen=now
             candidates=request.env['gl.app.contact.confirmation'].sudo().search([('rejected','=',False),('expires_at','>',now),'|','&',('a_id','=',p.id),('a_approved','=',False),'&',('b_id','=',p.id),('b_approved','=',False)],limit=100)
             pending=sum(1 for c in candidates if reciprocal(request.env,p,c.b_id if c.a_id==p else c.a_id,now))
-            return reply({'ok':True,'registered':True,'verified':verified,'enabled':True,'pending':pending})
+            scan_due=not row.auto_contacts or not row.contact_scan_at or row.contact_scan_at<=now-timedelta(minutes=5)
+            return reply({'ok':True,'registered':True,'verified':verified,'enabled':True,'pending':pending,
+                          'active':bool(row.auto_contacts),'scan_due':scan_due,
+                          'favorite_counts':interest_counts(row,now) if d.get('counts') is True else {}})
         # Old app 1.0.25 only reads verified; no hint is reported as verified.
         event_ids=d.get('events')
         if not isinstance(event_ids,list) or len(event_ids)>500 or any(type(i) is not int or not 0<i<2147483648 for i in event_ids):return reply({'ok':False},400)
         events=request.env['event.event'].sudo().browse(list(set(event_ids))).exists().filtered(lambda e:public_event(e,now) and e.date_begin>now)
+        before=set(row.favorite_event_ids.ids)
+        was_active=row.auto_contacts
         if action=='scan':
             hashes=valid_hashes(d.get('hashes'))
             if hashes is None:return reply({'ok':False},400)
-            if row.contact_scan_at and row.contact_scan_at>now-timedelta(minutes=5):return reply({'ok':False},429)
-            row.auto_contacts=True
-            reconcile_contacts(row,hashes,now)
+            scan_deferred=bool(row.auto_contacts and row.contact_scan_at and row.contact_scan_at>now-timedelta(minutes=5))
+            if not scan_deferred:
+                row.auto_contacts=True
+                reconcile_contacts(row,hashes,now)
         elif not row.auto_contacts:return reply({'ok':False},403)
-        row.favorite_event_ids=[(6,0,events.ids)]
-        return reply({'ok':True,'registered':True,'verified':verified,'enabled':True})
+        row.write({'favorite_event_ids':[(6,0,events.ids)],'last_favorite_sync_at':now,'last_seen':now})
+        if before!=set(events.ids) or not was_active:
+            trigger_community(request.env)
+        return reply({'ok':True,'registered':True,'verified':verified,'enabled':True,'active':True,
+                      'scan_due':False,'favorite_counts':interest_counts(row,now) if d.get('counts') is True else {}})

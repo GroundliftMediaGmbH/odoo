@@ -251,14 +251,14 @@
         ]},
         {id:'other',name:'Weitere Dialoge und Meldungen',areas:[],blocks:[]}
     ];
-    const values={price:'9,90 €',price_label:'9,90 €',minutes:'5',hours:'1',seconds:'12',quantity:'4',bar:'Sudhausbar',friend:'Lisa',caption:'Beispiel'};
+    const values={count:'2',price:'9,90 €',price_label:'9,90 €',minutes:'5',hours:'1',seconds:'12',quantity:'4',bar:'Sudhausbar',friend:'Lisa',caption:'Beispiel'};
     const state={rows:[],bySource:new Map(),byKey:new Map(),byId:new Map(),current:null,page:'tickets',saving:false};
     const pageFor=id=>pages.find(p=>p.id===id)||pages[0];
     const dirty=r=>r.replacement!==r.base_replacement||r.visible!==r.base_visible;
     const displayed=r=>r.replacement||r.source;
     const sample=(s,examples={})=>s.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g,(m,k)=>examples[k]||values[k]||m);
     const tileKeys=b=>b[0]==='panel'?b[1].flatMap(tileKeys):b[0]==='group'?[b[1],...b[2].flatMap(tileKeys)]:b[0]==='tile'&&b[4]?[b[4]]:[];
-    const textOf=block=>block[0]==='panel'?block[1].flatMap(textOf):block[0]==='group'?block[2].flatMap(textOf):block[0]==='event'?['Infos & Tickets']:block[0]==='eventdetail'?['Infos & Tickets']:['demo','image','number','sample'].includes(block[0])?[]:block[0]==='field'||block[0]==='qr'?[block[1]]:block[0]==='tile'?block.slice(1,3):['heading','chips'].includes(block[0])?block.slice(1):[block[1]];
+    const textOf=block=>block[0]==='panel'?block[1].flatMap(textOf):block[0]==='group'?block[2].flatMap(textOf):block[0]==='event'?['Infos & Tickets','Zur Merkliste hinzufügen','Interessierte Freunde: {count}']:block[0]==='eventdetail'?['Infos & Tickets']:['demo','image','number','sample'].includes(block[0])?[]:block[0]==='field'||block[0]==='qr'?[block[1]]:block[0]==='tile'?block.slice(1,3):['heading','chips'].includes(block[0])?block.slice(1):[block[1]];
     const explicit=new Set([...labels,'Live','Einstellungen','Aktualisieren',...pages.flatMap(p=>p.blocks.flatMap(textOf))]);
     function pageMatches(row,p){
         if(row.kind==='tile')return p.blocks.flatMap(tileKeys).includes(row.key);
@@ -305,7 +305,15 @@
     }
     function append(parent,node){if(node)parent.append(node);}
     function eventCard(detail=false){
-        const c=el('div','phone-card');c.append(el('div','demo-image','Veranstaltungsbild'),el('div','demo-label','SA · 17. JANUAR · 20:00'),el('div','demo-title','Konzert im Groundlift'));
+        const c=el('div','phone-card'),pic=el('div','demo-image','Veranstaltungsbild');
+        if(!detail){
+            const corner=el('div','preview-event-corner');
+            const badge=element('Interessierte Freunde: {count}','preview-friend-badge',{symbol:'🔔 2',symbolOnly:true});
+            append(corner,badge);
+            append(corner,element('Zur Merkliste hinzufügen','preview-heart',{symbol:'♡',symbolOnly:true}));
+            pic.append(corner);
+        }
+        c.append(pic,el('div','demo-label','SA · 17. JANUAR · 20:00'),el('div','demo-title','Konzert im Groundlift'));
         if(!detail)append(c,element('Infos & Tickets','action primary-app'));
         return c;
     }

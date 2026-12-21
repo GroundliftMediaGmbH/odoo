@@ -59,6 +59,14 @@ class Device(models.Model):
     auto_contacts=fields.Boolean(default=False)
     contact_scan_at=fields.Datetime(copy=False)
     contact_partner_ids=fields.Many2many('res.partner','gl_app_device_contact_rel','device_id','partner_id',copy=False,groups='base.group_system')
+    last_favorite_sync_at=fields.Datetime(copy=False,readonly=True,string='Merkliste synchronisiert')
+    has_push_token=fields.Boolean(compute='_compute_has_push_token',string='Push-Token vorhanden')
+
+    @api.depends('token')
+    def _compute_has_push_token(self):
+        for row in self:
+            row.has_push_token=bool(row.token)
+
     favorite_event_ids=fields.Many2many('event.event','gl_app_device_favorite_rel','device_id','event_id',copy=False,groups='base.group_system')
 
 class Friendship(models.Model):
@@ -91,7 +99,7 @@ class Friendship(models.Model):
             from .contact_discovery import approved_reciprocal,has_interest
             if not approved_reciprocal(self,recipient,now) or e.date_begin<=now:return False
             if kind=='friend_plan':return bool(own_attendance(self.env,friend,e))
-            return has_interest(self.env,friend,e,now) and not own_attendance(self.env,friend,e)
+            return has_interest(self.env,friend,e,now)
         if kind=='friend_join':return bool(own_attendance(self.env,friend,e,True))
         if kind=='friend_gift':return bool(own_attendance(self.env,friend,e) and (own_attendance(self.env,friend,e,True) or now<e.date_begin<=now+timedelta(minutes=max(1,min(180,settings(self.env).friends_gift_minutes or 60)))) and friend_offers(self.env,e,now))
         return False
@@ -100,6 +108,14 @@ class Friendship(models.Model):
     def _notification_candidates(self,now,cfg):
         if not cfg.friends_enabled:return
         links=self.sudo().search([('blocked','=',False)])
+        # Bookmarks are independent of ticket sales, and get processed first.
+        from .contact_discovery import approved_reciprocal,contact_devices
+        for rel in links:
+            for recipient,friend in ((rel.a_id,rel.b_id),(rel.b_id,rel.a_id)):
+                if not rel.permitted(recipient) or not approved_reciprocal(rel,recipient,now):continue
+                for e in contact_devices(self.env,friend,now).mapped('favorite_event_ids'):
+                    if rel.signal_allowed(recipient,e,'friend_interest',now):
+                        yield e,rel,recipient,friend,'friend_interest'
         horizon=now+timedelta(minutes=max(1,min(180,cfg.friends_gift_minutes or 60)))
         events=self.env['event.event'].sudo().search([('active','=',True),('kanban_state','!=','cancel'),('website_published','=',True),('website_visibility','=','public'),('date_begin','<=',horizon),('date_end','>',now),('is_multi_slots','=',False)])
         for e in events:
@@ -128,9 +144,8 @@ class Friendship(models.Model):
             for recipient,friend in ((rel.a_id,rel.b_id),(rel.b_id,rel.a_id)):
                 if not rel.permitted(recipient) or not approved_reciprocal(rel,recipient,now):continue
                 booked=self.env['event.registration'].sudo().search(ticket_domain(friend)).filtered(lambda r:self_registration(r,friend)).mapped('event_id')
-                favorites=contact_devices(self.env,friend,now).mapped('favorite_event_ids')
-                for e in (booked|favorites).filtered(lambda e:public_event(e,now) and e.date_begin>now):
-                    kind='friend_plan' if e in booked else 'friend_interest'
+                for e in booked.filtered(lambda e:public_event(e,now) and e.date_begin>now):
+                    kind='friend_plan'
                     if not rel.signal_allowed(recipient,e,kind,now):continue
                     yield e,rel,recipient,friend,kind
 

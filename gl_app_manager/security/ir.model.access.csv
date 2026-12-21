@@ -33,3 +33,4 @@ access_gl_app_text_admin,gl.app.text admin,model_gl_app_text,base.group_system,1
 access_gl_app_text_manager,gl.app.text manager,model_gl_app_text,group_app_manager,1,1,0,0
 access_gl_contact_verification_admin,gl.app.contact.verification admin,model_gl_app_contact_verification,base.group_system,1,0,0,0
 access_gl_contact_confirmation_admin,gl.app.contact.confirmation admin,model_gl_app_contact_confirmation,base.group_system,1,0,0,0
+access_visit_device_admin,gl.app.visit.device admin,model_gl_app_visit_device,base.group_system,1,0,0,0

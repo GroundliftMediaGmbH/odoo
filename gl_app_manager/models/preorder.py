@@ -1,9 +1,12 @@
 import json
+import logging
 from datetime import timedelta
 import requests
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 from .preorder_bars import bar_menus, order_bar_name, ready_text
+
+_logger=logging.getLogger(__name__)
 
 
 def settings(env):
@@ -151,6 +154,7 @@ class Order(models.Model):
 class VisitDevice(models.Model):
     _name='gl.app.visit.device'
     _description='App-Gerät für persönliche Event- und Abholhinweise'
+    _rec_name='partner_id'
     secret_hash=fields.Char(required=True,index=True,copy=False)
     token=fields.Char(copy=False,index=True)
     partner_id=fields.Many2one('res.partner',ondelete='cascade',index=True,copy=False)
@@ -170,28 +174,39 @@ class VisitDelivery(models.Model):
     device_id=fields.Many2one('gl.app.visit.device',required=True,ondelete='cascade',index=True)
     key=fields.Char(required=True,index=True)
     state=fields.Selection([('sending','Versand unklar'),('sent','An FCM übergeben'),('error','Fehler')],default='sending',required=True)
+    attempts=fields.Integer(default=1,readonly=True,string='Versandversuche')
+    error_detail=fields.Char(readonly=True,string='Versanddiagnose')
     _unique_key=models.Constraint('UNIQUE(device_id,event_id,key)','Nachricht bereits angelegt.')
 
     @api.model
-    def _send_visit(self):
+    def _send_visit(self,community_only=False):
         cfg=settings(self.env); now=fields.Datetime.now()
         dev=self.env['gl.app.visit.device'].sudo(); ledger=self.sudo()
         if not cfg or not cfg.push:return
-        if not (cfg.friends_enabled or cfg.arrival_push_enabled or cfg.preorder_enabled and (cfg.preorder_push_enabled or cfg.preorder_ready_push)):return
+        if community_only:
+            if not cfg.friends_enabled:return
+        elif not (cfg.arrival_push_enabled or cfg.preorder_enabled and (cfg.preorder_push_enabled or cfg.preorder_ready_push)):return
         params=self.env['ir.config_parameter'].sudo(); project=params.get_param('gl_app.firebase_project'); raw=params.get_param('gl_app.firebase_service_account')
-        if not project or not raw:return
+        if not project or not raw:
+            _logger.warning('Groundlift personal push: Firebase project or service account missing')
+            return
         try:
             from google.oauth2 import service_account
             from google.auth.transport.requests import Request
             creds=service_account.Credentials.from_service_account_info(json.loads(raw),scopes=['https://www.googleapis.com/auth/firebase.messaging']);creds.refresh(Request())
-        except Exception:return
-        # At most 100 sends per run; each event/device/key is unique. Never retry ambiguous sends.
+        except Exception:
+            _logger.warning('Groundlift personal push: Firebase authentication failed (configuration / google-auth)')
+            return
+        # At most 100 sends per run; retry explicitly rejected community pushes only. Never retry ambiguous sends.
         remaining=100
         def send(event,partner_ids,key,flag,title,body,data,ttl,require_auto=False,validate=None):
             nonlocal remaining
             if not partner_ids or remaining<=0:return
             devices=dev.search([('partner_id','in',partner_ids),('last_seen','>=',now-timedelta(days=90)),(flag,'=',True),('token','!=',False)])
-            already=ledger.search([('event_id','=',event.id),('key','=',key),('device_id','in',devices.ids)]).mapped('device_id')
+            history=ledger.search([('event_id','=',event.id),('key','=',key),('device_id','in',devices.ids)])
+            def retryable(r):
+                return community_only and r.state=='error' and r.attempts<3 and r.write_date and r.write_date<=now-timedelta(minutes=2)
+            already=history.filtered(lambda r:not retryable(r)).mapped('device_id')
             for d in devices-already:
                 if remaining<=0:return
                 self.env.cr.execute('SELECT id FROM gl_app_visit_device WHERE id=%s FOR UPDATE SKIP LOCKED',(d.id,))
@@ -199,16 +214,39 @@ class VisitDelivery(models.Model):
                 d.invalidate_recordset()
                 if not d[flag] or d.partner_id.id not in partner_ids or not d.token or require_auto and not d.auto_contacts:continue
                 if validate and not validate():continue
-                if ledger.search_count([('event_id','=',event.id),('device_id','=',d.id),('key','=',key)],limit=1):continue
-                row=ledger.create({'event_id':event.id,'device_id':d.id,'key':key}); remaining-=1
+                row=ledger.search([('event_id','=',event.id),('device_id','=',d.id),('key','=',key)],limit=1)
+                if row:
+                    row.invalidate_recordset()
+                    if not retryable(row):continue
+                    row.write({'state':'sending','attempts':row.attempts+1,'error_detail':False})
+                else:
+                    row=ledger.create({'event_id':event.id,'device_id':d.id,'key':key})
+                remaining-=1
                 token=d.token
                 self.env.flush_all();self.env.cr.commit()
                 try:
                     resp=requests.post(f'https://fcm.googleapis.com/v1/projects/{project}/messages:send',headers={'Authorization':'Bearer '+creds.token},json={'message':{'token':token,'notification':{'title':title,'body':body},'data':data,'android':{'priority':'HIGH','ttl':f'{max(0,int(ttl))}s'}}},timeout=10)
-                    row.state='sent' if resp.ok else 'error'
+                    row.write({'state':'sent' if resp.ok else 'error',
+                               'error_detail':False if resp.ok else 'FCM HTTP %s' % resp.status_code})
                     if resp.status_code==404 and 'UNREGISTERED' in resp.text and d.exists() and d.token==token:d.token=False
-                except requests.RequestException:pass
+                except requests.RequestException:row.error_detail='Netzwerkfehler – Zustellung unklar'
                 self.env.flush_all();self.env.cr.commit()
+        if community_only:
+            for e,rel,recipient,friend,kind in self.env['gl.app.friendship'].sudo()._notification_candidates(now,cfg):
+                if remaining<=0:break
+                # Check permissions again after each FCM transaction commit.
+                if not rel.exists():continue
+                rel.invalidate_recordset();recipient.invalidate_recordset();friend.invalidate_recordset()
+                if not rel.signal_allowed(recipient,e,kind,fields.Datetime.now()):continue
+                def format_msg(s):return (s or '').replace('{friend}',friend.name or '').replace('{event}',e.name or '')
+                title={'friend_join':cfg.friends_join_title,'friend_interest':cfg.friends_interest_title,'friend_plan':cfg.friends_plan_title,'friend_gift':cfg.friends_gift_title}[kind]
+                # Do not evaluate ticket lookups for bookmark notifications.
+                body={'friend_join':cfg.friends_join_body,'friend_interest':cfg.friends_interest_body,'friend_plan':cfg.friends_plan_body,'friend_gift':cfg.friends_gift_body}[kind]
+                if kind=='friend_gift':
+                    from .friends import own_attendance
+                    if own_attendance(self.env,friend,e,True):body=cfg.friends_gift_arrival_body
+                send(e,[recipient.id],f'{kind}-{rel.id}-{recipient.id}',kind,format_msg(title),format_msg(body),{'category':kind,'relation_id':str(rel.id),'event_id':str(e.id)},min(3600,max(0,(e.date_end-now).total_seconds())),require_auto=rel.automatic or kind in ('friend_interest','friend_plan'),validate=lambda:rel.exists() and rel.signal_allowed(recipient,e,kind,fields.Datetime.now()))
+            return
         regs=self.env['event.registration'].sudo()
         events=self.env['event.event'].sudo().search([('active','=',True),('kanban_state','!=','cancel'),('is_multi_slots','=',False),('date_begin','>',now),('date_begin','<=',now+timedelta(hours=3)),('date_end','>',now)])
         for event in events:
@@ -236,18 +274,6 @@ class VisitDelivery(models.Model):
                 if not o._gl_preorder_preparable(now):continue
                 e=o.gl_preorder_event_id;bar=order_bar_name(o)
                 send(e,[o.partner_id.id],f'credit-ready-{o.id}','ready',ready_text(cfg.preorder_ready_title,e.name,o.gl_preorder_number,bar),ready_text(cfg.preorder_ready_body,e.name,o.gl_preorder_number,bar,True),{'category':'credit_ready','pickup_id':str(o.id)},max(0,(e.date_end-now).total_seconds()))
-        if cfg.friends_enabled and remaining>0:
-            for e,rel,recipient,friend,kind in self.env['gl.app.friendship'].sudo()._notification_candidates(now,cfg):
-                if remaining<=0:break
-                # Check permissions again after each FCM transaction commit.
-                if not rel.exists():continue
-                rel.invalidate_recordset();recipient.invalidate_recordset();friend.invalidate_recordset()
-                if not rel.signal_allowed(recipient,e,kind,fields.Datetime.now()):continue
-                def format_msg(s):return (s or '').replace('{friend}',friend.name or '').replace('{event}',e.name or '')
-                title={'friend_join':cfg.friends_join_title,'friend_interest':cfg.friends_interest_title,'friend_plan':cfg.friends_plan_title,'friend_gift':cfg.friends_gift_title}[kind]
-                from .friends import own_attendance
-                body={'friend_join':cfg.friends_join_body,'friend_interest':cfg.friends_interest_body,'friend_plan':cfg.friends_plan_body,'friend_gift':cfg.friends_gift_arrival_body if own_attendance(self.env,friend,e,True) else cfg.friends_gift_body}[kind]
-                send(e,[recipient.id],f'{kind}-{rel.id}-{recipient.id}',kind,format_msg(title),format_msg(body),{'category':kind,'relation_id':str(rel.id),'event_id':str(e.id)},min(3600,max(0,(e.date_end-now).total_seconds())),require_auto=rel.automatic or kind in ('friend_interest','friend_plan'),validate=lambda:rel.exists() and rel.signal_allowed(recipient,e,kind,fields.Datetime.now()))
 
     @api.model
     def _purge_visit(self):

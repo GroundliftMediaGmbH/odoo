@@ -2127,5 +2127,7 @@ LIEBLINGSLOCATION</field>
     <record id="app_text_81a62675f86f121c17f7fe54" model="gl.app.text"><field name="key">81a62675f86f121c17f7fe54</field><field name="area">App-Seiten · Automatischer Kontaktabgleich</field><field name="source">Keine Telefonnummer ausgewählt. Du kannst es erneut versuchen oder Freunde manuell einladen.</field></record>
     <record id="app_text_eb23fcd424007b09d3fcc590" model="gl.app.text"><field name="key">eb23fcd424007b09d3fcc590</field><field name="area">App-Seiten · Automatischer Kontaktabgleich</field><field name="source">Aktiviere zuerst den Kontaktabgleich in den Einstellungen.</field></record>
     <record id="app_text_dff3b45445078bae4c28a698" model="gl.app.text"><field name="key">dff3b45445078bae4c28a698</field><field name="area">App-Seiten · Automatischer Kontaktabgleich</field><field name="source">Die Telefonnummer konnte nicht zugeordnet werden. Prüfe dein Kundenkonto oder lösche die alte Zuordnung in Meine Crew.</field></record>
+    <record id="app_text_9ac641b00db9a4eb8f97909a" model="gl.app.text"><field name="key">9ac641b00db9a4eb8f97909a</field><field name="area">App · Events / Community</field><field name="source">Interessierte Freunde: {count}</field></record>
+    <record id="app_text_1d7793d85761ba76e702ddf9" model="gl.app.text"><field name="key">1d7793d85761ba76e702ddf9</field><field name="area">App · Events / Community</field><field name="source">Version 1.0.27</field></record>
   </data>
 </odoo>
