@@ -5,6 +5,14 @@ from odoo.http import request
 from ..models.manager import ACTIONS
 
 class GroundliftAPI(http.Controller):
+    @http.route('/groundlift/app/v1/screenshot-policy',type='http',auth='public',methods=['GET'],sitemap=False,save_session=False)
+    def screenshot_policy(self, **kw):
+        cfg=request.env['gl.app.settings'].sudo().search([],order='id',limit=1)
+        return request.make_json_response({
+            'schema':1,'screenshots_locked':bool(cfg.screenshots_locked) if cfg else True,
+        },headers=[('Cache-Control','no-store')])
+
+
     @http.route('/groundlift/app/v1/catalog',type='http',auth='public',methods=['GET'],sitemap=False)
     def catalog(self, **kw):
         now=fields.Datetime.now()

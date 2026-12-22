@@ -189,6 +189,7 @@ class Settings(models.Model):
     name=fields.Char(default='App-Konfiguration',required=True)
     events=fields.Boolean(default=True); cinema=fields.Boolean(default=True); live=fields.Boolean(default=True); vouchers=fields.Boolean(default=True)
     analytics=fields.Boolean(default=False,string='Freiwillige Statistik aktivieren')
+    screenshots_locked=fields.Boolean(default=True,string='Screenshots sperren',help='Sperrt Bildschirmaufnahmen in der gesamten Android-App. Deaktivieren nur zum Testen: Auch Tickets und Abholnummern können dann aufgenommen werden.')
     push=fields.Boolean(default=False,string='Push-Versand aktivieren')
     live_push_auto=fields.Boolean(default=True,string='Livestream-Start automatisch ankündigen')
     live_push_title=fields.Char(default='Groundlift ist live - schau rein',string='Livestream: Push-Titel')

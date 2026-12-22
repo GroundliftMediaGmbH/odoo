@@ -35,6 +35,15 @@
         {id:'events',name:'Events · Übersicht',areas:[],blocks:[
             ['heading','EVENTS &','TICKETS'],['search','Veranstaltung suchen'],['chips','Alle','Merkliste','Meine Events'],['group','tile.events.card',[['event']]],['group','tile.events.travel',[['demo','Anreise · Beispiel'],['action','Ich bin unterwegs'],['action','Anfahrt']]]
         ]},
+        {id:'event-interested-friends',name:'Events · Interessierte Freunde',areas:[],blocks:[
+            ['title','Interessierte Freunde'],['demo','Konzert im Groundlift'],['panel',[['demo','Lisa Muster'],['demo','Max Muster']]],['action','Schließen']
+        ]},
+        {id:'event-interested-friends-empty',name:'Events · Interessierte Freunde (leer)',areas:[],blocks:[
+            ['title','Interessierte Freunde'],['demo','Konzert im Groundlift'],['text','Momentan hat kein bestätigter Freund diese Veranstaltung auf der Merkliste.'],['action','Schließen']
+        ]},
+        {id:'event-interested-friends-error',name:'Events · Interessierte Freunde (Fehler)',areas:[],blocks:[
+            ['title','Interessierte Freunde'],['demo','Konzert im Groundlift'],['text','Freundesliste konnte nicht geladen werden. Bitte erneut versuchen.'],['action','Schließen']
+        ]},
         {id:'event',name:'Events · Detail',areas:[],blocks:[
             ['eventdetail'],['action','Zum Ticketshop'],['action','Anfahrt'],['action','Getränke/Snacks vorbestellen'],
             ['action','Im Kalender merken'],['action','Veranstaltung teilen'],['action','Zur Merkliste hinzufügen']

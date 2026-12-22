@@ -245,22 +245,39 @@ def shared_favorite_events(rel,p,now,device=None):
     return result
 
 
-def combined_interest_counts(device,now):
-    """Distinct confirmed friend count across both approved paths for this authenticated device."""
-    from .friends import public_event
-    from collections import Counter
+def shared_interest_by_friend(device,now):
+    """Single authorization path for badge totals and on-demand names."""
     p=device.partner_id
-    if not p:return {}
-    counts=Counter()
+    if not p:return
     seen=set()
     links=device.env['gl.app.friendship'].sudo().search([('blocked','=',False),'|',('a_id','=',p.id),('b_id','=',p.id)])
     for rel in links:
         other=rel.other(p)
-        if not other or other.id in seen:continue
+        if not other or other.id==p.id or other.id in seen:continue
         seen.add(other.id)
-        events=shared_favorite_events(rel,p,now,device)
+        yield other,shared_favorite_events(rel,p,now,device)
+
+
+def combined_interest_counts(device,now):
+    """Distinct confirmed friend count across both approved paths for this authenticated device."""
+    from .friends import public_event
+    from collections import Counter
+    counts=Counter()
+    for other,events in shared_interest_by_friend(device,now):
         counts.update({e.id for e in events if public_event(e,now) and e.date_begin>now})
     return dict(counts)
+
+
+def interested_friend_names(device,event,now):
+    """Return display names only, for the selected public future event and consenting friends."""
+    from .friends import public_event
+    if not event or not public_event(event,now) or event.date_begin<=now:
+        return []
+    names=[]
+    for other,events in shared_interest_by_friend(device,now):
+        if any(e.id==event.id for e in events):
+            names.append(other.name or '')
+    return sorted(names,key=str.casefold)
 
 
 def clear_manual_favorites(env,p):

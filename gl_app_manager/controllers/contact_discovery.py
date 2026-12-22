@@ -169,7 +169,7 @@ class ContactDiscovery(http.Controller):
 # Automatic contact discovery with Google Phone Number Hint. A hint is
 # a self-asserted association, never independent proof of number ownership.
 from .moments import hashed, HEX
-from ..models.contact_discovery import active_profile, verified_profile, reconcile_contacts, reciprocal, account_phone_keys, interest_counts, trigger_community, manual_share_enabled, combined_interest_counts
+from ..models.contact_discovery import active_profile, verified_profile, reconcile_contacts, reciprocal, account_phone_keys, interest_counts, trigger_community, manual_share_enabled, combined_interest_counts, interested_friend_names
 from ..models.friends import public_event
 
 AUTO=F+'/automatic'
@@ -239,7 +239,7 @@ class AutomaticCommunity(http.Controller):
         try:
             d=json.loads(req.get_data());secret=d['secret'];action=d['action']
         except (ValueError,TypeError,KeyError):return reply({'ok':False},400)
-        if not isinstance(secret,str) or not HEX.fullmatch(secret) or action not in ('status','clear','hint','scan','favorites','manual_status','manual_favorites'):return reply({'ok':False},400)
+        if not isinstance(secret,str) or not HEX.fullmatch(secret) or action not in ('status','clear','hint','scan','favorites','manual_status','manual_favorites','interest_people'):return reply({'ok':False},400)
         now=fields.Datetime.now()
         request.env.cr.execute('SELECT pg_try_advisory_xact_lock(%s)',(613728437,))
         if not request.env.cr.fetchone()[0]:return reply({'ok':False},429)
@@ -249,6 +249,14 @@ class AutomaticCommunity(http.Controller):
         request.env.cr.execute('SELECT id FROM gl_app_visit_device WHERE id=%s FOR UPDATE',(row.id,))
         row.invalidate_recordset()
         p=row.partner_id
+        # On-demand names use the very same permissions as the numeric badge.
+        # Works equally for a confirmed manual friendship without a phone profile.
+        if action=='interest_people':
+            event_id=d.get('event_id')
+            if type(event_id) is not int or not 0<event_id<2147483648:
+                return reply({'ok':False},400)
+            event=request.env['event.event'].sudo().browse(event_id).exists()
+            return reply({'ok':True,'names':interested_friend_names(row,event,now)})
         # This path authenticates a paired Odoo account, not a SIM number.
         # Keep its data separate so Android contact permission/scan expiry cannot erase it.
         if action in ('manual_status','manual_favorites'):

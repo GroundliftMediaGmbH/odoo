@@ -2137,5 +2137,11 @@ LIEBLINGSLOCATION</field>
     <record id="app_text_3ae1eba5e24cd3c8bb4a01cd" model="gl.app.text"><field name="key">3ae1eba5e24cd3c8bb4a01cd</field><field name="area">App-Seiten · Meine Crew</field><field name="source">Version 1.0.28</field></record>
     <record id="app_text_b77f9fbfe71ee59207a9ee88" model="gl.app.text"><field name="key">b77f9fbfe71ee59207a9ee88</field><field name="area">App-Seiten · Meine Crew</field><field name="source">Merkliste freigegeben</field></record>
     <record id="app_text_53e4288ee298b4cba6acff15" model="gl.app.text"><field name="key">53e4288ee298b4cba6acff15</field><field name="area">App-Seiten · Meine Crew</field><field name="source">Merkliste: Freigabe auf beiden Konten erforderlich</field></record>
+    <record id="app_text_5f507065c82ce67ede2079ba" model="gl.app.text"><field name="key">5f507065c82ce67ede2079ba</field><field name="area">App · Events / Community</field><field name="source">Interessierte Freunde</field></record>
+    <record id="app_text_46068e551319a836291faef2" model="gl.app.text"><field name="key">46068e551319a836291faef2</field><field name="area">App · Events / Community</field><field name="source">Freundesliste konnte nicht geladen werden. Bitte erneut versuchen.</field></record>
+    <record id="app_text_fbd67316d4dc8795b7ac3c5c" model="gl.app.text"><field name="key">fbd67316d4dc8795b7ac3c5c</field><field name="area">App · Events / Community</field><field name="source">Momentan hat kein bestätigter Freund diese Veranstaltung auf der Merkliste.</field></record>
+    <record id="app_text_b808f6e97075772fe36de2ee" model="gl.app.text"><field name="key">b808f6e97075772fe36de2ee</field><field name="area">App · Events / Community</field><field name="source">Schließen</field></record>
+    <record id="app_text_03934d138291b90e6a4823c2" model="gl.app.text"><field name="key">03934d138291b90e6a4823c2</field><field name="area">App · Events / Community</field><field name="source">Version 1.0.29</field></record>
+    <record id="app_text_593e215f5ab08912203f1dfc" model="gl.app.text"><field name="key">593e215f5ab08912203f1dfc</field><field name="area">App · Android</field><field name="source">Version 1.0.30</field></record>
   </data>
 </odoo>
