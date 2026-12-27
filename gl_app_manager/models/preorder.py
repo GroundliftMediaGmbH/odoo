@@ -159,6 +159,7 @@ class VisitDevice(models.Model):
     token=fields.Char(copy=False,index=True)
     partner_id=fields.Many2one('res.partner',ondelete='cascade',index=True,copy=False)
     pairing_hash=fields.Char(index=True,copy=False)
+    pairing_proof_hash=fields.Char(copy=False,groups='base.group_system')
     pairing_until=fields.Datetime(copy=False)
     last_seen=fields.Datetime(required=True,index=True)
     arrival=fields.Boolean(default=False)

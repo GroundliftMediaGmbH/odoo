@@ -33,7 +33,7 @@
             ['group','tile.home.highlight',[['heading','NÄCHSTE','HIGHLIGHTS'],['event']]]
         ]},
         {id:'events',name:'Events · Übersicht',areas:[],blocks:[
-            ['heading','EVENTS &','TICKETS'],['search','Veranstaltung suchen'],['chips','Alle','Merkliste','Meine Events'],['group','tile.events.card',[['event']]],['group','tile.events.travel',[['demo','Anreise · Beispiel'],['action','Ich bin unterwegs'],['action','Anfahrt']]]
+            ['heading','EVENTS &','TICKETS'],['search','Veranstaltung suchen'],['chips','Alle','Merkliste','Meine Events'],['group','tile.events.card',[['event']]],['group','tile.events.travel',[['demo','Anreise · Beispiel'],['text','Teile Deinen ungefähren Standort für die Anreise – nur solange die App geöffnet ist.'],['action','Ich bin unterwegs'],['action','Anfahrt']]]
         ]},
         {id:'event-interested-friends',name:'Events · Interessierte Freunde',areas:[],blocks:[
             ['title','Interessierte Freunde'],['demo','Konzert im Groundlift'],['panel',[['demo','Lisa Muster'],['demo','Max Muster']]],['action','Schließen']
@@ -266,16 +266,13 @@
             ['heading','Meine Crew'],['switch','Freunde automatisch finden'],['text','Entdecke, welche Freunde bei Groundlift dabei sind.'],['action','Meine Crew verwalten']
         ]},
         {id:'settings-privacy',name:'Einstellungen · Datenschutz & Freigaben',areas:[],blocks:[
-            ['heading','Datenschutz & Freigaben'],['switch','App verbessern helfen'],['switch','Woher kommst du ungefähr?'],['action','Handy-Berechtigungen ändern'],['action','Datenschutz']
+            ['heading','Datenschutz & Freigaben'],['switch','App verbessern helfen'],['switch','Woher kommst du ungefähr?'],['title','Standort bei der Anreise'],['text','Wenn Du „Ich bin unterwegs“ antippst, wird nur Dein ungefährer Standort (3–4 km) geteilt, solange die App geöffnet ist. Keine Namen oder Tickets. Du kannst jederzeit stoppen. Die Meldung verschwindet spätestens 10 Minuten nach der letzten Aktualisierung.'],['action','Handy-Berechtigungen ändern'],['action','Datenschutz']
         ]},
         {id:'settings-info',name:'Einstellungen · Kontakt & Infos',areas:[],blocks:[
-            ['heading','Kontakt & Infos'],['tile','Kontakt','','⌖','tile.settings.contact'],['action','Impressum'],['text','Version 1.0.31']
+            ['heading','Kontakt & Infos'],['tile','Kontakt','','⌖','tile.settings.contact'],['action','Impressum'],['text','Version 1.0.32']
         ]},
         {id:'consent',name:'Erster Start · Kontakte',areas:['App · Freigaben'],blocks:[
-            ['heading','Gemeinsam mehr erleben'],['text','Finde deine Freunde bei Groundlift! Wir senden nur Codes aus Telefonnummern, keine Namen oder Telefonnummern selbst. Erst wenn ihr beide zustimmt, teilt ihr eure Pläne.'],['action','Nicht jetzt'],['action','Weiter']
-        ]},
-        {id:'consent-location',name:'Erster Start · Standort',areas:[],blocks:[
-            ['heading','Gut ankommen'],['text','Stau unterwegs? Wir möchten wissen, wenn viele von euch später kommen. Deinen ungefähren Standort teilst du nur, wenn du „Ich bin unterwegs“ antippst.'],['action','Nicht jetzt'],['action','Weiter']
+            ['heading','Gemeinsam mehr erleben'],['text','Finde Deine Freunde bei Groundlift. Vertrauen ist uns wichtig: Die Kontaktdaten selbst bleiben auf Deinem Smartphone. Zum Abgleich senden wir nur Codes aus den Telefonnummern. Nur wenn ihr beide zustimmt, teilt ihr eure Eventpläne.'],['action','Nicht jetzt'],['action','Weiter']
         ]},
         {id:'consent-account',name:'Erster Start · Kundenkonto',areas:[],blocks:[
             ['heading','Schon mal bei Groundlift?'],['text','Melde dich an und hab deine Tickets und Highlights immer dabei – ganz ohne Ausdrucke.'],['action','Später'],['action','Anmelden']

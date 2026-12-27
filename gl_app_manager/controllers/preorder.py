@@ -18,6 +18,12 @@ from ..models.preorder_bars import bar_menus, menu_for_bar, order_bar_name, next
 BASE='/groundlift/app/visit'
 API='/groundlift/app/v1/visit/device'
 
+def valid_pairing_proof(expected,proof):
+    # Legacy pending codes require the old explicit POST. Automatic pending
+    # codes require the independent verifier, with constant-time comparison.
+    if not expected:return proof is None
+    return isinstance(proof,str) and bool(HEX.fullmatch(proof)) and secrets.compare_digest(expected,hashed(proof))
+
 def esc(s): return escape(str(s or ''),quote=True)
 def cfg(): return settings(request.env)
 def require_customer():
@@ -41,7 +47,7 @@ def own_order(oid):
 
 def html_page(title,body,refresh=False,embedded=False):
     seconds=15 if refresh is True else int(refresh)
-    markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=19.0.1.11.1">'+('<meta http-equiv="refresh" content="'+str(seconds)+'">' if seconds else '')+'</head><body><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>'
+    markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=19.0.1.11.2">'+('<meta http-equiv="refresh" content="'+str(seconds)+'">' if seconds else '')+'</head><body><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>'
     # Staff kitchen actions keep operational wording/controls.
     if not request.httprequest.path.startswith(BASE+'/kitchen'):
         from .app_copy import app_markup
@@ -177,25 +183,56 @@ class Visit(http.Controller):
         if not row and dev.search_count([('create_date','>=',now-timedelta(minutes=1))],limit=100)>=100:return reply({'ok':False},429)
         if row and row.partner_id:return reply({'ok':True,'paired':True})
         code=secrets.token_hex(32)
-        vals.update(secret_hash=hashed(secret),partner_id=False,pairing_hash=hashed(code),pairing_until=now+timedelta(minutes=10))
+        proof=secrets.token_hex(32) if d.get('auto_connect') is True else None
+        vals.update(secret_hash=hashed(secret),partner_id=False,pairing_hash=hashed(code),pairing_proof_hash=hashed(proof) if proof else False,pairing_until=now+timedelta(minutes=10))
         if row:row.write(vals)
         else:dev.create(vals)
-        return reply({'ok':True,'paired':False,'code':code})
+        return reply({'ok':True,'paired':False,'code':code,**({'proof':proof} if proof else {})})
+
+    def _pending_device(self,code):
+        if not isinstance(code,str) or not HEX.fullmatch(code):raise NotFound()
+        dev=request.env['gl.app.visit.device'].sudo()
+        row=dev.search([('pairing_hash','=',hashed(code)),('pairing_until','>',fields.Datetime.now()),('partner_id','=',False)],limit=1)
+        if not row:raise NotFound()
+        return dev,row
+
+    def _bind_device(self,dev,row,code,proof=None):
+        # Serialize with device sync and pairing-code rotation; only a POST
+        # from the signed-in customer may change ownership.
+        request.env.cr.execute('SELECT pg_advisory_xact_lock(%s)',(613728437,))
+        request.env.cr.execute('SELECT id FROM gl_app_visit_device WHERE id=%s FOR UPDATE',(row.id,))
+        if not request.env.cr.fetchone():raise NotFound()
+        row.invalidate_recordset()
+        now=fields.Datetime.now()
+        if not row.exists() or row.partner_id or row.pairing_hash!=hashed(code) or not row.pairing_until or row.pairing_until<=now:raise NotFound()
+        if not valid_pairing_proof(row.pairing_proof_hash,proof):raise Forbidden()
+        if row.token and dev.search_count([('token','=',row.token),('id','!=',row.id),('partner_id','!=',False)],limit=1):raise Forbidden()
+        row.write({'partner_id':require_customer().id,'pairing_hash':False,'pairing_proof_hash':False,'pairing_until':False,'last_seen':now,
+                   'friend_interest_since':now if row.friend_interest and row.token else False,
+                   'friend_plan_since':now if row.friend_plan and row.token else False})
+
+    @http.route(BASE+'/connect-app/<string:code>',type='http',auth='user',website=True,methods=['GET','POST'],csrf=True,sitemap=False)
+    def connect_app(self,code,proof='',**kw):
+        dev,row=self._pending_device(code)
+        # A browser link alone never pairs a device, even for an authenticated
+        # user. The separate one-use proof lives only in the initiating native app.
+        if not row.pairing_proof_hash:raise NotFound()
+        if request.httprequest.method=='POST':
+            self._bind_device(dev,row,code,proof=proof)
+            return request.redirect(BASE+'/onboarding-complete',code=303)
+        # The WebView reads only the CSRF token from this dedicated page.
+        # Nothing auto-submits in a normal browser; no proof is present in HTML.
+        markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Groundlift</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=19.0.1.11.2"></head><body><main><p>Anmeldung wird abgeschlossen …</p><input type="hidden" id="gl-app-connect-csrf" value="'+esc(request.csrf_token())+'"></main></body></html>'
+        return request.make_response(markup,headers=NO_STORE+[('Content-Type','text/html; charset=utf-8'),('X-Frame-Options','DENY'),('Referrer-Policy','no-referrer'),('Content-Security-Policy',"default-src 'none'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")])
 
     @http.route(BASE+'/connect',type='http',auth='user',website=True,methods=['GET','POST'],sitemap=False)
     def connect(self,code='',**kw):
-        if not isinstance(code,str) or not HEX.fullmatch(code):raise NotFound()
-        dev=request.env['gl.app.visit.device'].sudo(); row=dev.search([('pairing_hash','=',hashed(code)),('pairing_until','>',fields.Datetime.now()),('partner_id','=',False)],limit=1)
-        if not row:raise NotFound()
+        # Keep the explicit confirmation for old APKs only. They have no
+        # separate proof and must never be permitted to pair from a GET.
+        dev,row=self._pending_device(code)
+        if row.pairing_proof_hash:raise NotFound()
         if request.httprequest.method=='POST':
-            request.env.cr.execute('SELECT pg_advisory_xact_lock(%s)',(613728437,))
-            request.env.cr.execute('SELECT id FROM gl_app_visit_device WHERE id=%s FOR UPDATE',(row.id,));row.invalidate_recordset()
-            if row.partner_id or row.pairing_hash!=hashed(code) or row.pairing_until<=fields.Datetime.now():raise NotFound()
-            if row.token and dev.search_count([('token','=',row.token),('id','!=',row.id),('partner_id','!=',False)],limit=1):raise Forbidden()
-            now=fields.Datetime.now()
-            row.write({'partner_id':require_customer().id,'pairing_hash':False,'pairing_until':False,'last_seen':now,
-                       'friend_interest_since':now if row.friend_interest and row.token else False,
-                       'friend_plan_since':now if row.friend_plan and row.token else False})
+            self._bind_device(dev,row,code)
             return request.redirect(BASE+('/onboarding-complete' if kw.get('onboarding')=='1' else '/friends' if kw.get('community')=='1' else '/events'),code=303)
         if kw.get('onboarding')=='1':
             return html_page('Kundenkonto','<p>Du bist als <strong>'+esc(request.env.user.name)+'</strong> angemeldet.</p>'+form(BASE+'/connect','Weiter zu Groundlift','<input type="hidden" name="code" value="'+esc(code)+'"><input type="hidden" name="onboarding" value="1">')+link(BASE+'/onboarding-complete','Ohne Verbindung weiter'))
