@@ -64,7 +64,7 @@
             ['heading','MEINE','TICKETS'],['tile','Meine Tickets','','▱','tile.tickets.my'],['tile','Meine Vorbestellungen','Getränke & Snacks','☕','tile.tickets.orders'],
             ['tile','Geht auf mich!','Drinks & Snacks verschenken','♧','tile.tickets.gifts'],['tile','Merkliste','Gemerkte Veranstaltungen','♡','tile.tickets.favorites'],
             ['tile','Gutscheine','Gutscheine & Eintrittskarten verschenken','♢','tile.tickets.vouchers'],['tile','Meine Crew','Freunde verbinden','♧','tile.tickets.crew'],
-            ['tile','Persönliche Veranstaltungshinweise','Anreise, Vorbestellungen & Abholung','◉','tile.tickets.personal']
+            ['tile','Tipps zu deinen Events','Anreise, Vorbestellungen & Abholung','◉','tile.tickets.personal']
         ]},
         {id:'my-events',name:'Meine Events · Gebuchte Veranstaltungen',group:'Meine Tickets',web:true,areas:[],blocks:[
             ['title','Meine Events'],['panel',[['demo','Konzert im Groundlift'],['sample','17. Januar 2027 · 20:00 Uhr'],['action','Meine Tickets'],['action','Anfahrt'],['action','Getränke/Snacks vorbestellen']]],['action','Meine Vorbestellungen']
@@ -214,49 +214,71 @@
             ['image','Videoplayer · Wiedergabe']
         ]},
         {id:'crew',name:'Übersicht / Kontaktabgleich',group:'Crew & Kontakte',web:true,areas:['App-Seiten · Meine Crew','App-Seiten · Kontaktabgleich'],blocks:[
-            ['heading','Meine Crew'],['action','Veranstaltungsbesuche mit bestätigten Freunden teilen'],['heading','Merkliste & Ticketpläne'],['action','Merkliste und Ticketpläne teilen'],['heading','Meine Freunde'],['demo','Lisa · Beispiel'],
-            ['action','Freund aus Kontakten einladen'],['action','Telefonkontakte abgleichen'],['action','Freundschaft anfragen'],
-            ['action','Freundschaft bestätigen & freigeben'],['action','Auffindbarkeit und Kontaktvorschläge löschen'],['action','Freundesfreigabe ausschalten']
+            ['heading','Meine Crew'],['heading','Meine Freunde'],['panel',[['demo','Lisa · Beispiel'],['text','Verbunden'],['text','Weitere Optionen']]],
+            ['heading','Freunde automatisch finden'],['heading','Gefundene Kontakte'],['action','Kontakte aktualisieren'],
+            ['heading','Freunde einladen'],['action','Freunde einladen'],['text','Einladung annehmen'],['text','Freigaben'],['text','Mehr zu deinen Kontakten']
         ]},
         {id:'crew-auto-verify',name:'Community · Nummer auswählen',group:'Crew & Kontakte',web:true,areas:['App-Seiten · Automatischer Kontaktabgleich'],blocks:[
-            ['title','Automatischer Kontaktabgleich'],['text','Deine Telefonnummer'],['demo','+49 170 1234567'],['action','Telefonnummer auswählen']
+            ['title','Freunde automatisch finden'],['text','Deine Telefonnummer'],['demo','+49 170 1234567'],['action','Telefonnummer auswählen']
         ]},
         {id:'crew-auto-matches',name:'Community · Gefundene Kontakte',group:'Crew & Kontakte',web:true,areas:['App-Seiten · Automatischer Kontaktabgleich'],blocks:[
-            ['title','Gefundene Kontakte'],['panel',[['demo','Lisa Muster'],['action','Kontakt bestätigen & freigeben'],['action','Ablehnen']]],['text','Wartet auf Bestätigung deines Kontakts.'],['action','Kontakte aktualisieren']
+            ['title','Gefundene Kontakte'],['panel',[['demo','Lisa Muster'],['action','Freundschaft bestätigen'],['action','Ablehnen']]],['text','Wartet auf Antwort.'],['action','Kontakte aktualisieren']
         ]},
         {id:'crew-auto-active',name:'Community · Automatisch verbunden',group:'Crew & Kontakte',web:true,areas:['App-Seiten · Automatischer Kontaktabgleich'],blocks:[
-            ['title','Automatischer Kontaktabgleich'],['heading','Meine Freunde'],['demo','Lisa Muster'],['action','Freundschaft entfernen'],['action','Telefonnummer und automatische Verbindungen löschen']
+            ['title','Freunde automatisch finden'],['heading','Meine Freunde'],['demo','Lisa Muster'],['action','Freundschaft entfernen'],['action','Telefonnummer und gefundene Freundschaften löschen']
         ]},
         {id:'crew-disabled',name:'Crew · Funktion deaktiviert',group:'Crew & Kontakte',web:true,areas:[],blocks:[
-            ['title','Freunde'],['text','Diese Funktion ist momentan nicht aktiviert.'],['action','Freundesfreigabe ausschalten']
+            ['title','Freunde'],['text','Diese Funktion ist momentan nicht aktiviert.'],['action','Besuche nicht mehr teilen']
         ]},
         {id:'crew-request',name:'Crew · Freundschaftsanfrage',group:'Crew & Kontakte',web:true,areas:[],blocks:[
-            ['title','Meine Crew'],['panel',[['demo','Lisa Muster'],['text','Möchte sich mit dir verbinden.'],['action','Freundschaft bestätigen & freigeben'],['action','Ablehnen']]]
+            ['title','Meine Crew'],['panel',[['demo','Lisa Muster'],['text','Möchte sich mit dir verbinden.'],['action','Freundschaft bestätigen'],['action','Ablehnen']]]
         ]},
         {id:'crew-pending',name:'Crew · Anfrage gesendet',group:'Crew & Kontakte',web:true,areas:[],blocks:[
             ['title','Meine Crew'],['panel',[['demo','Lisa Muster'],['status','Anfrage gesendet'],['action','Anfrage zurückziehen']]]
         ]},
         {id:'crew-connected',name:'Crew · Freundschaft bestätigt',group:'Crew & Kontakte',web:true,areas:[],blocks:[
-            ['title','Meine Crew'],['heading','Merkliste & Ticketpläne'],['action','Merkliste und Ticketpläne nicht mehr teilen'],['subheading','Meine Freunde'],['panel',[['demo','Lisa Muster'],['action','Freundschaft entfernen']]],['action','Freundesfreigabe ausschalten']
+            ['title','Meine Crew'],['heading','Merkliste & Tickets'],['action','Merkliste und Tickets nicht mehr teilen'],['subheading','Meine Freunde'],['panel',[['demo','Lisa Muster'],['action','Freundschaft entfernen']]],['action','Besuche nicht mehr teilen']
         ]},
         {id:'parking',name:'Anreise & Parken',areas:['App · Parken','App · Anreise / Standort'],blocks:[
             ['heading','Anreise & Parken'],['text','Auf dem Gelände der Alten Brauerei Stegen dürfen Sie bei Abendveranstaltungen auch auf Firmenparkplätzen parken.'],
             ['action','Google Maps öffnen'],['heading','Alternative Parkmöglichkeiten'],['action','5 Minuten Fußweg'],
             ['action','3 Minuten Fußweg'],['action','10 Minuten Fußweg'],['action','Abbrechen']
         ]},
-        {id:'settings',name:'Einstellungen & Hinweise',areas:['App · Persönliche Hinweise'],blocks:[
-            ['heading','Einstellungen'],['heading','DEINE','BENACHRICHTIGUNGEN'],['switch','Veranstaltungen'],['switch','Kino'],['switch','Livestreams & TV'],['switch','Aktionen'],
-            ['heading','Persönliche Veranstaltungshinweise'],['switch','Navigation zu Groundlift (3 Std. vorher)'],['switch','Getränk vorbestellen (2 Std. vorher)'],
-            ['switch','Abholbereit (Bestellungen)'],['switch','Freunde sind bei einem Event'],['switch','Freunden einen Drink spendieren'],['switch','Freunde merken sich Events'],['switch','Freunde haben ein Ticket'],['switch','Automatischer Kontaktabgleich'],['text','Freunde finden und Favoriten, Tickets und Check-ins teilen'],
-            ['action','Meine Crew verwalten'],['action','Telefonkontakte abgleichen'],['action','Geräteverbindung aufheben'],
-            ['switch','Anonyme Nutzungsstatistik'],['switch','Freiwillige Einzugsgebietsstatistik'],['action','Standortberechtigung'],
-            ['action','Datenschutz'],['action','Impressum'],['tile','Kontakt','','⌖','tile.settings.contact']
+        {id:'settings',name:'Einstellungen · Übersicht',areas:['App · Einstellungen'],blocks:[
+            ['heading','Einstellungen'],
+            ['panel',[['title','Kundenkonto'],['text','Tickets, Bestellungen und persönliche Hinweise']]],
+            ['panel',[['title','Benachrichtigungen'],['text','Entscheide, welche News du bekommst']]],
+            ['panel',[['title','Meine Crew'],['text','Freunde finden und verbunden bleiben']]],
+            ['panel',[['title','Datenschutz & Freigaben'],['text','Standort und freiwillige Hilfe']]],
+            ['panel',[['title','Kontakt & Infos'],['text','Wir sind für dich da']]]
         ]},
-        {id:'consent',name:'Erster Start · Freigaben',areas:['App · Freigaben','App · Groundlift Moment'],blocks:[
-            ['heading','Deine freiwilligen Freigaben'],['text','Du kannst Groundlift auch ohne diese Freigaben nutzen und sie jederzeit in den Einstellungen ändern.'],
-            ['switch','Nutzungsstatistik'],['text','Hilf uns, die App zu optimieren'],['switch','IP-Einzugsgebiete'],
-            ['text','Hilf uns, neue Einzugsgebiete zu erschließen.'],['switch','Standort für die Anreise'],
-            ['text','Wir warten auf euch, wenn einige von euch im Stau stehen'],['action','Ohne Freigaben'],['action','Auswahl speichern'],['action','Alle erlauben']
+        {id:'settings-account',name:'Einstellungen · Kundenkonto',areas:[],blocks:[
+            ['heading','Kundenkonto'],['text','Noch nicht angemeldet'],['action','Kundenkonto verbinden'],
+            ['text','Du bist verbunden'],['action','Dieses Handy vom Konto trennen']
+        ]},
+        {id:'settings-push',name:'Einstellungen · Benachrichtigungen',areas:['App · Persönliche Hinweise'],blocks:[
+            ['heading','Benachrichtigungen'],['switch','Veranstaltungen'],['switch','Kino'],['switch','Livestreams & TV'],['switch','Aktionen'],
+            ['heading','Tipps zu deinen Events'],['switch','Navigation zu Groundlift (3 Std. vorher)'],['switch','Getränk vorbestellen (2 Std. vorher)'],
+            ['switch','Abholbereit (Bestellungen)'],['switch','Freunde sind bei einem Event'],['switch','Freunden einen Drink spendieren'],['switch','Freunde merken sich Events'],['switch','Freunde haben ein Ticket'],
+            ['heading','Groundlift Moment'],['action','Gerät verbinden'],['action','Verbindung aufheben']
+        ]},
+        {id:'settings-crew',name:'Einstellungen · Crew',areas:[],blocks:[
+            ['heading','Meine Crew'],['switch','Freunde automatisch finden'],['text','Entdecke, welche Freunde bei Groundlift dabei sind.'],['action','Meine Crew verwalten']
+        ]},
+        {id:'settings-privacy',name:'Einstellungen · Datenschutz & Freigaben',areas:[],blocks:[
+            ['heading','Datenschutz & Freigaben'],['switch','App verbessern helfen'],['switch','Woher kommst du ungefähr?'],['action','Handy-Berechtigungen ändern'],['action','Datenschutz']
+        ]},
+        {id:'settings-info',name:'Einstellungen · Kontakt & Infos',areas:[],blocks:[
+            ['heading','Kontakt & Infos'],['tile','Kontakt','','⌖','tile.settings.contact'],['action','Impressum'],['text','Version 1.0.31']
+        ]},
+        {id:'consent',name:'Erster Start · Kontakte',areas:['App · Freigaben'],blocks:[
+            ['heading','Gemeinsam mehr erleben'],['text','Finde deine Freunde bei Groundlift! Wir senden nur Codes aus Telefonnummern, keine Namen oder Telefonnummern selbst. Erst wenn ihr beide zustimmt, teilt ihr eure Pläne.'],['action','Nicht jetzt'],['action','Weiter']
+        ]},
+        {id:'consent-location',name:'Erster Start · Standort',areas:[],blocks:[
+            ['heading','Gut ankommen'],['text','Stau unterwegs? Wir möchten wissen, wenn viele von euch später kommen. Deinen ungefähren Standort teilst du nur, wenn du „Ich bin unterwegs“ antippst.'],['action','Nicht jetzt'],['action','Weiter']
+        ]},
+        {id:'consent-account',name:'Erster Start · Kundenkonto',areas:[],blocks:[
+            ['heading','Schon mal bei Groundlift?'],['text','Melde dich an und hab deine Tickets und Highlights immer dabei – ganz ohne Ausdrucke.'],['action','Später'],['action','Anmelden']
         ]},
         {id:'other',name:'Weitere Dialoge und Meldungen',areas:[],blocks:[]}
     ];

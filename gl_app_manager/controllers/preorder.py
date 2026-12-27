@@ -41,7 +41,7 @@ def own_order(oid):
 
 def html_page(title,body,refresh=False,embedded=False):
     seconds=15 if refresh is True else int(refresh)
-    markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=19.0.1.11.0">'+('<meta http-equiv="refresh" content="'+str(seconds)+'">' if seconds else '')+'</head><body><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>'
+    markup='<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+'</title><link rel="stylesheet" href="/gl_app_manager/static/src/visit.css?v=19.0.1.11.1">'+('<meta http-equiv="refresh" content="'+str(seconds)+'">' if seconds else '')+'</head><body><main><h1>'+esc(title)+'</h1>'+body+'</main></body></html>'
     # Staff kitchen actions keep operational wording/controls.
     if not request.httprequest.path.startswith(BASE+'/kitchen'):
         from .app_copy import app_markup
@@ -167,6 +167,8 @@ class Visit(http.Controller):
         for k in ('friend_interest','friend_plan'):
             if k in d:vals[k]=d[k] is True
         vals.update(token=token or False,last_seen=now)
+        from ..models.friends import friend_push_watermarks
+        friend_push_watermarks(row,vals,now)
         if action=='sync':
             if not row:return reply({'ok':False,'paired':False},404)
             # Never move ownership using a token; only explicit authenticated pairing.
@@ -190,9 +192,18 @@ class Visit(http.Controller):
             request.env.cr.execute('SELECT id FROM gl_app_visit_device WHERE id=%s FOR UPDATE',(row.id,));row.invalidate_recordset()
             if row.partner_id or row.pairing_hash!=hashed(code) or row.pairing_until<=fields.Datetime.now():raise NotFound()
             if row.token and dev.search_count([('token','=',row.token),('id','!=',row.id),('partner_id','!=',False)],limit=1):raise Forbidden()
-            row.write({'partner_id':require_customer().id,'pairing_hash':False,'pairing_until':False,'last_seen':fields.Datetime.now()})
-            return request.redirect(BASE+('/friends' if kw.get('community')=='1' else '/events'),code=303)
-        return html_page('Konto verbinden','<p>Du bist als <strong>'+esc(request.env.user.name)+'</strong> angemeldet. Verbinde dieses Gerät für persönliche Anreise-, Vorbestell- und Abholhinweise. Die einzelnen Hinweise sind in der App abschaltbar.</p>'+form(BASE+'/connect','Gerät verbinden','<input type="hidden" name="code" value="'+esc(code)+'"><input type="hidden" name="community" value="'+('1' if kw.get('community')=='1' else '0')+'">')+link(BASE+'/events','Ohne Verbindung weiter'))
+            now=fields.Datetime.now()
+            row.write({'partner_id':require_customer().id,'pairing_hash':False,'pairing_until':False,'last_seen':now,
+                       'friend_interest_since':now if row.friend_interest and row.token else False,
+                       'friend_plan_since':now if row.friend_plan and row.token else False})
+            return request.redirect(BASE+('/onboarding-complete' if kw.get('onboarding')=='1' else '/friends' if kw.get('community')=='1' else '/events'),code=303)
+        if kw.get('onboarding')=='1':
+            return html_page('Kundenkonto','<p>Du bist als <strong>'+esc(request.env.user.name)+'</strong> angemeldet.</p>'+form(BASE+'/connect','Weiter zu Groundlift','<input type="hidden" name="code" value="'+esc(code)+'"><input type="hidden" name="onboarding" value="1">')+link(BASE+'/onboarding-complete','Ohne Verbindung weiter'))
+        return html_page('Konto verbinden','<p>Du bist als <strong>'+esc(request.env.user.name)+'</strong> angemeldet. Verbinde dein Handy, um Tipps zu deinen Events und Bestellungen zu bekommen.</p>'+form(BASE+'/connect','Gerät verbinden','<input type="hidden" name="code" value="'+esc(code)+'"><input type="hidden" name="community" value="'+('1' if kw.get('community')=='1' else '0')+'">')+link(BASE+'/events','Ohne Verbindung weiter'))
+
+    @http.route(BASE+'/onboarding-complete',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
+    def onboarding_complete(self,**kw):
+        return html_page('Willkommen bei Groundlift','<p>Du kannst jetzt zur App zurückkehren.</p>')
 
     @http.route(BASE+'/availability',type='http',auth='public',methods=['GET'],sitemap=False,save_session=False)
     def availability(self,**kw):

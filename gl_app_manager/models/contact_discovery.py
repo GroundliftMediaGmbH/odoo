@@ -284,6 +284,27 @@ def clear_manual_favorites(env,p):
     env['gl.app.visit.device'].sudo().search([('partner_id','=',p.id)]).write({
         'manual_favorite_event_ids':[(5,0,0)],'manual_favorite_sync_at':False})
 
+def record_new_friend_bookmarks(device,events,previous,initialized,now):
+    """The first snapshot is a baseline, never a set of new notifications.
+    Do not re-date the same bookmark when another device or share mode syncs.
+    Called under the community advisory lock before writing the snapshot.
+    """
+    new_ids=set(events.ids)-set(previous)
+    if not initialized or not new_ids:return
+    env=device.env
+    manual=env['gl.app.visit.device'].sudo().search([
+        ('partner_id','=',device.partner_id.id),
+        ('manual_favorite_sync_at','>=',now-timedelta(days=14)),
+        ('last_seen','>=',now-timedelta(days=14))])
+    new_ids-=set(manual.mapped('manual_favorite_event_ids').ids)
+    new_ids-=set(contact_devices(env,device.partner_id,now).mapped('favorite_event_ids').ids)
+    model=env['gl.app.friend.bookmark'].sudo()
+    for eid in new_ids:
+        old=model.search([('partner_id','=',device.partner_id.id),('event_id','=',eid)],limit=1)
+        if old:old.added_at=now
+        else:model.create({'partner_id':device.partner_id.id,'event_id':eid,'added_at':now})
+
+
 def trigger_community(env):
     # Queue after transaction commit; no FCM HTTP calls in the app request.
     cron=env.ref('gl_app_manager.cron_community_delivery',raise_if_not_found=False)

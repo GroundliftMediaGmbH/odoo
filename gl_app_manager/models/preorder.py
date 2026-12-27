@@ -239,6 +239,16 @@ class VisitDelivery(models.Model):
                 if not rel.exists():continue
                 rel.invalidate_recordset();recipient.invalidate_recordset();friend.invalidate_recordset()
                 if not rel.signal_allowed(recipient,e,kind,fields.Datetime.now()):continue
+                # A new device must see current interests but never receive their backlog.
+                from .friends import friend_push_is_new,own_attendance
+                occurred_at=None
+                if kind=='friend_interest':
+                    clock=self.env['gl.app.friend.bookmark'].sudo().search([('partner_id','=',friend.id),('event_id','=',e.id)],limit=1)
+                    occurred_at=clock.added_at if clock else None
+                elif kind=='friend_plan':
+                    dates=[d for d in own_attendance(self.env,friend,e).mapped('create_date') if d]
+                    occurred_at=min(dates) if dates else None
+                if kind in ('friend_interest','friend_plan') and not occurred_at:continue
                 def format_msg(s):return (s or '').replace('{friend}',friend.name or '').replace('{event}',e.name or '')
                 title={'friend_join':cfg.friends_join_title,'friend_interest':cfg.friends_interest_title,'friend_plan':cfg.friends_plan_title,'friend_gift':cfg.friends_gift_title}[kind]
                 # Do not evaluate ticket lookups for bookmark notifications.
@@ -246,7 +256,7 @@ class VisitDelivery(models.Model):
                 if kind=='friend_gift':
                     from .friends import own_attendance
                     if own_attendance(self.env,friend,e,True):body=cfg.friends_gift_arrival_body
-                send(e,[recipient.id],f'{kind}-{rel.id}-{recipient.id}',kind,format_msg(title),format_msg(body),{'category':kind,'relation_id':str(rel.id),'event_id':str(e.id)},min(3600,max(0,(e.date_end-now).total_seconds())),require_auto=rel.automatic and kind not in ('friend_interest','friend_plan'),validate=lambda:rel.exists() and rel.signal_allowed(recipient,e,kind,fields.Datetime.now()),validate_device=lambda d:rel.signal_allowed(recipient,e,kind,fields.Datetime.now(),device=d))
+                send(e,[recipient.id],f'{kind}-{rel.id}-{recipient.id}',kind,format_msg(title),format_msg(body),{'category':kind,'relation_id':str(rel.id),'event_id':str(e.id)},min(3600,max(0,(e.date_end-now).total_seconds())),require_auto=rel.automatic and kind not in ('friend_interest','friend_plan'),validate=lambda:rel.exists() and rel.signal_allowed(recipient,e,kind,fields.Datetime.now()),validate_device=lambda d:rel.signal_allowed(recipient,e,kind,fields.Datetime.now(),device=d) and friend_push_is_new(d,kind,occurred_at,rel.create_date))
             return
         regs=self.env['event.registration'].sudo()
         events=self.env['event.event'].sudo().search([('active','=',True),('kanban_state','!=','cancel'),('is_multi_slots','=',False),('date_begin','>',now),('date_begin','<=',now+timedelta(hours=3)),('date_end','>',now)])
@@ -282,6 +292,7 @@ class VisitDelivery(models.Model):
         self.env['gl.app.visit.device'].sudo().search([('last_seen','<',now-timedelta(days=90))],limit=10000).unlink()
         self.sudo().search([('create_date','<',now-timedelta(days=90)),('event_id.date_end','<',now)],limit=10000).unlink()
         self.env['gl.app.friend.invite']._purge_expired()
+        self.env['gl.app.friend.bookmark'].sudo().search([('event_id.date_end','<',now)],limit=10000).unlink()
         self.env['gl.app.contact.match']._purge_expired()
         self.env['gl.app.contact.verification']._purge_expired()
         self.env['gl.app.contact.confirmation']._purge_expired()

@@ -32,28 +32,36 @@ class Friends(http.Controller):
     @http.route(F,type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def friends(self,**kw):
         p=require_customer().sudo();c=cfg()
-        if not c or not c.friends_enabled:return html_page('Freunde','<p>Diese Funktion ist momentan nicht aktiviert.</p>'+form(F+'/privacy','Freundesfreigabe ausschalten','<input type="hidden" name="enabled" value="0">'))
-        body='<p>Deine Crew findet gegenseitig gespeicherte Kontakte automatisch. Nach einmaliger beidseitiger Kontaktbestätigung können Favoriten, eigene Tickets und Check-ins automatisch geteilt werden. Es wird kein GPS-Standort übertragen. Du kannst den automatischen Abgleich in der App deaktivieren. Manuelle Einladungen bleiben möglich.</p>'
-        body+=form(F+'/privacy','Freundesfreigabe ausschalten' if p.gl_friend_share else 'Veranstaltungsbesuche mit bestätigten Freunden teilen','<input type="hidden" name="enabled" value="'+('0' if p.gl_friend_share else '1')+'">')
-        if p.gl_friend_share:
-            # Consent and revocation are not controlled by hideable App-Texte entries.
-            explanation='Wenn du dies erlaubst, teilst du deine Merkliste und eigenen Ticketkäufe mit bestätigten Freunden, die ebenfalls zugestimmt haben. Keine Telefonnummer oder Telefonkontakte erforderlich. Du kannst diese Freigabe jederzeit widerrufen.'
-            body+='<article><h2>Merkliste &amp; Ticketpläne</h2>'+form(F+'/favorite-privacy','Merkliste und Ticketpläne nicht mehr teilen' if p.gl_friend_favorites_share else 'Merkliste und Ticketpläne teilen','<p>'+esc(explanation)+'</p><input type="hidden" name="enabled" value="'+('0' if p.gl_friend_favorites_share else '1')+'">')+'</article>'
-            body+=form(F+'/invite','Freund aus Kontakten einladen')
-            body+=form(F+'/code','Einladung annehmen','<label>Einladungslink oder Code<input name="code" required maxlength="250"></label>')
-        from .contact_discovery import discover_html
-        from .contact_discovery import automatic_html
-        body+=automatic_html(p)+discover_html(p)
+        if not c or not c.friends_enabled:return html_page('Freunde','<p>Diese Funktion ist momentan nicht aktiviert.</p>'+form(F+'/privacy','Besuche nicht mehr teilen','<input type="hidden" name="enabled" value="0">'))
+        from .contact_discovery import discover_html,automatic_html
         rows=request.env['gl.app.friendship'].sudo().search(['|',('a_id','=',p.id),('b_id','=',p.id)])
-        body+='<h2>Meine Freunde</h2>'
+        body='<div class="crew-page"><section><h2>Meine Freunde</h2>'
+        count=0
         for rel in rows:
             if not rel.permitted(p):continue
-            status=''
+            count+=1
+            status='Verbunden'
             if not rel.automatic:
                 from ..models.contact_discovery import manual_relationship,approved_reciprocal
-                status='<p>'+('Merkliste freigegeben' if manual_relationship(rel,p) or approved_reciprocal(rel,p,fields.Datetime.now()) else 'Merkliste: Freigabe auf beiden Konten erforderlich')+'</p>'
-            body+='<article><h2>'+esc(rel.other(p).name)+'</h2>'+status+form(F+'/remove/'+str(rel.id),'Freundschaft entfernen')+'</article>'
-        return html_page('Meine Crew',body+link(BASE+'/orders','Meine Vorbestellungen'))
+                status='Ihr teilt eure Merkliste' if manual_relationship(rel,p) or approved_reciprocal(rel,p,fields.Datetime.now()) else 'Merkliste noch nicht geteilt'
+            body+='<article class="crew-friend"><strong>'+esc(rel.other(p).name)+'</strong><small>'+esc(status)+'</small><details><summary>Weitere Optionen</summary>'+form(F+'/remove/'+str(rel.id),'Freundschaft entfernen')+'</details></article>'
+        if not count:body+='<p>Noch keine Freunde verbunden.</p>'
+        body+='</section>'
+        automatic=automatic_html(p)
+        if automatic:body+='<section>'+automatic+'</section>'
+        if p.gl_friend_share:
+            body+='<section><h2>Freunde einladen</h2>'+form(F+'/invite','Freunde einladen')
+            body+='<details><summary>Einladung annehmen</summary>'+form(F+'/code','Einladung annehmen','<label>Einladungslink oder Code<input name="code" required maxlength="250"></label>')+'</details></section>'
+        body+='<section><details'+('' if p.gl_friend_share else ' open')+'><summary>Freigaben</summary>'
+        body+='<p>Lass bestätigte Freunde wissen, welche Events du besuchst. Du kannst das jederzeit ausschalten.</p>'
+        body+=form(F+'/privacy','Besuche nicht mehr teilen' if p.gl_friend_share else 'Besuche mit Freunden teilen','<input type="hidden" name="enabled" value="'+('0' if p.gl_friend_share else '1')+'">')
+        if p.gl_friend_share:
+            explanation='Zeige bestätigten Freunden, welche Events du spannend findest und für welche du ein Ticket hast. Nur wenn ihr beide zustimmt. Du kannst das jederzeit ausschalten.'
+            body+='<h2>Merkliste &amp; Tickets</h2>'+form(F+'/favorite-privacy','Merkliste und Tickets nicht mehr teilen' if p.gl_friend_favorites_share else 'Merkliste und Tickets teilen','<p>'+esc(explanation)+'</p><input type="hidden" name="enabled" value="'+('0' if p.gl_friend_favorites_share else '1')+'">')
+        body+='</details></section>'
+        discovery=discover_html(p)
+        if discovery:body+='<section><details><summary>Mehr zu deinen Kontakten</summary>'+discovery+'</details></section>'
+        return html_page('Meine Crew',body+link(BASE+'/orders','Meine Vorbestellungen')+'</div>')
 
     @http.route(F+'/privacy',type='http',auth='user',website=True,methods=['POST'],sitemap=False)
     def privacy(self,enabled='0',**kw):
@@ -128,7 +136,7 @@ class Friends(http.Controller):
             p.gl_friend_share=True
             row.unlink()
             return request.redirect(F,code=303)
-        return html_page('Deine Crew wächst!','<p>'+esc(other.name)+' möchte sich mit dir verbinden. Wenn du annimmst, teile deine bevorstehenden besuchten Events und Check-ins mit deinen bestätigten Freunden. Du kannst diese Freigabe jederzeit ausschalten.</p>'+form(F+'/accept/'+token,'Freundschaft bestätigen & freigeben')+link(F,'Nein, danke'))
+        return html_page('Deine Crew wächst!','<p>'+esc(other.name)+' möchte sich mit dir verbinden. Wenn du annimmst, teile deine bevorstehenden besuchten Events und Check-ins mit deinen bestätigten Freunden. Du kannst diese Freigabe jederzeit ausschalten.</p>'+form(F+'/accept/'+token,'Freundschaft bestätigen')+link(F,'Nein, danke'))
 
     @http.route(F+'/remove/<int:rid>',type='http',auth='user',website=True,methods=['POST'],sitemap=False)
     def remove(self,rid,**kw):

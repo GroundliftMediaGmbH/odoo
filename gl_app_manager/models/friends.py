@@ -57,6 +57,8 @@ class Device(models.Model):
     friend_gift=fields.Boolean(default=False)
     friend_interest=fields.Boolean(default=False)
     friend_plan=fields.Boolean(default=False)
+    friend_interest_since=fields.Datetime(copy=False,readonly=True)
+    friend_plan_since=fields.Datetime(copy=False,readonly=True)
     auto_contacts=fields.Boolean(default=False)
     contact_scan_at=fields.Datetime(copy=False)
     contact_partner_ids=fields.Many2many('res.partner','gl_app_device_contact_rel','device_id','partner_id',copy=False,groups='base.group_system')
@@ -78,6 +80,34 @@ class Device(models.Model):
             row.manual_favorites_enabled=bool(row.partner_id.gl_friend_share and row.partner_id.gl_friend_favorites_share)
 
     favorite_event_ids=fields.Many2many('event.event','gl_app_device_favorite_rel','device_id','event_id',copy=False,groups='base.group_system')
+
+class FriendBookmark(models.Model):
+    _name='gl.app.friend.bookmark'
+    _description='Zeitpunkt einer neu hinzugefügten App-Merkliste'
+    partner_id=fields.Many2one('res.partner',required=True,index=True,ondelete='cascade')
+    event_id=fields.Many2one('event.event',required=True,index=True,ondelete='cascade')
+    added_at=fields.Datetime(required=True)
+    _unique_pair=models.Constraint('UNIQUE(partner_id,event_id)','Merkliste bereits erfasst.')
+
+
+def friend_push_watermarks(row,vals,now):
+    """Start a new notification window on enablement, binding or token recovery."""
+    for flag in ('friend_interest','friend_plan'):
+        field=flag+'_since'
+        on=vals.get(flag,bool(row and row[flag]))
+        if not on or not vals.get('token'):
+            vals[field]=False
+        elif not row or not row[flag] or not row.token or not row[field]:
+            vals[field]=now
+    return vals
+
+
+def friend_push_is_new(device,kind,occurred_at,relationship_created=None):
+    if kind not in ('friend_interest','friend_plan'):return True
+    cutoff=device[kind+'_since']
+    return bool(cutoff and occurred_at and occurred_at>cutoff and
+                (not relationship_created or occurred_at>relationship_created))
+
 
 class Friendship(models.Model):
     _name='gl.app.friendship'

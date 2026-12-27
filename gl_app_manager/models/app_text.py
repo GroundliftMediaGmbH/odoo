@@ -8,11 +8,12 @@ PLACEHOLDER=re.compile(r'\{[a-zA-Z_][a-zA-Z0-9_]*\}')
 # needed for consent revocation, legal access, or a payment/fulfilment.
 # Ordinary navigation (Home, Kino, Tickets, Meine Tickets, etc.) is not here.
 REQUIRED_CONTEXT=frozenset({
-    'Einstellungen','Datenschutz','Impressum','Meine Crew verwalten',
-    'Geräteverbindung aufheben','Verbindung aufheben','Standortberechtigung',
-    'Anreise-Freigabe beenden','Stoppen','Freundesfreigabe ausschalten',
-    'Auffindbarkeit und Kontaktvorschläge löschen','Freundschaft entfernen',
-    'Anfrage zurückziehen','Ablehnen','Abmelden','Telefonnummer und automatische Verbindungen löschen',
+    'Geräteverbindung aufheben','Freundesfreigabe ausschalten','Auffindbarkeit und Kontaktvorschläge löschen','Telefonnummer und automatische Verbindungen löschen','Merkliste und Tickets nicht mehr teilen','Merkliste und Ticketpläne nicht mehr teilen','Weiter zu Groundlift',
+    'Einstellungen','Datenschutz','Impressum','Meine Crew verwalten','Weitere Optionen','Freigaben','Mehr zu deinen Kontakten','Gerät verbinden','Ohne Verbindung weiter',
+    'Dieses Handy vom Konto trennen','Verbindung aufheben','Standortberechtigung',
+    'Anreise-Freigabe beenden','Stoppen','Besuche nicht mehr teilen',
+    'Mich nicht mehr über meine Nummer finden lassen','Freundschaft entfernen',
+    'Anfrage zurückziehen','Ablehnen','Abmelden','Telefonnummer und gefundene Freundschaften löschen',
     'Abholung: {bar}','Einmalig {price} inkl. MwSt.','· danach {price}',
     'Einmalig {price}','{minutes} Min. gratis reinschnuppern, danach einmalig {price}',
     '{price_label} · eine Wiedergabesitzung','{minutes} Minuten gratis reinschnuppern',

@@ -9,7 +9,7 @@ from odoo.http import request
 from werkzeug.exceptions import Forbidden,NotFound
 from .preorder import BASE, cfg, require_customer, esc, form, link, html_page
 from .location import reply
-from ..models.contact_discovery import phone_digest,keyed_digest,discovery_secret,valid_hashes
+from ..models.contact_discovery import phone_digest,keyed_digest,discovery_secret,valid_hashes,record_new_friend_bookmarks
 
 F=BASE+'/friends'
 SESSION='gl_contact_scan_v1'
@@ -47,20 +47,20 @@ def discover_html(p):
     row=profile(p)
     if row and (row.verified_key or row.hint_selected) and not p.gl_friend_share:return ''
     if not enabled() or not p.gl_friend_share:
-        return form(F+'/discovery/disable','Auffindbarkeit und Kontaktvorschläge löschen') if row else ''
+        return form(F+'/discovery/disable','Mich nicht mehr über meine Nummer finden lassen') if row else ''
     body='<h2>Kontakte abgleichen</h2>'
     if not row and not paired(p):return body+'<p>Verbinde zuerst dein Kundenkonto mit der App, um Kontakte abzugleichen.</p>'
     if not row:
         # Consent text intentionally not remotely editable.
-        body+='<p>Freiwillig: Andere teilnehmende App-Nutzer können dein Konto über deine selbst angegebene Telefonnummer finden. Erst nach beidseitiger Freundschaftsbestätigung werden Veranstaltungsbesuche geteilt. Beim Abgleich verarbeitet der Server einmalig Prüfsummen deiner Telefonnummern aus dem Adressbuch. Namen, Nachrichten und Kontaktfotos werden nicht übertragen. Prüfsummen sind nicht anonym. Die angegebene Telefonnummer wird nicht per SMS verifiziert; ein Treffer ist nur ein Vorschlag. Du kannst die Auffindbarkeit jederzeit ausschalten.</p>'
-        body+=form(F+'/discovery/enable','Auffindbar werden','<label>Eigene Telefonnummer im internationalen Format (+49 …)<input name="phone" type="tel" required maxlength="20" placeholder="+491701234567"></label>')
+        body+='<p>Andere Gäste können dich über deine Nummer finden, wenn du das möchtest. Zum Abgleich senden wir Codes aus deinen Kontakten, keine Namen, Nummern, Nachrichten oder Fotos. Diese Codes können zu Personen gehören. Wir prüfen nicht, ob die angegebene Nummer dir gehört. Erst wenn ihr beide zustimmt, seht ihr eure Besuche. Du kannst das jederzeit ausschalten.</p>'
+        body+=form(F+'/discovery/enable','Auffindbar werden','<label>Deine Handynummer mit Ländervorwahl (+49 …)<input name="phone" type="tel" required maxlength="20" placeholder="+491701234567"></label>')
         return body
-    body+=form(F+'/discovery/disable','Auffindbarkeit und Kontaktvorschläge löschen')
+    body+=form(F+'/discovery/disable','Mich nicht mehr über meine Nummer finden lassen')
     if not paired(p):
         return body+'<p>Verbinde zuerst dein Kundenkonto mit der App, um Kontakte abzugleichen.</p>'
     nonce=secrets.token_hex(32)
     request.session[SESSION]={'token':nonce,'partner':p.id,'until':(fields.Datetime.now()+timedelta(minutes=10)).isoformat()}
-    body+='<p>Finde andere freiwillig auffindbare App-Nutzer aus deinen Kontakten.</p>'+link(F+'/scan/'+nonce,'Telefonkontakte abgleichen')
+    body+='<p>Finde Freunde, die das ebenfalls möchten.</p>'+link(F+'/scan/'+nonce,'Freunde finden')
     now=fields.Datetime.now()
     rows=matches().search([('expires_at','>',now),'|',('sender_id','=',p.id),'&',('recipient_id','=',p.id),('state','=','pending')],limit=200)
     for m in rows:
@@ -71,7 +71,7 @@ def discover_html(p):
         elif m.sender_id==p and m.state=='pending':
             body+='<article><h2>'+esc(other.name)+'</h2><p>Anfrage gesendet</p>'+form(F+'/discovery/decline/'+str(m.id),'Anfrage zurückziehen')+'</article>'
         elif m.recipient_id==p and m.state=='pending':
-            body+='<article><h2>'+esc(other.name)+'</h2><p>Möchte sich mit dir verbinden.</p>'+form(F+'/discovery/accept/'+str(m.id),'Freundschaft bestätigen & freigeben')+form(F+'/discovery/decline/'+str(m.id),'Ablehnen')+'</article>'
+            body+='<article><h2>'+esc(other.name)+'</h2><p>Möchte sich mit dir verbinden.</p>'+form(F+'/discovery/accept/'+str(m.id),'Freundschaft bestätigen')+form(F+'/discovery/decline/'+str(m.id),'Ablehnen')+'</article>'
     return body
 
 class ContactDiscovery(http.Controller):
@@ -81,7 +81,7 @@ class ContactDiscovery(http.Controller):
         if not enabled() or not p.gl_friend_share or not paired(p):raise Forbidden()
         phone=re.sub(r'[\s().-]','',phone or '')
         dg=phone_digest(phone)
-        if not dg:return html_page('Telefonnummer prüfen','<p>Bitte gib deine Nummer im internationalen Format ein, zum Beispiel +491701234567.</p>'+link(F,'Zurück'))
+        if not dg:return html_page('Telefonnummer prüfen','<p>Bitte gib deine Nummer mit Ländervorwahl ein, z. B. +491701234567.</p>'+link(F,'Zurück'))
         if not profile(p):
             profiles().create({'partner_id':p.id,'phone_key':keyed_digest(discovery_secret(request.env),dg)})
         return request.redirect(F,code=303)
@@ -93,7 +93,7 @@ class ContactDiscovery(http.Controller):
 
     @http.route(F+'/scan/<string:token>',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def scan_fallback(self,token,**kw):
-        return html_page('Telefonkontakte abgleichen','<p>Der Kontaktabgleich ist nur in der Android-App verfügbar.</p>'+link(F,'Meine Crew'))
+        return html_page('Freunde finden','<p>Öffne die Groundlift-App, um Freunde zu finden.</p>'+link(F,'Meine Crew'))
 
     @http.route(F+'/scan',type='http',auth='user',methods=['POST'],csrf=False,sitemap=False)
     def scan(self,**kw):
@@ -178,11 +178,10 @@ AUTO_API='/groundlift/app/v1/visit/community'
 def automatic_html(p):
     if not paired(p) or not enabled():return ''
     row=active_profile(request.env,p)
-    body='<h2>Automatischer Kontaktabgleich</h2>'
+    body='<h2>Freunde automatisch finden</h2>'
     if not row:
-        return body+'<p>Wähle deine Telefonnummer einmal mit der Android-Telefonnummernauswahl. Gegenseitig gespeicherte Kontakte werden automatisch gefunden. Erst wenn beide den Kontakt bestätigen, werden Favoriten, Tickets und Check-ins geteilt. Falls Google keine Nummer anbieten kann, nutze eine manuelle Freundschaft und die Freigabe „Merkliste und Ticketpläne teilen“.</p>'+link(AUTO+'/hint','Telefonnummer auswählen')
-    body+='<p>Deine Telefonnummer wurde deinem Kundenkonto zugeordnet. '+('Die Nummer stimmt auch mit deinem Odoo-Kundenkonto überein. ' if row.hint_account_match else '')+'Eine Telefonnummernauswahl allein bestätigt nicht deren Besitz.</p>'
-    body+=form(AUTO+'/remove','Telefonnummer und automatische Verbindungen löschen')
+        return body+'<p>Wähle deine Telefonnummer, um Freunde zu finden. Erst wenn ihr beide zustimmt, seht ihr eure Merkliste, Tickets und Besuche. Oder lade Freunde direkt ein.</p>'+link(AUTO+'/hint','Telefonnummer auswählen')
+    body+='<p>Deine Nummer ist hinterlegt. Wir haben nicht geprüft, ob sie dir gehört.</p>'
     now=fields.Datetime.now()
     rows=request.env['gl.app.contact.confirmation'].sudo().search([('rejected','=',False),('expires_at','>',now),'|',('a_id','=',p.id),('b_id','=',p.id)],limit=200)
     body+='<h2>Gefundene Kontakte</h2>'
@@ -193,15 +192,15 @@ def automatic_html(p):
         if rel and (rel.blocked or rel.contact_confirmed):continue
         approved=suggestion.a_approved if suggestion.a_id==p else suggestion.b_approved
         body+='<article><h2>'+esc(other.name)+'</h2>'
-        if approved:body+='<p>Wartet auf Bestätigung deines Kontakts.</p>'
-        else:body+=form(AUTO+'/confirm/'+str(suggestion.id),'Kontakt bestätigen & freigeben','<p>Wenn ihr beide bestätigt, teilt ihr eure Favoriten, Ticketkäufe und Check-ins.</p>')
+        if approved:body+='<p>Wartet auf Antwort.</p>'
+        else:body+=form(AUTO+'/confirm/'+str(suggestion.id),'Freundschaft bestätigen','<p>Wenn ihr beide zustimmt, seht ihr eure Merkliste, Tickets und Besuche.</p>')
         body+=form(AUTO+'/reject/'+str(suggestion.id),'Ablehnen')+'</article>'
-    return body+link(F,'Kontakte aktualisieren')
+    return body+link(F,'Kontakte aktualisieren')+'<details><summary>Weitere Optionen</summary>'+form(AUTO+'/remove','Telefonnummer und gefundene Freundschaften löschen')+'</details>'
 
 class AutomaticCommunity(http.Controller):
     @http.route(AUTO+'/hint',type='http',auth='user',website=True,methods=['GET'],sitemap=False)
     def hint_page(self,**kw):
-        return html_page('Telefonnummer auswählen','<p>Die Android-Telefonnummernauswahl ist in der Groundlift-App verfügbar. Falls sie auf deinem Gerät keine Nummer findet, sind manuelle Einladungen weiterhin möglich.</p>'+link(F,'Zurück'))
+        return html_page('Telefonnummer auswählen','<p>Wähle deine Nummer in der App. Falls dein Handy keine Nummer anbietet, kannst du Freunde direkt einladen.</p>'+link(F,'Zurück'))
 
     @http.route(AUTO+'/remove',type='http',auth='user',website=True,methods=['POST'],sitemap=False)
     def remove(self,**kw):
@@ -268,6 +267,7 @@ class AutomaticCommunity(http.Controller):
                     return reply({'ok':False},400)
                 events=request.env['event.event'].sudo().browse(list(set(ids))).exists().filtered(lambda e:public_event(e,now) and e.date_begin>now)
                 changed=set(row.manual_favorite_event_ids.ids)!=set(events.ids)
+                record_new_friend_bookmarks(row,events,row.manual_favorite_event_ids.ids,bool(row.manual_favorite_sync_at),now)
                 row.write({'manual_favorite_event_ids':[(6,0,events.ids)],'manual_favorite_sync_at':now,'last_seen':now})
                 if changed:trigger_community(request.env)
             if not manual and row.manual_favorite_sync_at:
@@ -319,6 +319,7 @@ class AutomaticCommunity(http.Controller):
                 row.auto_contacts=True
                 reconcile_contacts(row,hashes,now)
         elif not row.auto_contacts:return reply({'ok':False},403)
+        record_new_friend_bookmarks(row,events,before,bool(was_active and row.last_favorite_sync_at),now)
         row.write({'favorite_event_ids':[(6,0,events.ids)],'last_favorite_sync_at':now,'last_seen':now})
         if before!=set(events.ids) or not was_active:
             trigger_community(request.env)
