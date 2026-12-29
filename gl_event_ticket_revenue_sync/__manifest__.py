@@ -2,7 +2,7 @@
 {
     "name": "Groundlift Event Ticket Revenue Sync",
     "summary": "Getrennte Brutto-/Nettoquellen aus Verkauf und eigenständigem POS-Ticketverkauf.",
-    "version": "19.0.1.2.0",
+    "version": "19.0.1.3.0",
     "category": "Events",
     "author": "Groundlift",
     "license": "LGPL-3",

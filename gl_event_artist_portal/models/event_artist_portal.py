@@ -40,6 +40,24 @@ class EventEvent(models.Model):
         readonly=True,
     )
 
+    artist_portal_deal_visibility = fields.Selection(
+        [('default', 'Standard'), ('show', 'Anzeigen'), ('hide', 'Ausblenden')],
+        string='Gage nach aktuellem Verkaufsstand', default='default', copy=False,
+        help='Gilt nur für Veranstaltungen mit neuer Doordeal-Kalkulation. '
+             'Standard übernimmt die globale Freigabe. Anzeigen/Ausblenden hat Vorrang.',
+        groups='base.group_user',
+    )
+
+    def _artist_portal_deal_visible(self):
+        self.ensure_one()
+        if not self.gl_calc_deal_enabled or self.artist_portal_deal_visibility == 'hide':
+            return False
+        if self.artist_portal_deal_visibility == 'show':
+            return True
+        value = self.env['ir.config_parameter'].sudo().get_param(
+            'gl_event_artist_portal.deal_default_visible', 'False')
+        return str(value).strip().lower() in ('true', '1')
+
     def _artist_portal_stage_names(self):
         """Return translated stage names that can reasonably identify the configured stage."""
         self.ensure_one()

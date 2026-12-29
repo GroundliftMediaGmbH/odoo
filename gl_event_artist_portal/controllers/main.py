@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import logging
 from hmac import compare_digest
 from datetime import timedelta
 from markupsafe import Markup, escape
@@ -9,6 +10,9 @@ from odoo import http
 from odoo.exceptions import ValidationError
 from odoo.http import request
 from odoo.tools.misc import formatLang
+
+
+_logger = logging.getLogger(__name__)
 
 
 class EventArtistPortalController(http.Controller):
@@ -184,6 +188,22 @@ class EventArtistPortalController(http.Controller):
             'error': error,
             'contact_draft': '',
         }
+        # Token has been validated by the existing controller. Read only:
+        # never refresh/write internal calculations from a public GET.
+        media_values['deal_fee'] = False
+        if media_values['portal_active'] and event._artist_portal_deal_visible():
+            try:
+                with request.env.cr.savepoint():
+                    amounts, warning = event._gl_calc_deal_amounts(event._gl_ticket_values())
+                    if amounts is not None:
+                        currency = event.currency_id or event.company_id.currency_id
+                        media_values['deal_fee'] = {
+                            'gross': formatLang(request.env, amounts[0], currency_obj=currency),
+                            'net': formatLang(request.env, amounts[1], currency_obj=currency),
+                        }
+            except Exception:
+                # A calculation failure must never disable the rest of the portal.
+                _logger.exception('Artist fee could not be calculated for event %s', event.id)
         # In Gebucht there is no guest-list UI; avoid creating ticket/guest-list
         # price options just because an artist opens the media upload portal.
         if not media_values['guestlist_active']:

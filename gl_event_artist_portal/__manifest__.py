@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Groundlift Künstler- & Agenturportal',
-    'version': '19.0.2.0.17',
+    'version': '19.0.2.0.18',
     'category': 'Marketing/Events',
     'summary': 'Bestandsportal für Gästelisten; erweiterter Medien- und Einladungsworkflow nur für neue Events',
     'description': """
@@ -21,6 +21,7 @@ als gl.event.guestlist.line gespeichert und verwenden deren Kapazitätsprüfung.
     'license': 'LGPL-3',
     'depends': [
         'gl_event_guestlist',
+        'gl_event_calculation',
         'groundlift_graphics',
         'mail',
         'website',

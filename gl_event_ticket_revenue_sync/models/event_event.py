@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import fields, models
+from .deal_math import line_fee
 
 PAID = ('paid', 'done', 'invoiced')
 
@@ -9,6 +10,9 @@ class EventEvent(models.Model):
     gl_ticket_gross_source = fields.Float(copy=False, readonly=True)
     gl_ticket_net_source = fields.Float(copy=False, readonly=True)
     gl_ticket_source_known = fields.Boolean(copy=False, readonly=True)
+    gl_ticket_vvk_gross_source = fields.Float(copy=False, readonly=True, groups='base.group_user')
+    gl_ticket_ak_gross_source = fields.Float(copy=False, readonly=True, groups='base.group_user')
+    gl_ticket_vvk_fee_source = fields.Float(copy=False, readonly=True, groups='base.group_user')
     gl_ticket_source_note = fields.Text(copy=False, readonly=True)
 
     def _gl_ticket_currency(self, amount, currency, date):
@@ -22,8 +26,24 @@ class EventEvent(models.Model):
         company = event.company_id or self.env.company
         sale = self.env['sale.order.line'].sudo().search([('event_id', '=', event.id), ('state', '=', 'sale'), ('company_id', '=', company.id)])
         gross = net = 0.0
+        # The calculation module owns the opt-in. The revenue module also works standalone.
+        split = bool(getattr(event, 'gl_calc_deal_enabled', False))
+        vvk = ak = fees = 0.0
+        eur = self.env.ref('base.EUR') if split else None
         for line in sale:
-            gross += event._gl_ticket_currency(line.price_total, line.currency_id, line.order_id.date_order)
+            amount = event._gl_ticket_currency(line.price_total, line.currency_id, line.order_id.date_order)
+            gross += amount
+            if split:
+                if line.event_ticket_id and line.event_ticket_id._gl_deal_is_ak():
+                    ak += amount
+                else:
+                    vvk += amount
+                    # Tariff refers to actual gross per ticket in EUR. Convert the
+                    # fee at the same historical date as the related proceeds.
+                    date = fields.Date.to_date(line.order_id.date_order) or fields.Date.today()
+                    amount_eur = line.currency_id._convert(line.price_total, eur, company, date, round=False)
+                    fee_eur = line_fee(amount_eur, line.product_uom_qty)
+                    fees += event._gl_ticket_currency(fee_eur, eur, date)
             net += event._gl_ticket_currency(line.price_subtotal, line.currency_id, line.order_id.date_order)
         Pos = self.env['pos.order.line'].sudo()
         pos = Pos.search([('order_id.state', 'in', PAID), ('order_id.company_id', '=', company.id), '|', ('event_ticket_id.event_id', '=', event.id), ('refunded_orderline_id.event_ticket_id.event_id', '=', event.id)])
@@ -41,12 +61,29 @@ class EventEvent(models.Model):
             if order and order.state == 'sale' and any(s.order_id == order and s.event_ticket_id == ticket for s in sale):
                 ambiguous += 1
                 continue
-            gross += event._gl_ticket_currency(line.price_subtotal_incl, line.currency_id, line.order_id.date_order)
+            amount = event._gl_ticket_currency(line.price_subtotal_incl, line.currency_id, line.order_id.date_order)
+            gross += amount
+            if split:
+                ak += amount
             net += event._gl_ticket_currency(line.price_subtotal, line.currency_id, line.order_id.date_order)
             count += 1
         currency = event.currency_id or company.currency_id
-        return {'gl_ticket_gross_source': currency.round(gross), 'gl_ticket_net_source': currency.round(net), 'gl_ticket_source_known': True,
+        result = {'gl_ticket_gross_source': currency.round(gross), 'gl_ticket_net_source': currency.round(net), 'gl_ticket_source_known': True,
                 'gl_ticket_source_note': f'{len(sale)} bestätigte Verkaufspositionen + {count} eigenständige POS-Positionen (inkl. Erstattungen); {linked} bereits im Verkauf erfasste Positionen ausgeschlossen; {ambiguous} nicht eindeutig verknüpfte POS-Positionen zur Vermeidung von Doppelzählung ausgeschlossen. Keine unbezahlten Gästelistenreservierungen.'}
+
+        if split:
+            # Currency rounding can differ by one cent after conversions. Allocate
+            # that residual to the last nonzero channel so both displays agree.
+            vvk_rounded = currency.round(vvk)
+            ak_rounded = currency.round(ak)
+            if ak:
+                ak_rounded = currency.round(result['gl_ticket_gross_source'] - vvk_rounded)
+            else:
+                vvk_rounded = result['gl_ticket_gross_source']
+            result.update(gl_ticket_vvk_gross_source=vvk_rounded,
+                          gl_ticket_ak_gross_source=ak_rounded,
+                          gl_ticket_vvk_fee_source=currency.round(fees))
+        return result
 
     def _gl_compute_sale_price_total_direct(self):
         return {event.id: event._gl_ticket_values()['gl_ticket_gross_source'] for event in self.sudo()}

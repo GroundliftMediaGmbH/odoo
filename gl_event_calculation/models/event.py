@@ -7,6 +7,8 @@ from lxml import etree
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 from .formulas import SPEC, DERIVED, SOURCE_KEYS, calculate
+from odoo.addons.gl_event_ticket_revenue_sync.models.deal_math import deal_amount
+from odoo.tools.misc import formatLang
 
 _logger = logging.getLogger(__name__)
 PAID = ('paid','done','invoiced')
@@ -40,6 +42,78 @@ class EventEvent(models.Model):
     gl_calc_plan_ratio = fields.Float(copy=False, readonly=True, digits=(16,8))
     gl_calc_plan_ratio_known = fields.Boolean(copy=False, readonly=True)
     gl_calc_bar_auto = fields.Boolean(string='Bar-Kassensitzungen automatisch zuordnen', default=True, copy=False)
+
+    # False at schema initialization: an upgrade never enables existing events.
+    # default_get/create opt in newly created events explicitly.
+    gl_calc_deal_enabled = fields.Boolean(string='Neue Ticket-/Doordeal-Kalkulation', default=False, copy=False,
+        help='Neue Veranstaltungen sind automatisch aktiv. Bestehende können einzeln umgestellt werden.')
+    gl_calc_deal_artist_vat = fields.Float(string='USt. Künstlergage (%)', default=7.0, copy=False,
+        help='Gilt nur für die Künstlergage. Der Ticketsteuersatz bleibt unverändert.')
+    gl_calc_deal_show_net = fields.Boolean(string='netto', default=False, copy=False)
+    gl_calc_deal_artist_gross = fields.Monetary(string='Künstlergage brutto', currency_field='currency_id', readonly=True, copy=False, groups='base.group_user')
+    gl_calc_deal_artist_net = fields.Monetary(string='Künstlergage netto', currency_field='currency_id', readonly=True, copy=False, groups='base.group_user')
+    gl_calc_deal_artist_valid = fields.Boolean(readonly=True, copy=False, groups='base.group_user')
+    gl_calc_deal_warning = fields.Char(string='Hinweis zur Künstlergage', readonly=True, copy=False, groups='base.group_user')
+    gl_calc_deal_artist_display = fields.Monetary(string='Künstlergage', currency_field='currency_id', compute='_gl_calc_deal_display', groups='base.group_user')
+    gl_calc_deal_sales_display = fields.Char(string='Verkäufe', compute='_gl_calc_deal_display', groups='base.group_user')
+    gl_calc_deal_backup = fields.Json(readonly=True, copy=False, groups='base.group_user')
+
+    @api.model
+    def default_get(self, fields_list):
+        values = super().default_get(fields_list)
+        if 'gl_calc_deal_enabled' in fields_list and 'default_gl_calc_deal_enabled' not in self.env.context:
+            values['gl_calc_deal_enabled'] = True
+        return values
+
+    @api.constrains('gl_calc_deal_artist_vat', 'gl_calc_deal_enabled', 'gl_calc_enabled')
+    def _gl_calc_deal_validate(self):
+        for event in self:
+            if not event.gl_calc_deal_enabled:
+                continue
+            if not math.isfinite(event.gl_calc_deal_artist_vat) or not 0 <= event.gl_calc_deal_artist_vat <= 100:
+                raise ValidationError(_('USt. der Künstlergage muss zwischen 0 und 100 % liegen.'))
+            if not event.gl_calc_enabled:
+                raise ValidationError(_('Bitte zuerst die neue Ticket-/Doordeal-Kalkulation deaktivieren, wenn die Kalkulationsautomatik ausgeschaltet werden soll.'))
+
+    @api.depends('gl_calc_deal_show_net','gl_calc_deal_artist_gross','gl_calc_deal_artist_net',
+                 'gl_ticket_vvk_gross_source','gl_ticket_ak_gross_source','gl_ticket_gross_source','gl_ticket_source_known','currency_id')
+    def _gl_calc_deal_display(self):
+        for event in self:
+            event.gl_calc_deal_artist_display = event.gl_calc_deal_artist_net if event.gl_calc_deal_show_net else event.gl_calc_deal_artist_gross
+            currency = event.currency_id or event.company_id.currency_id or self.env.company.currency_id
+            fmt = lambda amount: formatLang(self.env, amount, currency_obj=currency)
+            event.gl_calc_deal_sales_display = (
+                '%s VVK + %s AK = %s' % (
+                    fmt(event.gl_ticket_vvk_gross_source), fmt(event.gl_ticket_ak_gross_source), fmt(event.gl_ticket_gross_source))
+                if event.gl_ticket_source_known else _('Umsätze noch nicht synchronisiert'))
+
+    def _gl_calc_deal_amounts(self, source=None):
+        """Read Studio metadata defensively. A selection of '0' is a valid deal."""
+        self.ensure_one()
+        event = self.sudo()
+        if not event.gl_calc_deal_enabled:
+            return None, ''
+        if 'x_studio_doordeal' not in event._fields:
+            return None, 'Doordeal-Feld fehlt (x_studio_doordeal).'
+        raw = event['x_studio_doordeal']
+        if raw is False or raw is None or raw == '':
+            return None, 'Doordeal fehlt – bitte in den Basisdaten hinterlegen.'
+        try:
+            share = float(raw)
+            guarantee = float(event['x_studio_garantiegage'] or 0) if 'x_studio_garantiegage' in event._fields else 0.0
+        except (TypeError, ValueError):
+            return None, 'Doordeal oder Garantiegage ungültig.'
+        if 'x_studio_garantiegage' not in event._fields:
+            return None, 'Garantiegage-Feld fehlt (x_studio_garantiegage).'
+        if source is None and not event.gl_ticket_source_known:
+            return None, 'Ticketumsätze noch nicht synchronisiert.'
+        def amount(key):
+            return source[key] if source is not None else event[key]
+        currency = event.currency_id or event.company_id.currency_id or event.env.company.currency_id
+        result = deal_amount(amount('gl_ticket_vvk_gross_source'), amount('gl_ticket_ak_gross_source'),
+                             amount('gl_ticket_vvk_fee_source'), share, guarantee,
+                             event.gl_calc_deal_artist_vat, currency.round)
+        return (result, '') if result is not None else (None, 'Doordeal/Garantiegage oder Gagensteuer ungültig.')
 
     @api.constrains('gl_calc_expected_people','gl_calc_actual_people','gl_calc_tax_rate')
     def _gl_calc_validate(self):
@@ -99,6 +173,80 @@ class EventEvent(models.Model):
         if set(mapping.values()).issubset(existing):
             for page in arch.xpath("//page[@name='gl_calc_values_page']"):
                 page.set('invisible','1')
+        # Final combined architecture, including Studio. No assumption about
+        # the user's Studio view XML ID or whether the native field is writable.
+        def hide_when(node, expression, attr='invisible'):
+            previous = node.get(attr)
+            node.set(attr, '(%s) or (%s)' % (previous, expression) if previous else expression)
+
+        for node in list(arch.xpath("//field[@name='%s']" % mapping['ist_artist'])):
+            old_invisible = node.get('invisible')
+            old_label = node.get('nolabel')
+            def new_artist_field(name, **attrs):
+                field = etree.Element('field', name=name, **attrs)
+                if old_invisible:
+                    field.set('invisible', '(%s) or not gl_calc_deal_enabled' % old_invisible)
+                else:
+                    field.set('invisible', 'not gl_calc_deal_enabled')
+                return field
+            hide_when(node, 'gl_calc_deal_enabled')
+            display = new_artist_field('gl_calc_deal_artist_display', string='Künstlergage', readonly='1')
+            if old_label:
+                display.set('nolabel', old_label)
+            hide_when(display, 'not gl_calc_deal_artist_valid')
+            node.addnext(display)
+            net = new_artist_field('gl_calc_deal_show_net', string='netto')
+            hide_when(net, 'not gl_calc_deal_artist_valid')
+            display.addnext(net)
+            warning = new_artist_field('gl_calc_deal_warning', string='Hinweis zur Gage', readonly='1')
+            hide_when(warning, 'not gl_calc_deal_warning')
+            net.addnext(warning)
+
+        # Protect the effective gross/net source fields against divergence in
+        # the opted-in events only; their original editor remains for legacy.
+        for key in ('ist_gross','ist_net'):
+            for node in arch.xpath("//field[@name='%s']" % mapping[key]):
+                hide_when(node, 'gl_calc_deal_enabled', 'readonly')
+
+        # Use the same combined currency total in the native Sales smart
+        # button, keeping its action and the existing display for old events.
+        for node in list(arch.xpath("//div[@name='button_box']//field[@name='sale_price_total']")):
+            button = next(node.iterancestors('button'), None)
+            if button is None:
+                continue
+            original_invisible = button.get('invisible')
+            if original_invisible:
+                button.set('invisible', '(not gl_calc_deal_enabled) and (%s)' % original_invisible)
+            hide_when(node, 'gl_calc_deal_enabled')
+            node.addnext(etree.Element('field', name='gl_calc_deal_sales_display',
+                                       widget='statinfo', string='Verkäufe', invisible='not gl_calc_deal_enabled', **{'class':'text-wrap'}))
+
+        # The list renderer uses column_invisible with parent (event.event).
+        # Distinct field names keep Odoo's old price editor unchanged and
+        # avoid duplicate field names in an editable one2many list.
+        for node in list(arch.xpath("//field[@name='event_ticket_ids']/list/field[@name='price']")):
+            original = node.get('column_invisible')
+            for field_name in ('currency_id', 'gl_is_guestlist_summary_ticket'):
+                if not node.getparent().xpath('./field[@name="%s"]' % field_name):
+                    node.addprevious(etree.Element('field', name=field_name, column_invisible='1'))
+            hide_when(node, 'parent.gl_calc_deal_enabled', 'column_invisible')
+            def new_ticket_field(name, **attrs):
+                field = etree.Element('field', name=name, **attrs)
+                hide_when(field, 'not parent.gl_calc_deal_enabled', 'column_invisible')
+                if original:
+                    hide_when(field, original, 'column_invisible')
+                return field
+            net = new_ticket_field('gl_deal_net_price', readonly='1')
+            gross = new_ticket_field('gl_deal_gross_price')
+            fee = new_ticket_field('gl_deal_vvk_fee', readonly='1')
+            channel = new_ticket_field('gl_deal_sale_channel')
+            # Keep original price readonly constraints on the gross input
+            # (e.g. Studio restrictions). The native price is written by inverse.
+            if node.get('readonly'):
+                gross.set('readonly', node.get('readonly'))
+            hide_when(gross, 'gl_is_guestlist_summary_ticket', 'readonly')
+            hide_when(channel, 'gl_is_guestlist_summary_ticket', 'readonly')
+            node.addnext(net); net.addnext(gross); gross.addnext(fee); fee.addnext(channel)
         return arch,view
 
     @api.depends('gl_calc_overrides','gl_calc_backup','gl_calc_legacy_cleared')
@@ -315,6 +463,24 @@ class EventEvent(models.Model):
             now=fields.Datetime.now(); expected=event._gl_calc_people()
             def source(key,value):
                 if key not in locked and value is not None and math.isfinite(value): values[key]=value
+            if event.gl_calc_deal_enabled:
+                # The three new automatic fields must not retain old manual locks.
+                automatic = {'ist_gross','ist_net','ist_artist'}
+                if automatic & locked:
+                    locked -= automatic
+                    meta['gl_calc_overrides'] = sorted(locked)
+                amounts, warning = event._gl_calc_deal_amounts()
+                meta.update(gl_calc_deal_artist_valid=bool(amounts is not None),
+                            gl_calc_deal_warning=warning or False)
+                if amounts is not None:
+                    gross_artist, net_artist = amounts
+                    meta.update(gl_calc_deal_artist_gross=gross_artist, gl_calc_deal_artist_net=net_artist)
+                    source('ist_artist', net_artist)
+                else:
+                    # No valid share: retain the previous internal net-cost value
+                    # (and mark it provisional), never publish a guessed amount.
+                    meta.update(gl_calc_deal_artist_gross=0.0, gl_calc_deal_artist_net=old.get('ist_artist',0.0))
+                    notes.append(warning + ' Bisherige Netto-Gage ist vorläufig.')
             if event.gl_ticket_source_known:
                 source('ist_gross',event.gl_ticket_gross_source)
             else: notes.append('Ticketquelle noch nicht synchronisiert.')
@@ -377,6 +543,12 @@ class EventEvent(models.Model):
                 key=side+'_other'
                 if abs(values.get(key,0))>1000:
                     notes.append(side.upper()+': auffällige sonstige Kosten; Altwert prüfen, ggf. gezielt löschen. Keine automatische Löschung ohne Quellenbeleg.')
+            if event.gl_calc_deal_enabled:
+                manual_totals = locked & {'ist_cost','ist_margin','ist_profit','ist_factor','ist_revenue'}
+                if manual_totals:
+                    notes.append('Doordeal: manuell fixierte Folgewerte bleiben unverändert: ' +
+                                 ', '.join(dict(SELECT)[key] for key in sorted(manual_totals)) +
+                                 '. Bei Bedarf die Automatik für diese Felder wiederherstellen.')
             ratios=event._gl_calc_ratios(values)
             if plan_gross and plan_net is not None and 'soll_gross' not in locked and event.gl_calc_tax_rate<0:
                 ratios['soll']=plan_net/plan_gross
@@ -420,13 +592,37 @@ class EventEvent(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        records=super().create(vals_list)
+        prepared = []
+        for vals in vals_list:
+            vals = dict(vals)
+            # Default in create also covers imports, duplication and integrations.
+            vals.setdefault('gl_calc_deal_enabled', self.env.context.get('default_gl_calc_deal_enabled', True))
+            if vals['gl_calc_deal_enabled']:
+                vals.setdefault('gl_calc_enabled', True)
+            prepared.append(vals)
+        records=super().create(prepared)
         mapping=self._gl_calc_fieldmap()
-        for event, vals in zip(records,vals_list):
+        for event, vals in zip(records,prepared):
             keys={key for key,name in mapping.items() if name in vals and vals[name] not in (False,0,0.0,None)}
+            if event.gl_calc_deal_enabled:
+                keys -= {'ist_gross','ist_net','ist_artist'}
             if keys:
                 event.sudo()._gl_calc_bootstrap()
                 event.sudo().with_context(gl_calc_internal=True).write({'gl_calc_overrides':sorted(keys)})
+            if event.gl_calc_deal_enabled:
+                # A supplemental calculation must not stop callers creating an
+                # event when e.g. a service/HA source is temporarily unavailable.
+                try:
+                    with event.env.cr.savepoint():
+                        event.sudo()._gl_calc_bootstrap()
+                        event.sudo().with_context(gl_calc_defer=True)._gl_sync_sale_price_total_to_studio_field()
+                        event.sudo()._gl_calc_recalculate(refresh=False)
+                except Exception:
+                    _logger.exception('Initial Doordeal calculation failed for event %s; cron will retry',event.id)
+                    event.sudo().with_context(gl_calc_internal=True).write({
+                        'gl_calc_deal_artist_valid':False,
+                        'gl_calc_deal_warning':'Erste Gagenberechnung fehlgeschlagen; Quellen aktualisieren.'})
+            elif keys:
                 event.sudo()._gl_calc_recalculate(refresh=False)
         return records
 
@@ -434,6 +630,9 @@ class EventEvent(models.Model):
         if self.env.context.get('gl_calc_internal') and self.env.su:
             return super().write(vals)
         protected={'gl_calc_initialized','gl_calc_overrides','gl_calc_backup','gl_calc_storage_map','gl_calc_legacy_cleared','gl_calc_status','gl_calc_last_refresh','gl_calc_bar_ready','gl_calc_plan_ratio','gl_calc_plan_ratio_known','gl_ticket_gross_source','gl_ticket_net_source','gl_ticket_source_known','gl_ticket_source_note','gl_service_cost_plan_source','gl_service_cost_actual_source','gl_service_cost_plan_known','gl_service_cost_actual_known','gl_service_cost_source_note','gl_ha_power_actual_cost','gl_ha_power_budget_cost','gl_ha_power_actual_known','gl_ha_power_budget_known'}
+        protected |= {'gl_ticket_vvk_gross_source','gl_ticket_ak_gross_source','gl_ticket_vvk_fee_source',
+                      'gl_calc_deal_backup','gl_calc_deal_artist_gross','gl_calc_deal_artist_net',
+                      'gl_calc_deal_artist_valid','gl_calc_deal_warning'}
         if not self.env.su and protected.intersection(vals):
             raise UserError(_('Technische Kalkulationsquellen und Sicherungen sind nicht direkt editierbar.'))
         mapping=self._gl_calc_fieldmap(); reverse={name:key for key,name in mapping.items()}
@@ -442,25 +641,60 @@ class EventEvent(models.Model):
             raise ValidationError(_('Kalkulationswerte müssen endliche Zahlen sein.'))
         settings=set(vals)&{'gl_calc_expected_people','gl_calc_actual_people','gl_calc_tax_rate','gl_calc_plan_frozen','gl_calc_enabled','gl_calc_session_ids','date_begin','date_end'}
         source_change=bool(set(vals)&{'gl_ticket_gross_source','gl_ticket_net_source','gl_ticket_source_known','gl_service_cost_plan_source','gl_service_cost_actual_source','gl_service_cost_plan_known','gl_service_cost_actual_known','gl_ha_power_actual_cost','gl_ha_power_budget_cost','gl_ha_power_actual_known','gl_ha_power_budget_known'})
-        if not changes and not settings and not source_change:
+        # Ignore the new contract inputs for legacy records, unless this
+        # write explicitly enables the feature. Retain the old write path.
+        deal_fields = {'gl_calc_deal_enabled','gl_calc_deal_artist_vat','x_studio_doordeal','x_studio_garantiegage'}
+        deal_settings = bool(deal_fields & vals.keys()) and (
+            'gl_calc_deal_enabled' in vals or any(self.mapped('gl_calc_deal_enabled')))
+        source_change = source_change or bool({'gl_ticket_vvk_gross_source','gl_ticket_ak_gross_source','gl_ticket_vvk_fee_source'} & vals.keys())
+        if not changes and not settings and not source_change and not deal_settings:
             return super().write(vals)
         for event in self:
-            if changes:
+            activating = bool(vals.get('gl_calc_deal_enabled') and not event.gl_calc_deal_enabled)
+            enabled_after = vals.get('gl_calc_deal_enabled', event.gl_calc_deal_enabled)
+            automatic = {'ist_gross','ist_net','ist_artist'}
+            event_vals = dict(vals)
+            event_changes = set(changes)
+            if enabled_after:
+                auto_names = {mapping[key] for key in automatic}
+                # Readonly UI entries can be present in form/API writes; ignore
+                # only these automatically maintained inputs, not other costs.
+                for name in auto_names:
+                    event_vals.pop(name, None)
+                event_changes -= auto_names
+            if activating:
+                event.check_access('write')
+                event.env.cr.execute('SELECT id FROM event_event WHERE id=%s FOR UPDATE',[event.id])
+                event.invalidate_recordset()
+                event.sudo()._gl_calc_bootstrap()
+                event.sudo()._gl_calc_ensure_storage()
+                state = event._gl_calc_values()
+                if not event.gl_calc_deal_backup:
+                    event.sudo().with_context(gl_calc_internal=True).write({
+                        'gl_calc_deal_backup': {'values': {key:state[key] for key in automatic},
+                                                'locks': list(event.gl_calc_overrides or [])}})
+                event_vals.setdefault('gl_calc_enabled', True)
+            if event_changes:
                 event.check_access('write')
                 event.env.cr.execute('SELECT id FROM event_event WHERE id=%s FOR UPDATE',[event.id])
                 event.invalidate_recordset()
                 if not event.gl_calc_initialized:
                     event.sudo()._gl_calc_bootstrap()
                 event.sudo()._gl_calc_ensure_storage()
-            previous={name:event[name] for name in changes}
-            result=super(EventEvent,event).write(vals)
-            if changes:
+            previous={name:event[name] for name in event_changes}
+            result=super(EventEvent,event).write(event_vals)
+            if event_changes:
                 locked=set(event.gl_calc_overrides or [])
-                locked.update(reverse[name] for name in changes if abs(float(event[name] or 0)-float(previous[name] or 0))>0.000001)
+                locked.update(reverse[name] for name in event_changes if abs(float(event[name] or 0)-float(previous[name] or 0))>0.000001)
                 if locked!=set(event.gl_calc_overrides or []):
                     event.sudo().with_context(gl_calc_internal=True).write({'gl_calc_overrides':sorted(locked)})
-            if event.gl_calc_initialized and event.gl_calc_enabled and not self.env.context.get('gl_calc_defer'):
-                if changes or settings:
+            if event.gl_calc_deal_enabled and (activating or deal_settings) and not self.env.context.get('gl_calc_defer'):
+                event.sudo()._gl_calc_bootstrap()
+                if activating:
+                    event.sudo().with_context(gl_calc_defer=True)._gl_sync_sale_price_total_to_studio_field()
+                event.sudo()._gl_calc_recalculate(refresh=False)
+            elif event.gl_calc_initialized and event.gl_calc_enabled and not self.env.context.get('gl_calc_defer'):
+                if event_changes or settings:
                     event.sudo()._gl_calc_recalculate(refresh=bool(settings))
                 elif source_change:
                     try:
@@ -468,6 +702,10 @@ class EventEvent(models.Model):
                             event.sudo()._gl_calc_recalculate(refresh=False)
                     except Exception:
                         _logger.exception('Source updated; calculation retry pending for event %s',event.id)
+                        if event.gl_calc_deal_enabled:
+                            event.sudo().with_context(gl_calc_internal=True).write({
+                                'gl_calc_deal_artist_valid':False,
+                                'gl_calc_deal_warning':'Aktualisierung fehlgeschlagen; Quellen aktualisieren.'})
         return True
 
     def action_gl_calc_sessions(self):
@@ -515,6 +753,8 @@ class EventEvent(models.Model):
     def action_gl_calc_lock(self):
         self.ensure_one(); self.check_access('write')
         if not self.gl_calc_reset_field: raise UserError(_('Bitte ein Feld auswählen.'))
+        if self.gl_calc_deal_enabled and self.gl_calc_reset_field in ('ist_gross','ist_net','ist_artist'):
+            raise UserError(_('Dieses Feld ist in der neuen Doordeal-Kalkulation automatisch.'))
         self.sudo()._gl_calc_bootstrap()
         locked=set(self.gl_calc_overrides or [])|{self.gl_calc_reset_field}
         self.sudo().with_context(gl_calc_internal=True).write({'gl_calc_overrides':sorted(locked)})

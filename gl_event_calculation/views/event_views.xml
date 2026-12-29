@@ -11,6 +11,10 @@
           <group>
             <group string="Einstellungen">
               <field name="gl_calc_enabled"/>
+              <field name="gl_calc_deal_enabled"/>
+              <field name="gl_calc_deal_artist_valid" invisible="1"/>
+              <field name="gl_calc_deal_artist_vat" invisible="not gl_calc_deal_enabled"/>
+              <div colspan="2" class="text-muted" invisible="not gl_calc_deal_enabled">IST-Ticketumsatz und Gage werden automatisch aktualisiert. Gagenformel und Garantiegage sind brutto; die Kostenrechnung verwendet die Nettogage.</div>
               <field name="gl_calc_plan_frozen"/>
               <field name="gl_calc_expected_people"/>
               <field name="gl_calc_actual_people"/>
