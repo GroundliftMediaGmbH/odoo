@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex,nofollow,noarchive">
+    <meta name="referrer" content="no-referrer">
+    <title>GROUNDLIFT · Theater Steuerung</title>
+    <link rel="icon" href="/groundlift_graphics/static/description/icon.png">
+    <link rel="stylesheet" href="/groundlift_graphics/static/src/theater/control.css?v=19.0.1.12.0">
+    <script defer src="/groundlift_graphics/static/src/theater/control.js?v=19.0.1.12.0"></script>
+</head>
+<body>
+    <main>
+        <h1>Theater Konzert</h1>
+        <form action="/theatercontrol" method="post">
+            <input type="hidden" name="csrf_token" value="__THEATER_CSRF__">
+            <div class="status">
+                <span>Sollzustand</span>
+                <strong id="status" data-mode="__THEATER_MODE__" role="status">__THEATER_STATUS__</strong>
+            </div>
+            <button type="submit" name="mode" value="blackout" class="blackout">Blackout</button>
+            <button type="submit" name="mode" value="show" class="show">Grafik anzeigen</button>
+            <p class="fade">Fadezeit: 2 Sekunden</p>
+        </form>
+    </main>
+</body>
+</html>

@@ -1,7 +1,7 @@
 {
     "name": "Grafiken",
-    "summary": "Veranstaltungsgrafiken, Getränkekarten und öffentliche Tagesanzeigen für Foyer und Sudhaus",
-    "version": "19.0.1.11.0",
+    "summary": "Veranstaltungsgrafiken, Getränkekarten und öffentliche Tagesanzeigen für Foyer, Sudhaus und Theater",
+    "version": "19.0.1.12.0",
     "category": "Marketing",
     "author": "GROUNDLIFT",
     "website": "https://groundlift.de",

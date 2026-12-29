@@ -1,0 +1,17 @@
+/* A separate, always-present full-viewport layer. Pure black at opacity 1;
+   the actual rendered JPG is never changed or dimmed elsewhere. */
+html, body { background: #000; }
+#blackout {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 9999;
+    background: #000;
+    opacity: 1;
+    pointer-events: none;
+    -webkit-transition: opacity 2s linear;
+    transition: opacity 2s linear;
+}
+#blackout.show-graphic { opacity: 0; }

@@ -14,6 +14,18 @@
         <field name="target">new</field>
     </record>
     <menuitem id="menu_graphics_sudhausmain" name="Sudhaus Main" parent="menu_graphics_root" action="action_graphics_sudhausmain" sequence="21" groups="base.group_user"/>
+    <record id="action_graphics_theaterkonzert" model="ir.actions.act_url">
+        <field name="name">Theater Konzert</field>
+        <field name="url">/theaterkonzert</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="menu_graphics_theaterkonzert" name="Theater Konzert" parent="menu_graphics_root" action="action_graphics_theaterkonzert" sequence="22" groups="base.group_user"/>
+    <record id="action_graphics_theatercontrol" model="ir.actions.act_url">
+        <field name="name">Theater Steuerung</field>
+        <field name="url">/theatercontrol</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="menu_graphics_theatercontrol" name="Theater Steuerung" parent="menu_graphics_root" action="action_graphics_theatercontrol" sequence="23" groups="base.group_user"/>
     <menuitem id="menu_graphics_configuration" name="Konfiguration" parent="menu_graphics_root" sequence="90" groups="base.group_system"/>
     <menuitem id="menu_graphics_templates" name="Grafikvorlagen" parent="menu_graphics_configuration" action="action_graphics_template" sequence="10" groups="base.group_system"/>
 </odoo>
