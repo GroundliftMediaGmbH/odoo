@@ -401,6 +401,10 @@ export class GroundliftMusic extends Component {
         this.state.playlistUrl = item.url;
         this.notification.add("Name und Link eingetragen. Zum Merken unten 'Playlist speichern' wählen.", { type: "info" });
     }
+    openPreparation() {
+        if (this.state.fadeMode || this.state.busy) return;
+        window.location.assign("/pos_preparation_display/web?display_id=1");
+    }
     openTablet() {
         this.action.doAction({ type: "ir.actions.act_url", url: "/hintergrundmusik", target: "new" });
     }

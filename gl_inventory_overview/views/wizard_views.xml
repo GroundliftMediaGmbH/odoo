@@ -1,0 +1,72 @@
+<odoo>
+    <record id="view_booking_form" model="ir.ui.view">
+        <field name="name">gl.inventory.booking.form</field>
+        <field name="model">gl.inventory.booking</field>
+        <field name="arch" type="xml">
+            <form string="Warenbewegung buchen">
+                <group>
+                    <field name="line_id" invisible="1" force_save="1"/>
+                    <field name="product_id"/>
+                    <field name="location_id"/>
+                    <field name="uom_id"/>
+                    <field name="snapshot_qty" force_save="1"/>
+                    <field name="mode" widget="radio"/>
+                    <field name="qty"/>
+                    <field name="partner_id" invisible="mode != 'receipt'" options="{'no_create': True}"/>
+                    <field name="reason" required="mode != 'receipt'"/>
+                </group>
+                <div class="text-muted" invisible="mode != 'receipt'">Gelieferte Menge eingeben, nicht den neuen Gesamtbestand. Es wird ein echter Odoo-Wareneingang ohne Einkaufsbestellung gebucht. Vorhandene Einkaufsbestellungen bitte regulär bearbeiten, um doppelte Zugänge zu vermeiden.</div>
+                <div class="text-muted" invisible="mode != 'delta'">Beispiel: -1 für ein entnommenes Getränk oder +2 für eine nachträglich gefundene Menge.</div>
+                <div class="text-muted" invisible="mode != 'count'">Den tatsächlich gezählten Gesamtbestand eingeben. Wenn der Bestand inzwischen geändert wurde, muss der Dialog erneut geöffnet werden.</div>
+                <footer>
+                    <button name="action_apply" type="object" string="Anzahl aktualisieren" class="btn-primary"/>
+                    <button string="Abbrechen" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="view_setup_form" model="ir.ui.view">
+        <field name="name">gl.inventory.setup.form</field>
+        <field name="model">gl.inventory.setup</field>
+        <field name="arch" type="xml">
+            <form string="Produkte hinzufügen">
+                <group>
+                    <field name="company_id" force_save="1"/>
+                    <field name="location_id" options="{'no_create': True}"/>
+                    <field name="target_qty"/>
+                    <field name="formula"/>
+                </group>
+                <button name="action_load_pos_products" type="object" string="POS-Produkte und Rezeptzutaten laden" class="btn-secondary"/>
+                <field name="product_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                <div class="text-muted">Produkte können vor dem Übernehmen ergänzt oder entfernt werden. Vorhandene Positionen werden nicht dupliziert; archivierte werden reaktiviert. Bei jeder neuen Position wird der aktuelle Lagerbestand als Anfangsbestand gespeichert.</div>
+                <footer>
+                    <button name="action_add" type="object" string="Produkte übernehmen" class="btn-primary"/>
+                    <button string="Abbrechen" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="view_supplier_assign_form" model="ir.ui.view">
+        <field name="name">gl.inventory.supplier.assign.form</field>
+        <field name="model">gl.inventory.supplier.assign</field>
+        <field name="arch" type="xml">
+            <form string="Lieferant zuweisen">
+                <group>
+                    <field name="line_ids" widget="many2many_tags" force_save="1"/>
+                    <field name="supplier_id" options="{'no_create': True}"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Lieferant übernehmen" class="btn-primary"/>
+                    <button string="Abbrechen" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_setup" model="ir.actions.act_window">
+        <field name="name">Produkte hinzufügen</field>
+        <field name="res_model">gl.inventory.setup</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_setup_form"/>
+        <field name="target">new</field>
+    </record>
+</odoo>

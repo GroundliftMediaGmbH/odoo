@@ -23,6 +23,7 @@ import pytz
 from markupsafe import Markup, escape
 
 from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 from odoo.osv import expression
 from odoo.tools import html2plaintext
 
@@ -300,8 +301,12 @@ class HelpdeskTicket(models.Model):
             self._gl_fonio_mark_error(_('Veranstaltung nicht eindeutig genug erkannt. Bitte manuell prüfen. Kandidaten: %s') % alt_text)
             return False
 
-        line_vals = self._gl_fonio_prepare_guestlist_line_vals(event, payload, seats)
-        line = self.env['gl.event.guestlist.line'].sudo().create(line_vals)
+        # The guestlist module validates capacity after creating the line.
+        # Roll back the complete reservation if that validation fails, before
+        # the caller catches the exception and records the Helpdesk error.
+        with self.env.cr.savepoint():
+            line_vals = self._gl_fonio_prepare_guestlist_line_vals(event, payload, seats)
+            line = self.env['gl.event.guestlist.line'].sudo().create(line_vals)
 
         self.with_context(gl_fonio_skip_auto_process=True).write({
             'gl_fonio_match_score': match.get('score') or 0.0,
@@ -459,12 +464,55 @@ class HelpdeskTicket(models.Model):
             domain = expression.OR([domain, [('gl_fonio_request_id', '=', request_id)]])
         return self.env['gl.event.guestlist.line'].sudo().search(domain, order='id', limit=1)
 
+    def _gl_fonio_select_price_option(self, event):
+        """Use the guestlist module's own event-linked price options."""
+        event = event.sudo()
+        event.ensure_one()
+        tickets = event.event_ticket_ids.filtered(
+            lambda ticket: not ticket.gl_is_guestlist_summary_ticket
+        )
+        if not tickets:
+            raise UserError(_(
+                'Für die Veranstaltung "%s" ist keine reguläre Ticketart hinterlegt. '
+                'Die Fonio-Reservierung wurde nicht als gratis angelegt.'
+            ) % event.display_name)
+
+        if len(tickets) == 1 and tickets.price >= 0:
+            # Even a single zero-priced real ticket is a regular ticket option,
+            # not the guestlist module's separate "gratis" category.
+            ticket = tickets
+        else:
+            paid_tickets = tickets.filtered(lambda ticket: ticket.price > 0)
+            if not paid_tickets:
+                raise UserError(_(
+                    'Für die Veranstaltung "%s" ist keine positive Ticketpreis-Variante '
+                    'verfügbar. Bitte die Ticketart prüfen; es wurde keine Gratisreservierung angelegt.'
+                ) % event.display_name)
+            ticket = paid_tickets.sorted(key=lambda ticket: (ticket.price, ticket.sequence, ticket.id))[:1]
+
+        # Synchronize before looking up the category: the base module owns
+        # its creation, product link, flags and lifecycle.
+        event._sync_guestlist_price_options()
+        option = self.env['gl.event.guestlist.price.option'].sudo().search([
+            ('event_id', '=', event.id),
+            ('ticket_id', '=', ticket.id),
+            ('active', '=', True),
+            ('is_free', '=', False),
+            ('is_waitlist', '=', False),
+        ], order='id', limit=1)
+        if not option:
+            raise UserError(_(
+                'Für die Ticketart "%s" wurde keine reguläre Gästelisten-Preisoption gefunden.'
+            ) % ticket.display_name)
+        return option
+
     def _gl_fonio_prepare_guestlist_line_vals(self, event, payload, seats):
         Line = self.env['gl.event.guestlist.line'].sudo()
         vals = {
             'event_id': event.id,
             'name': payload.get('caller_name'),
             'quantity': str(seats),
+            'price_option_id': self._gl_fonio_select_price_option(event).id,
             'contact_data': payload.get('caller_phone'),
             'note': self._gl_fonio_guestlist_note(payload),
             'gl_fonio_request_id': payload.get('id'),
@@ -481,6 +529,13 @@ class HelpdeskTicket(models.Model):
             if key is not False:
                 vals[field_name] = key
                 break
+        # Version 19.0.1.3.0 has Telefon but no VVK selection value.
+        # Retain a configured VVK value if supported, otherwise record the
+        # actual booking channel rather than falling back to E-Mail.
+        if 'ordered_by' in Line._fields and 'ordered_by' not in vals:
+            phone_key = self._gl_fonio_resolve_selection_key(Line, 'ordered_by', ['phone', 'Telefon'])
+            if phone_key is not False:
+                vals['ordered_by'] = phone_key
         return vals
 
     def _gl_fonio_guestlist_note(self, payload):
@@ -548,6 +603,7 @@ class HelpdeskTicket(models.Model):
             '<li>Telefon: %s</li>'
             '<li>Anzahl Plätze: %s</li>'
             '<li>Eintragung: VVK / Fonio</li>'
+            '<li>Kategorie / Preis: %s</li>'
             '<li>Match: %s</li>'
             '</ul>'
         ) % (
@@ -557,6 +613,7 @@ class HelpdeskTicket(models.Model):
             escape(payload.get('caller_name') or ''),
             escape(payload.get('caller_phone') or ''),
             escape(line.quantity or ''),
+            escape(line.price_option_id.display_name or ''),
             escape(self.gl_fonio_match_reason or ''),
         ))
         return True

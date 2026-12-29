@@ -1,0 +1,39 @@
+<odoo>
+    <record id="event_announcement_settings_form" model="ir.ui.view">
+        <field name="name">gl.app.settings.event.announcement</field>
+        <field name="model">gl.app.settings</field>
+        <field name="inherit_id" ref="gl_app_manager.settings_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Automatische Veranstaltungsankündigungen">
+                    <field name="event_push_auto"/>
+                    <field name="event_push_stage_id" required="event_push_auto" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="event_push_title"/>
+                    <field name="event_push_body"/>
+                    <div class="text-muted" colspan="2">Phase „Angekündigt“ auswählen. Platzhalter: {title} = Veranstaltungsname, {date} = Datum, {time} = Beginn (Ortszeit München). Versand über die bestehende Push-Kategorie Veranstaltungen. Nur neue Phasenwechsel, keine rückwirkenden Ankündigungen beim Aktivieren.</div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+    <record id="event_announcement_push_list" model="ir.ui.view">
+        <field name="name">gl.app.push.list.event.announcement</field>
+        <field name="model">gl.app.push</field>
+        <field name="inherit_id" ref="gl_app_manager.push_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='media_content_id']" position="after">
+                <field name="announcement_event_id" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="event_announcement_push_form" model="ir.ui.view">
+        <field name="name">gl.app.push.form.event.announcement</field>
+        <field name="model">gl.app.push</field>
+        <field name="inherit_id" ref="gl_app_manager.push_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='media_content_id']" position="after">
+                <field name="event_announcement" invisible="not event_announcement"/>
+                <field name="announcement_event_id" invisible="not event_announcement"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="gl_pos_line_touch_controls.ProductScreen" t-inherit="point_of_sale.ProductScreen" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('subpads')]/Numpad" position="after">
+            <!-- Same cashier permission and same cancellation handler as the
+                 original ControlButtons menu. No paid-receipt refund shortcut. -->
+            <button t-if="currentOrder and !currentOrder.finalized and pos.cashier._role != 'minimal'"
+                    type="button" class="btn btn-secondary btn-lg w-100 gl-pos-cancel-order"
+                    t-on-click="() => pos.onDeleteOrder(currentOrder)">
+                <i class="fa fa-trash me-2" aria-hidden="true"/>
+                Cancel current order
+            </button>
+        </xpath>
+    </t>
+
+    <!-- Move the native payment-tip action into the payment-method area, as
+         its first item on desktop and mobile. Keep all config checks, active
+         amount and addTip handler exactly as in the original button. -->
+    <t t-name="gl_pos_line_touch_controls.PaymentScreenButtons" t-inherit="point_of_sale.PaymentScreenButtons" t-inherit-mode="extension">
+        <xpath expr="//button[@t-on-click='addTip']" position="replace"/>
+        <xpath expr="//div[hasclass('payment-buttons')]/div[button[@t-on-click='openCashbox']]" position="attributes">
+            <attribute name="t-if">pos.config.iface_cashdrawer or pos.config.ship_later</attribute>
+        </xpath>
+    </t>
+    <t t-name="gl_pos_line_touch_controls.PaymentScreenMethods" t-inherit="point_of_sale.PaymentScreenMethods" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('paymentmethods')]/t[@t-foreach='payment_methods_from_config']" position="before">
+            <button t-if="pos.config.iface_tipproduct and pos.config.tip_product_id"
+                    type="button" class="button btn btn-secondary btn-lg d-flex justify-content-between align-items-baseline w-100 lh-lg gl-pos-tip-first"
+                    t-att-class="{ 'highlight active text-action': currentOrder.getTip() }"
+                    t-on-click="addTip">
+                <span t-attf-class="{{currentOrder.getTip() ? 'me-auto' : 'mx-auto' }}"><i class="fa fa-heart me-2" />Tip</span>
+                <t t-if="currentOrder.getTip() != 0">
+                    <t t-esc="env.utils.formatCurrency(currentOrder.getTip())" />
+                </t>
+            </button>
+        </xpath>
+    </t>
+</templates>

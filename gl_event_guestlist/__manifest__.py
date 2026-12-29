@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Groundlift Event Gästeliste',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.4.0',
     'category': 'Marketing/Events',
     'summary': 'Gästeliste mit QR-Check-in direkt an Veranstaltungen',
     'description': """
@@ -17,6 +17,9 @@ Wenn verkaufte/registrierte Plätze plus verbindliche Gästelistenplätze die gl
 Wartelisten-Einträge werden als eigene Kategorie geführt und nicht auf die Kapazität angerechnet.
 Im Tickets-Tab wird zusätzlich eine technische Summenzeile "Gästeliste" ohne Produkt erzeugt,
 deren Registrierungszahl der Summe der verbindlichen Gästelistenplätze ohne Warteliste entspricht.
+Kanban und Teilnehmer-Smartbutton zeigen verkaufte Tickets + Gratistickets = Teilnehmer.
+Zugeordnete POS-Registrierungen ersetzen die jeweiligen Gästelistenplätze in allen Summen;
+Gästelisteneinträge und deren Empfangs-Check-in bleiben bestehen.
 Zusätzlich erzeugt jede Veranstaltung einen QR-Link auf eine öffentliche,
 token-geschützte Check-in-Seite zum Abhaken der Gäste.
     """,
@@ -25,6 +28,7 @@ token-geschützte Check-in-Seite zum Abhaken der Gäste.
     'license': 'LGPL-3',
     'depends': [
         'event_sale',
+        'pos_event',
         'website',
         'hr',
     ],

@@ -63,6 +63,8 @@
                                     <field name="power_cost_enabled"/>
                                     <field name="power_entity_ids" widget="many2many_tags" options="{'no_create': True}" invisible="not power_cost_enabled"/>
                                     <field name="power_price_kwh" invisible="not power_cost_enabled"/>
+                                    <field name="power_max_daily_kwh" invisible="not power_cost_enabled"/>
+                                    <field name="power_max_event_cost" invisible="not power_cost_enabled"/>
                                     <field name="power_refresh_minutes" invisible="not power_cost_enabled"/>
                                     <p class="text-muted" invisible="not power_cost_enabled">Mehrere ausgewählte Stromzähler werden addiert. Empfohlen sind Energiezähler mit kWh/Wh/MWh. Alternativ können W/kW/MW-Sensoren verwendet werden; deren Leistung wird über die Zeit integriert.</p>
                                 </group>
@@ -77,7 +79,7 @@
                                 <group string="Odoo-Veranstaltungsfelder">
                                     <field name="power_actual_field_name"/>
                                     <field name="power_budget_field_name"/>
-                                    <p class="text-muted">Standard-IST: x_studio_event_kalk_ist_sonstige_kosten · Standard-SOLL: x_studio_event_kalk_soll_sonstige_kosten. Beide technischen Feldnamen können jederzeit auf ein anderes numerisches Feld von event.event geändert werden.</p>
+                                    <p class="text-muted">Standard-IST: gl_ha_power_actual_cost · Standard-SOLL: gl_ha_power_budget_cost. Beide technischen Feldnamen können jederzeit auf ein anderes numerisches Feld von event.event geändert werden.</p>
                                 </group>
                                 <group string="Status">
                                     <field name="power_current_average_cost" readonly="1"/>

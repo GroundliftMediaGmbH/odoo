@@ -1,0 +1,170 @@
+/* Plain viewport units and aspect-ratio queries also work in TV browsers
+   that discard CSS math functions. Keep a safe size before viewport units. */
+* { box-sizing: border-box; }
+html, body, #stage, .screen { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+html, body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+    background: #02030c;
+    color: #fff;
+    font-family: Rubik, "Helvetica Neue", Arial, sans-serif;
+    cursor: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-font-smoothing: antialiased;
+}
+.screen {
+    position: relative;
+    background-color: #001e42;
+    background-image: radial-gradient(ellipse at 68% 32%, #094270 0%, transparent 64%),
+                      linear-gradient(160deg, #00002b, #001e42 60%, #030617);
+}
+h1, dl, dd { margin: 0; }
+
+/* The visible logo occupies 646 x 217 px at (764,188) in Foyer_Logo.png.
+   Both axes are explicit so the TV does not infer a ratio from the full
+   transparent 2160 x 3840 layer or from a downsampled texture. */
+.brand {
+    width: 17%;
+    max-width: 27vh;
+    background: url("../img/templates/foyer/Foyer_Logo.png") no-repeat 50.4624% 5.1891%;
+    background-size: 334.3653% 1769.5853%;
+}
+.brand::before { content: ""; display: block; padding-top: 33.5914%; }
+#welcome { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+#welcome .brand { width: 65%; max-width: 66vh; }
+#welcome h1 {
+    text-align: center;
+    font-size: 36px;
+    font-size: 5vh;
+    line-height: 1.15;
+    font-weight: 400;
+    letter-spacing: .01em;
+}
+#welcome h1::before {
+    content: "";
+    display: block;
+    margin: 5.5vh auto 4.5vh;
+    width: 12vw;
+    max-width: 11vh;
+    height: .42vh;
+    min-height: 2px;
+    background: #dc232d;
+}
+
+/* A decoder with no object-fit support still preserves the intrinsic ratio. */
+.art, .shade, .art img, .poster {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+#stage { position: relative; background: #000; }
+.art { overflow: hidden; }
+.art img, .poster {
+    display: block;
+    margin: auto;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+}
+.poster { background: #000; }
+.art .blur { display: none; }
+@supports (object-fit: contain) {
+    .art img, .poster { width: 100%; height: 100%; object-fit: contain; }
+    .art img { object-position: 50% 30%; }
+    .art .blur { display: block; object-fit: cover; transform: scale(1.16); filter: blur(3vh) brightness(.53); }
+}
+.shade {
+    background: linear-gradient(180deg, rgba(2,7,22,.569) 0%, transparent 28%, rgba(3,6,17,.149) 40%,
+                                rgba(2,6,23,.702) 68%, rgba(3,6,20,.980) 100%),
+                linear-gradient(58deg, rgba(3,7,24,.651) 0%, transparent 62%);
+}
+.event .brand { position: absolute; left: 5.6%; top: 6%; }
+.sold {
+    position: absolute;
+    right: 0;
+    top: 6%;
+    padding: .48em 1.32em .48em 1.55em;
+    background: #d6222d;
+    -webkit-clip-path: polygon(6% 0, 100% 0, 100% 100%, 0 100%);
+    clip-path: polygon(6% 0, 100% 0, 100% 100%, 0 100%);
+    font-size: 34px;
+    font-size: 4.8vh;
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: .04em;
+}
+.details {
+    position: absolute;
+    left: 5.6%;
+    right: 5.6%;
+    bottom: 6.7%;
+    text-shadow: 0 .04em .42em rgba(0,0,0,.60);
+}
+.date, dt {
+    color: #f0cf91;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .11em;
+}
+.date { font-size: 20px; font-size: 2.8vh; line-height: 1.25; }
+.category:not(:empty)::after {
+    content: "";
+    display: inline-block;
+    height: .85em;
+    width: .12em;
+    margin: 0 .8em;
+    background: #ef3941;
+    vertical-align: -.025em;
+}
+.heading {
+    margin: 1.8vh 0 3.8vh;
+    font-size: 62px;
+    font-size: 8.6vh;
+    line-height: 1.04;
+    max-height: 30vh;
+    overflow: hidden;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+.heading h1 { font-size: 1em; font-weight: 700; font-weight: 750; letter-spacing: -.025em; }
+.subtitle:not(:empty) { font-size: .64em; line-height: 1.12; margin-top: .18em; }
+dl { display: flex; align-items: stretch; }
+dl div { min-width: 0; }
+dl div + div {
+    border-left: 1px solid rgba(255,255,255,.45);
+    padding-left: 3.5vw;
+    margin-left: 3.5vw;
+}
+dt { font-size: 16px; font-size: 2.25vh; line-height: 1.2; margin-bottom: .28em; }
+dd { font-size: 41px; font-size: 5.7vh; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.start { white-space: nowrap; }
+
+/* Switch to width-based sizing at the original design's breakpoints. */
+@media (min-height: 667px) { dl div + div { border-left-width: .15vh; } }
+@media (max-aspect-ratio: 48/31) { .sold { font-size: 3.1vw; } }
+@media (max-aspect-ratio: 57/40) { dd { font-size: 4vw; } }
+@media (max-aspect-ratio: 43/33) { .heading { font-size: 6.6vw; } }
+@media (max-aspect-ratio: 14/11) { .date { font-size: 2.2vw; } }
+@media (max-aspect-ratio: 45/38) { dt { font-size: 1.9vw; } }
+@media (max-aspect-ratio: 25/26) { #welcome h1 { font-size: 5.2vw; } }
+@media (max-aspect-ratio: 11/12) { #welcome h1::before { margin-top: 6vw; } }
+@media (max-aspect-ratio: 9/10) { #welcome h1::before { margin-bottom: 5vw; } }
+
+@media (orientation: portrait) {
+    .art img:not(.blur) { max-height: 68%; bottom: auto; object-position: 50% 54%; }
+    .shade { background: linear-gradient(rgba(2,7,24,.612), transparent 22%, transparent 37%, rgba(3,6,25,.78) 62%, #030614 100%); }
+    .event .brand { width: 29%; max-width: none; }
+    .sold { font-size: 4.3vw; }
+    .details { bottom: 8%; }
+    .date { font-size: 3.3vw; line-height: 1.55; }
+    .heading { font-size: 9.5vw; max-height: 31vh; }
+    dt { font-size: 3.3vw; }
+    dd { font-size: 6vw; }
+    dl div + div { padding-left: 5vw; margin-left: 5vw; }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="gl_inventory_overview.ReceiptField">
+        <div class="o_gl_receipt_field" t-on-click.stop="() => {}" t-on-dblclick.stop="() => {}">
+            <input t-if="enabled" type="text" inputmode="decimal" class="o_input o_gl_receipt_input" autocomplete="off" aria-label="Frisch geliefert – mit Enter buchen" title="Liefermenge eingeben und mit Enter buchen" t-att-value="state.value" t-att-readonly="state.busy || state.uncertain" t-att-aria-busy="state.busy ? 'true' : 'false'" t-on-input="onInput" t-on-focus="onFocus" t-on-keydown.stop="onKeydown"/>
+            <span t-else="">0</span>
+        </div>
+    </t>
+</templates>

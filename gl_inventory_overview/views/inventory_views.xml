@@ -1,0 +1,116 @@
+<odoo>
+    <record id="view_inventory_list" model="ir.ui.view">
+        <field name="name">gl.inventory.line.list</field>
+        <field name="model">gl.inventory.line</field>
+        <field name="arch" type="xml">
+            <list string="Inventar" default_order="product_id, location_id" decoration-danger="formula_error or on_hand &lt; 0" decoration-warning="not formula_error and on_hand &gt;= 0 and on_hand &lt; target_qty">
+                <header>
+                    <button name="action_reset_period" type="object" string="Neue Auswertung" groups="stock.group_stock_manager" confirm="Für alle ausgewählten Positionen wird der aktuelle Bestand zum Anfangsbestand. Die bisherigen Lagerbewegungen bleiben erhalten. Fortfahren?"/>
+                    <button name="action_assign_supplier" type="object" string="Lieferant zuweisen" groups="stock.group_stock_manager"/>
+                    <button name="action_refresh" type="object" string="Aktualisieren" display="always" icon="fa-refresh"/>
+                </header>
+                <field name="active" column_invisible="True"/>
+                <field name="product_id"/>
+                <field name="on_hand"/>
+                <field name="receipt_input" widget="gl_inventory_receipt" readonly="1"/>
+                <field name="delivered" optional="hide"/>
+                <field name="sold"/>
+                <field name="difference" decoration-danger="formula_error"/>
+                <button name="action_correct" type="object" string="Bestand korrigieren" icon="fa-pencil" invisible="not active"/>
+                <field name="supplier_id" optional="show"/>
+                <field name="uom_id" optional="show"/>
+                <field name="location_id" optional="show"/>
+                <field name="target_qty" optional="hide"/>
+                <field name="opening_qty" optional="hide"/>
+                <field name="correction" optional="hide"/>
+                <field name="other" optional="hide"/>
+                <field name="period_start" optional="hide"/>
+                <field name="formula" optional="hide"/>
+                <field name="formula_error" optional="show"/>
+                <field name="category_id" optional="hide"/>
+                <field name="company_id" optional="hide" groups="base.group_multi_company"/>
+                <button name="action_history" type="object" icon="fa-history" string="Verlauf"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_inventory_form" model="ir.ui.view">
+        <field name="name">gl.inventory.line.form</field>
+        <field name="model">gl.inventory.line</field>
+        <field name="arch" type="xml">
+            <form string="Inventarposition">
+                <header>
+                    <button name="action_receive" type="object" string="Anzahl aktualisieren" class="oe_highlight" invisible="not id or not active"/>
+                    <button name="action_correct" type="object" string="Bestand korrigieren" invisible="not id or not active"/>
+                    <button name="action_history" type="object" string="Lagerbewegungen" invisible="not id"/>
+                    <button name="action_reset_period" type="object" string="Neue Auswertung" groups="stock.group_stock_manager" invisible="not id" confirm="Den aktuellen Bestand als neuen Anfangsbestand übernehmen?"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Archiviert" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <group>
+                        <group string="Produkt und Lagerort">
+                            <field name="company_id" readonly="id"/>
+                            <field name="product_id" readonly="id" options="{'no_create': True}"/>
+                            <field name="location_id" readonly="id" options="{'no_create': True}"/>
+                            <field name="uom_id"/>
+                            <field name="category_id"/>
+                            <field name="supplier_id" options="{'no_create': True}" domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]"/>
+                        </group>
+                        <group string="Auswertung">
+                            <field name="period_start"/>
+                            <field name="opening_qty"/>
+                            <field name="on_hand"/>
+                            <field name="delivered"/>
+                            <field name="sold"/>
+                            <field name="correction"/>
+                            <field name="other"/>
+                            <field name="difference"/>
+                            <field name="formula_error" invisible="not formula_error"/>
+                        </group>
+                    </group>
+                    <group string="Bestellung und Differenzberechnung">
+                        <field name="target_qty"/>
+                        <field name="formula"/>
+                    </group>
+                    <div class="text-muted">
+                        <p>Erlaubte Variablen: vorhanden, geliefert, verkauft, anfang, sollbestand, korrektur, sonstige.</p>
+                        <p>Rechenzeichen: +, -, *, /, Klammern; Funktionen: min(), max(), abs(). Dezimalzahlen mit Punkt.</p>
+                        <p>Bestellbedarf: max(0, sollbestand - vorhanden). Ungeklärte Abweichung einschließlich manueller Korrekturen: anfang + geliefert - verkauft + sonstige - vorhanden.</p>
+                        <p>Verkauft enthält nur bestätigte POS-Lagerabgänge abzüglich Rücknahmen. Bei aufgeschobener Bestandsbuchung erst nach Verbuchung der Kasse sichtbar.</p>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_inventory_search" model="ir.ui.view">
+        <field name="name">gl.inventory.line.search</field>
+        <field name="model">gl.inventory.line</field>
+        <field name="arch" type="xml">
+            <search string="Inventar durchsuchen">
+                <field name="product_id"/>
+                <field name="location_id"/>
+                <field name="category_id"/>
+                <field name="supplier_id"/>
+                <filter name="no_supplier" string="Ohne Lieferant" domain="[('supplier_id', '=', False)]"/>
+                <separator/>
+                <filter name="archived" string="Archiviert" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_supplier" string="Lieferant" context="{'group_by': 'supplier_id'}"/>
+                    <filter name="group_location" string="Lagerort" context="{'group_by': 'location_id'}"/>
+                    <filter name="group_category" string="Kategorie" context="{'group_by': 'category_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_inventory" model="ir.actions.act_window">
+        <field name="name">Inventarübersicht</field>
+        <field name="res_model">gl.inventory.line</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_inventory_list"/>
+        <field name="search_view_id" ref="view_inventory_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Noch keine Inventarpositionen.</p>
+            <p>Unter „Produkte hinzufügen“ können Lagerverantwortliche mehrere Produkte aus dem POS und deren Rezeptzutaten übernehmen.</p>
+        </field>
+    </record>
+</odoo>

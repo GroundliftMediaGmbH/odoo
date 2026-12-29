@@ -6,7 +6,7 @@ from odoo import api, fields, models, _
 
 _logger = logging.getLogger(__name__)
 
-EVENT_COST_FIELD = 'x_studio_event_kalk_ist_servicepersonal'
+EVENT_COST_FIELD = 'gl_service_cost_plan_source'
 
 # Odoo verwendet in vielen Datenbanken `hourly_cost` für „Stündliche Kosten".
 # Die weiteren Namen sind bewusste Fallbacks, damit das Modul auch mit Studio-/Custom-Feldern robust bleibt.
@@ -111,6 +111,12 @@ class GLServiceShift(models.Model):
         employee = employee.sudo() if employee else employee
         if not employee or not employee.exists():
             return 0.0
+        wage = employee._gl_get_timesheet_hourly_wage()
+        if wage > 0:
+            return float(wage)
+        for candidate in EMPLOYEE_HOURLY_COST_FIELD_CANDIDATES:
+            if candidate in employee._fields and employee[candidate]:
+                return float(employee[candidate])
         field_name = self._gl_employee_hourly_cost_field()
         if not field_name:
             _logger.warning(
@@ -209,36 +215,80 @@ class GLServiceShift(models.Model):
         return True
 
     @api.model
+    def _gl_service_cost_values(self, event):
+        Shift = self.sudo()
+        Attendance = self.env['hr.attendance'].sudo()
+        shifts = Shift.search([('active', '=', True), '|', ('event_id', '=', event.id), ('project_id', '!=', False)])
+        selected = Shift.browse()
+        for shift in shifts:
+            targets = shift._gl_service_staff_cost_target_events()
+            if shift.event_id.id == event.id or (not shift.event_id and targets.ids == [event.id]):
+                if shift.event_id or (shift.start_datetime and shift.end_datetime and event.date_begin and event.date_end and shift.start_datetime < event.date_end + timedelta(hours=4) and shift.end_datetime > event.date_begin - timedelta(hours=4)):
+                    selected |= shift
+        if not selected:
+            return {'gl_service_cost_plan_known': bool(event.gl_service_cost_plan_known), 'gl_service_cost_plan_source': 0.0, 'gl_service_cost_actual_known': False, 'gl_service_cost_source_note': 'Keine eindeutig zugeordnete Serviceschicht.'}
+        lines = selected.line_ids.filtered(lambda l: l.state == 'accepted' and l.role == 'desired')
+        note = []
+        plan = 0.0
+        planned_intervals = {}
+        plan_known = True
+        actual = 0.0
+        actual_known = bool(lines) and bool(event.date_end and event.date_end <= fields.Datetime.now())
+        used = set()
+        for line in lines:
+            shift = line.shift_id
+            start = line.planned_start_datetime or shift.start_datetime
+            end = line.planned_end_datetime or shift.end_datetime
+            employee = line.employee_id
+            wage = shift._gl_employee_hourly_cost(employee)
+            if not start or not end or end <= start or not employee or wage <= 0:
+                plan_known = actual_known = False
+                note.append('Fehlende Schichtzeit, Mitarbeiter oder Stundenlohn.')
+                continue
+            planned_intervals.setdefault(employee.id, []).append((start,end,wage))
+            if end > fields.Datetime.now():
+                actual_known = False
+                continue
+            attendance = Attendance.search([('employee_id', '=', employee.id), ('check_in', '<', end), '|', ('check_out', '=', False), ('check_out', '>', start)])
+            if not attendance or any(not att.check_out for att in attendance):
+                actual_known = False
+                note.append('Mindestens eine zugeteilte Kraft hat keine abgeschlossene Anwesenheit.')
+                continue
+            other_lines = self.env['gl.service.shift.line'].sudo().search([('employee_id', '=', employee.id), ('state', '=', 'accepted'), ('role', '=', 'desired'), ('shift_id.active', '=', True), ('shift_id', 'not in', selected.ids)])
+            for att in attendance:
+                ambiguous = any((other.planned_start_datetime or other.shift_id.start_datetime) and (other.planned_end_datetime or other.shift_id.end_datetime) and (other.planned_start_datetime or other.shift_id.start_datetime) < att.check_out and (other.planned_end_datetime or other.shift_id.end_datetime) > att.check_in for other in other_lines)
+                if ambiguous or att.check_in < start - timedelta(hours=4) or att.check_out > end + timedelta(hours=4) or att.check_out <= att.check_in:
+                    actual_known = False
+                    note.append('Anwesenheit überschneidet weitere Schicht oder liegt deutlich außerhalb des Zeitfensters; manuell prüfen.')
+                    continue
+                if att.id not in used:
+                    used.add(att.id)
+                    actual += (att.check_out - att.check_in).total_seconds() / 3600.0 * wage
+        for intervals in planned_intervals.values():
+            last_end=None
+            for start,end,wage in sorted(intervals):
+                effective_start=max(start,last_end) if last_end else start
+                if end>effective_start:
+                    plan+=(end-effective_start).total_seconds()/3600*wage
+                last_end=max(last_end,end) if last_end else end
+        vals = {'gl_service_cost_plan_known': plan_known, 'gl_service_cost_actual_known': actual_known,
+                'gl_service_cost_source_note': '\n'.join(dict.fromkeys(note)) or ('Zugesagte Kräfte; IST erst nach Schichtende und Ausstempeln.' if not actual_known else 'Abgeschlossene Anwesenheiten × Stundenlohn.')}
+        if plan_known:
+            vals['gl_service_cost_plan_source'] = round(plan, 2)
+        if actual_known:
+            vals['gl_service_cost_actual_source'] = round(actual, 2)
+        return vals
+
+    @api.model
     def _gl_write_service_staff_event_costs(self, events):
-        Event = self.env['event.event'].sudo()
-        if EVENT_COST_FIELD not in Event._fields:
-            _logger.warning('Das Feld %s existiert auf event.event nicht. Servicepersonalkosten wurden nicht geschrieben.', EVENT_COST_FIELD)
-            return 0
-
-        events = events.sudo().exists()
-        if not events:
-            return 0
-
-        Shift = self.env['gl.service.shift'].sudo()
-        updated = 0
-
-        for event in events:
-            total = 0.0
-
-            # Direkte Event-Schichten + alle Projekt-Schichten, da Projekt→Event-Beziehungen datenbankabhängig sein können.
-            candidate_shifts = Shift.search([
-                ('active', '=', True),
-                '|',
-                ('event_id', '=', event.id),
-                ('project_id', '!=', False),
-            ])
-            for shift in candidate_shifts:
-                if _recordset_contains(shift._gl_service_staff_cost_target_events(), event):
-                    total += shift._gl_service_staff_cost_amount()
-
-            event.with_context(gl_service_staff_cost_write=True).write({EVENT_COST_FIELD: round(total, 2)})
-            updated += 1
-        return updated
+        count = 0
+        for event in events.sudo().exists():
+            vals = self._gl_service_cost_values(event)
+            changed = {k: v for k, v in vals.items() if event[k] != v}
+            if changed:
+                event.with_context(gl_service_staff_cost_write=True).write(changed)
+            count += 1
+        return count
 
     @api.model
     def _gl_recompute_all_service_staff_event_costs(self):

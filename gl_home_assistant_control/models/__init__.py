@@ -12,3 +12,5 @@ from . import ha_rule
 from . import ha_dashboard
 
 from . import ha_device_access
+
+from . import event_power

@@ -1,0 +1,107 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <data noupdate="1">
+    <record id="app_tile_home_hero" model="gl.app.text">
+      <field name="key">tile.home.hero</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Home</field>
+      <field name="source">Titelbild</field>
+    </record>
+    <record id="app_tile_home_banner" model="gl.app.text">
+      <field name="key">tile.home.banner</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Home</field>
+      <field name="source">Banner / Aktionen</field>
+    </record>
+    <record id="app_tile_home_special" model="gl.app.text">
+      <field name="key">tile.home.special</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Home</field>
+      <field name="source">Individuelle Home-Kacheln</field>
+    </record>
+    <record id="app_tile_home_highlight" model="gl.app.text">
+      <field name="key">tile.home.highlight</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Home</field>
+      <field name="source">Veranstaltungs-Highlights</field>
+    </record>
+    <record id="app_tile_events_card" model="gl.app.text">
+      <field name="key">tile.events.card</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Events</field>
+      <field name="source">Veranstaltungskarten</field>
+    </record>
+    <record id="app_tile_events_travel" model="gl.app.text">
+      <field name="key">tile.events.travel</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Events</field>
+      <field name="source">Zusätzliche Anreise-Karten</field>
+    </record>
+    <record id="app_tile_cinema_highlight" model="gl.app.text">
+      <field name="key">tile.cinema.highlight</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Kino</field>
+      <field name="source">Film-Highlights</field>
+    </record>
+    <record id="app_tile_media_video" model="gl.app.text">
+      <field name="key">tile.media.video</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Mediathek</field>
+      <field name="source">Video-Karten</field>
+    </record>
+    <record id="app_tile_media_live" model="gl.app.text">
+      <field name="key">tile.media.live</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Mediathek</field>
+      <field name="source">Livestream-Karten</field>
+    </record>
+    <record id="app_tile_tickets_my" model="gl.app.text">
+      <field name="key">tile.tickets.my</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Tickets</field>
+      <field name="source">Meine Tickets</field>
+    </record>
+    <record id="app_tile_tickets_orders" model="gl.app.text">
+      <field name="key">tile.tickets.orders</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Tickets</field>
+      <field name="source">Meine Vorbestellungen</field>
+    </record>
+    <record id="app_tile_tickets_gifts" model="gl.app.text">
+      <field name="key">tile.tickets.gifts</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Tickets</field>
+      <field name="source">Geht auf mich!</field>
+    </record>
+    <record id="app_tile_tickets_favorites" model="gl.app.text">
+      <field name="key">tile.tickets.favorites</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Tickets</field>
+      <field name="source">Merkliste</field>
+    </record>
+    <record id="app_tile_tickets_vouchers" model="gl.app.text">
+      <field name="key">tile.tickets.vouchers</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Tickets</field>
+      <field name="source">Gutscheine</field>
+    </record>
+    <record id="app_tile_tickets_crew" model="gl.app.text">
+      <field name="key">tile.tickets.crew</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Tickets</field>
+      <field name="source">Meine Crew</field>
+    </record>
+    <record id="app_tile_tickets_personal" model="gl.app.text">
+      <field name="key">tile.tickets.personal</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Tickets</field>
+      <field name="source">Persönliche Veranstaltungshinweise</field>
+    </record>
+    <record id="app_tile_settings_contact" model="gl.app.text">
+      <field name="key">tile.settings.contact</field>
+      <field name="kind">tile</field>
+      <field name="area">Kacheln · Einstellungen</field>
+      <field name="source">Kontakt</field>
+    </record>
+  </data>
+</odoo>

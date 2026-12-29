@@ -2,7 +2,7 @@
 {
     "name": "Inbox Filter",
     "summary": "GPT-gestützte CRM-Inbox-Sortierung mit vollständigem HTML-Mail- und Attachment-Transfer in Helpdesk, Projekte, Events, ToDos und Historie.",
-    "version": "19.0.1.2.1",
+    "version": "19.0.1.3.0",
     "category": "Sales/CRM",
     "author": "Groundlift / OpenAI",
     "website": "https://groundlift.de",
@@ -27,6 +27,7 @@
         "views/inbox_filter_settings_views.xml",
         "views/crm_menu_views.xml",
         "wizards/inbox_filter_wizard_views.xml",
+        "views/inbox_filter_move_views.xml",
     ],
     "assets": {
         "web.assets_backend": [

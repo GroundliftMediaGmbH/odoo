@@ -1,13 +1,16 @@
 # -*- coding: utf-8 -*-
 import logging
 
-from odoo import api, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
 
 
 class CrmLead(models.Model):
     _inherit = "crm.lead"
+
+    inbox_filter_moved_out = fields.Boolean(copy=False, readonly=True, index=True)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -88,3 +91,24 @@ class CrmLead(models.Model):
 
     def action_open_inbox_filter(self):
         return self.env.ref("inbox_filter.action_inbox_filter_workspace").read()[0]
+
+    def action_inbox_filter_move(self):
+        self.ensure_one()
+        self.check_access("write")
+        if self.inbox_filter_moved_out:
+            raise UserError(_("Dieser CRM-Datensatz wurde bereits in ein anderes Objekt verschoben."))
+        service = self.env["inbox.filter.service"]
+        history, category = service._manual_move_previous(self)
+        labels = dict(self.env["inbox.filter.history"]._fields["category"].selection)
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Verschieben in..."),
+            "res_model": "inbox.filter.move.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {
+                "default_lead_id": self.id,
+                "default_previous_category": labels.get(category, category),
+                "default_locked_history": bool(history.perfect_recognized),
+            },
+        }

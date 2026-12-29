@@ -1,0 +1,9 @@
+<odoo>
+    <record id="action_barcode_print" model="ir.actions.act_url">
+        <field name="name">Barcode-Druck</field>
+        <field name="url">/gl-inventar/barcodes</field>
+        <field name="target">self</field>
+    </record>
+    <menuitem id="menu_barcode_print" name="Barcode-Druck" parent="menu_root"
+              action="action_barcode_print" sequence="45" groups="gl_equipment_inventory.group_employee"/>
+</odoo>

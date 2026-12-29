@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import logging
 from hmac import compare_digest
 from datetime import timedelta
 from markupsafe import Markup, escape
@@ -9,6 +10,9 @@ from odoo import http
 from odoo.exceptions import ValidationError
 from odoo.http import request
 from odoo.tools.misc import formatLang
+
+
+_logger = logging.getLogger(__name__)
 
 
 class EventArtistPortalController(http.Controller):
@@ -184,6 +188,24 @@ class EventArtistPortalController(http.Controller):
             'error': error,
             'contact_draft': '',
         }
+        # Token has been validated by the existing controller. Read only:
+        # never refresh/write internal calculations from a public GET.
+        media_values['deal_fee'] = False
+        if media_values['portal_active'] and event._artist_portal_deal_visible():
+            try:
+                with request.env.cr.savepoint():
+                    source = event._gl_ticket_values()
+                    amounts, warning = event._gl_calc_deal_amounts(source)
+                    if amounts is not None:
+                        currency = event.currency_id or event.company_id.currency_id
+                        media_values['deal_fee'] = {
+                            'gross': formatLang(request.env, amounts[0], currency_obj=currency),
+                            'net': formatLang(request.env, amounts[1], currency_obj=currency),
+                            'basis': formatLang(request.env, event._gl_calc_deal_basis(source), currency_obj=currency),
+                        }
+            except Exception:
+                # A calculation failure must never disable the rest of the portal.
+                _logger.exception('Artist fee could not be calculated for event %s', event.id)
         # In Gebucht there is no guest-list UI; avoid creating ticket/guest-list
         # price options just because an artist opens the media upload portal.
         if not media_values['guestlist_active']:
@@ -203,7 +225,10 @@ class EventArtistPortalController(http.Controller):
 
         global_remaining = event._get_remaining_seats_after_guestlist()
         ticket_rows = []
-        total_sold = 0
+        # Match the backend participant total: event-level registrations
+        # (also without a ticket category) plus all binding guestlist places.
+        # The synthetic guestlist summary ticket must not be added separately.
+        total_visitors = (event.seats_taken or 0) + event._get_guestlist_counted_qty()
         total_portal_box_office = 0
         total_portal_guestlist = 0
 
@@ -215,7 +240,6 @@ class EventArtistPortalController(http.Controller):
 
         for ticket in real_tickets:
             sold = ticket.seats_taken or 0
-            total_sold += sold
             guestlist_qty = ticket._get_guestlist_counted_qty_for_ticket()
             portal_box_office_qty = sum(
                 active_lines.filtered(
@@ -281,7 +305,7 @@ class EventArtistPortalController(http.Controller):
             'box_office_rows': box_office_rows,
             'option_labels': option_labels,
             'portal_lines': portal_lines,
-            'total_sold': total_sold,
+            'total_visitors': total_visitors,
             'overall_remaining': overall_remaining,
             'total_portal_guestlist': total_portal_guestlist,
             'total_portal_box_office': total_portal_box_office,

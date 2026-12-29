@@ -47,7 +47,8 @@ class InboxFilterBatch(models.Model):
 
     @api.model
     def _eligible_domain(self, mode):
-        domain = [("perfect_recognized", "=", False), ("active", "=", True)]
+        domain = [("perfect_recognized", "=", False), ("active", "=", True),
+                  ("manual_thread_transferred", "=", False), ("lead_id.inbox_filter_moved_out", "!=", True)]
         if mode in ("errors", "automatic_errors"):
             domain.append(("status", "=", "error"))
         return domain
@@ -190,7 +191,7 @@ class InboxFilterBatch(models.Model):
             self._finish_if_complete(batch)
             return self.get_progress(batch.id)
 
-        if history.perfect_recognized:
+        if history.perfect_recognized or history.manual_thread_transferred or history.lead_id.inbox_filter_moved_out:
             line.write({"state": "skipped", "message": _("Als perfekt erkannt markiert und daher übersprungen.")})
             self._advance_counts(batch, skipped=1, message=line.message)
             self._finish_if_complete(batch)
@@ -320,6 +321,8 @@ class InboxFilterBatch(models.Model):
         due = History.search_count([
             ("status", "=", "error"),
             ("perfect_recognized", "=", False),
+            ("manual_thread_transferred", "=", False),
+            ("lead_id.inbox_filter_moved_out", "!=", True),
             ("active", "=", True),
             "|", ("next_retry_at", "=", False), ("next_retry_at", "<=", now),
         ])

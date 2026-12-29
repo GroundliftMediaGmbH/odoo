@@ -1,7 +1,15 @@
-# Groundlift Fonio Gästeliste 19.0.3.0.0
+# Groundlift Fonio Gästeliste 19.0.3.1.0
 
 Dieses Odoo-19-SH-Modul verarbeitet ankommende Fonio-Reservierungswünsche aus Kundendiensttickets im Team **Kartenreservierung** und trägt sie automatisch als **VVK / Fonio** in die bestehende Groundlift-Gästeliste ein.
 
+
+## Neu in Version 19.0.3.1.0
+
+- Kompatibel mit `gl_event_guestlist` 19.0.1.3.0: Fonio setzt die reguläre `price_option_id` der Veranstaltung ausdrücklich. Die Basis-App zählt diese Plätze auf der linken Seite der Teilnehmeranzeige; es werden keine zusätzlichen `event.registration`- oder Verkaufsdatensätze erzeugt.
+- Bei mehreren regulären Ticketarten wird der kleinste positive Ticketpreis verwendet (bei Gleichstand Reihenfolge, dann ID). Die technische Gästelisten-Summenzeile bleibt außen vor. Eine einzelne reguläre Ticketart wird auch bei 0 EUR als eigene Ticketart übernommen, nicht als Sonderkategorie „gratis“.
+- Ohne reguläre Ticketart, bei mehreren Ticketarten ohne positiven Preis oder bei fehlender Preisoption: Fehler im Kundendienst, kein Gratis-Fallback. Die Basis-App prüft weiterhin die globale Kapazität und das Kontingent der gewählten Ticketart; bei Überbuchung wird die Anlage vollständig zurückgerollt. Es wird nicht automatisch auf eine teurere Kategorie ausgewichen.
+- Falls kein VVK-Bestellweg vorhanden ist, wird „Telefon“ verwendet. Die zugewiesene Preisoption erscheint zusätzlich im Chatter.
+- Bestehende Gästelisteneinträge werden beim Update nicht verändert. Bereits fälschlich als gratis angelegte Reservierungen können im Gästelisten-Tab über „Kategorie / Preis“ korrigiert werden. Der Duplikatschutz bleibt unverändert.
 
 ## Neu in Version 3
 
@@ -67,7 +75,8 @@ title: Martin Kälberer - RAUM hoch 2 am 26. Juni 2026 um 20 Uhr
    - Name: `caller_name`
    - Anzahl: `number_of_seats`
    - Kontaktdaten: normalisierte Telefonnummer
-   - Eintragung: VVK, sofern das Gästelistenmodul ein passendes Auswahlfeld hat
+   - Kategorie / Preis: reguläre Ticketart gemäß obiger Auswahlregel
+   - Eintragung: VVK, sofern das Gästelistenmodul ein passendes Auswahlfeld hat, andernfalls Telefon
    - Bemerkung: `Fonio / VVK` plus Summary und Fonio-ID
 7. Das Ticket wird in die Phase `Gelöst` verschoben.
 

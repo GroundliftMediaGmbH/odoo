@@ -14,6 +14,8 @@ from odoo import http
 from odoo.exceptions import AccessError, MissingError
 from odoo.http import request
 
+from .analytics_helpers import consent_state, record_event
+
 from ..models.media import decode_file, decode_record_file, safe_mime
 from ..models.pdf_preview import PdfPreviewError, count_pdf_pages, render_pdf_page
 
@@ -108,6 +110,7 @@ class ShowcaseController(http.Controller):
             'labels': labels,
             'standalone_documents': show.document_ids.filtered(lambda doc: not doc.video_id),
             'gallery_groups': show.gl_gallery_groups(),
+            'analytics_consent': consent_state(show),
         })
         if show.published and show.visibility == 'public' and show.indexable:
             response.headers['X-Robots-Tag'] = 'index, follow'
@@ -175,6 +178,8 @@ class ShowcaseController(http.Controller):
             return request.redirect('/showcase/%s/document/%s/preview' % (show.id, doc.id), code=302)
         if not is_download and actual_mime not in ('image/png', 'image/jpeg', 'image/webp'):
             return request.not_found()
+        if is_download and request.httprequest.method == 'GET':
+            record_event(show, 'download', doc)
         return self._binary_response(payload, doc.filename or 'Dokument',
                                      actual_mime if not is_download else 'application/octet-stream', is_download)
 
@@ -208,6 +213,8 @@ class ShowcaseController(http.Controller):
         response = self._render('gl_project_showcase.showcase_pdf_viewer', {
             'show': show, 'doc': doc, 'page_count': page_count, 'labels': show.gl_get_texts(),
         })
+        if request.httprequest.method == 'GET' and request.httprequest.headers.get('Sec-Fetch-Dest') == 'document':
+            record_event(show, 'preview', doc)
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
         response.headers['Content-Security-Policy'] = (
             "default-src 'none'; img-src 'self' data:; style-src 'self'; "

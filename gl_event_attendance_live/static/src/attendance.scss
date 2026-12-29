@@ -1,0 +1,16 @@
+.o_gl_live_attendance {
+    flex: 0 0 auto;
+    padding-inline: .5rem;
+    min-height: 2rem;
+    font-variant-numeric: tabular-nums;
+}
+.o_control_panel_actions:has(> .o_gl_live_attendance) {
+    gap: .25rem;
+    flex-wrap: wrap;
+    .o_searchview {
+        min-width: 0;
+    }
+    @media (min-width: 1200px) {
+        flex-wrap: nowrap;
+    }
+}

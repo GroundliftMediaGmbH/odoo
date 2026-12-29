@@ -27,7 +27,7 @@
                                 class="btn-primary"/>
                     </group>
                     <div class="text-muted">
-                        Hinweis: Exportiert wird nur, wenn die Veranstaltung sich in der Stufe 'Announced/Angekündigt' befindet. Abgelaufene Veranstaltungen werden am Folgetag ab 06:00 Uhr in die Stufe 'Abrechnung' verschoben und dann nicht mehr exportiert.
+                        Hinweis: Exportiert wird nur, wenn die Veranstaltung sich in der Stufe 'Announced/Angekündigt' befindet. Nur abgelaufene angekündigte Veranstaltungen werden am Folgetag ab 06:00 Uhr in die Stufe 'Abrechnung' verschoben. Die Stufe 'Beendet' bleibt bis zur nächsten manuellen Phasenänderung erhalten.
                     </div>
                 </page>
             </xpath>

@@ -20,7 +20,7 @@ class InboxFilterHistory(models.Model):
         "lead_id", "category", "moved_to", "target_stage_id", "project_id", "event_id",
         "employee_id", "user_id", "ticket_ref_model", "ticket_ref_id", "status",
         "gpt_response_json", "reason", "summary", "error_message",
-        "retry_count", "last_retry_at", "next_retry_at",
+        "retry_count", "last_retry_at", "next_retry_at", "manual_thread_transferred",
     }
 
     name = fields.Char(required=True, tracking=True)
@@ -72,6 +72,7 @@ class InboxFilterHistory(models.Model):
     retry_count = fields.Integer(string="Fehler-Wiederholungen", default=0, readonly=True)
     last_retry_at = fields.Datetime(string="Letzter Wiederholungsversuch", readonly=True)
     next_retry_at = fields.Datetime(string="Nächster Wiederholungsversuch", readonly=True, index=True)
+    manual_thread_transferred = fields.Boolean(copy=False, readonly=True)
     active = fields.Boolean(default=True)
 
     @api.depends(
@@ -325,6 +326,8 @@ class InboxFilterHistory(models.Model):
         return super().write(vals)
 
     def _ensure_not_locked(self):
+        if self.filtered(lambda rec: rec.manual_thread_transferred or rec.lead_id.inbox_filter_moved_out):
+            raise UserError(_("Der vollständige Verlauf wurde bereits in ein anderes Objekt verschoben. Bitte dort weiterbearbeiten."))
         locked = self.filtered("perfect_recognized")
         if locked:
             raise UserError(_("Dieser Inbox-Filter-Vorgang ist als 'Perfekt erkannt' markiert und darf nicht mehr verschoben oder neu einsortiert werden."))
@@ -459,6 +462,8 @@ class InboxFilterHistory(models.Model):
     def get_or_restore_lead(self):
         self.ensure_one()
         lead = self.with_context(active_test=False).lead_id.exists()
+        if lead and lead.inbox_filter_moved_out:
+            raise UserError(_("Der CRM-Verlauf wurde bereits verschoben und darf nicht erneut wiederhergestellt werden."))
         if lead:
             new_stage = self.env["inbox.filter.service"]._get_or_create_stage("Neu", sequence=1)
             lead.with_context(inbox_filter_skip_auto=True).write({"active": True, "stage_id": new_stage.id})
@@ -496,6 +501,12 @@ class InboxFilterHistory(models.Model):
 
     def action_open_record(self):
         self.ensure_one()
+        if self.manual_thread_transferred:
+            target = self._inbox_filter_target_record().sudo(False)
+            if target and target._name not in ("crm.lead", self._name):
+                target.check_access("read")
+                return {"type": "ir.actions.act_window", "name": target.display_name,
+                        "res_model": target._name, "res_id": target.id, "view_mode": "form", "target": "current"}
         lead = self.with_context(active_test=False).lead_id.exists()
         if lead:
             return {
@@ -561,6 +572,8 @@ class InboxFilterHistory(models.Model):
         """
         service = self.env["inbox.filter.service"].sudo()
         for rec in self:
+            if rec.manual_thread_transferred or rec.lead_id.inbox_filter_moved_out:
+                raise UserError(_("Der vollständige Verlauf wurde bereits übertragen. Eine erneute Kopie ist nicht erforderlich."))
             lead = rec.with_context(active_test=False).lead_id.exists()
             if not lead:
                 raise UserError(_(

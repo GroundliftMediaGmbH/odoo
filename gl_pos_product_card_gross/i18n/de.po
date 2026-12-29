@@ -1,0 +1,13 @@
+# Translation of GROUNDLIFT POS gross display.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: gl_pos_product_card_gross
+#. odoo-javascript
+#: code:addons/gl_pos_product_card_gross/static/src/app/product_card_patch.js:0
+msgid "%s tickets remaining"
+msgstr "%s übrig"

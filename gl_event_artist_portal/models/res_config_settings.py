@@ -16,6 +16,14 @@ from .artist_confirmations import (
 class ResConfigSettings(models.TransientModel):
     _inherit = 'res.config.settings'
 
+    gl_artist_deal_default_visible = fields.Boolean(
+        string='Gage nach aktuellem Verkaufsstand standardmäßig anzeigen',
+        config_parameter='gl_event_artist_portal.deal_default_visible',
+        default=False,
+        help='Nur Veranstaltungen mit neuer Doordeal-Kalkulation und Sichtbarkeit Standard. '
+             'Während der internen Testphase ausgeschaltet lassen.',
+    )
+
     gl_artist_default_introduction = fields.Text(
         string='Standard-E-Mail-Text',
         default=DEFAULT_INVITATION_TEXT,
