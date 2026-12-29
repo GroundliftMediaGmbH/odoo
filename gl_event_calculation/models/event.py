@@ -57,6 +57,13 @@ class EventEvent(models.Model):
     gl_calc_deal_artist_display = fields.Monetary(string='Künstlergage', currency_field='currency_id', compute='_gl_calc_deal_display', groups='base.group_user')
     gl_calc_deal_sales_display = fields.Char(string='Verkäufe', compute='_gl_calc_deal_display', groups='base.group_user')
     gl_calc_deal_backup = fields.Json(readonly=True, copy=False, groups='base.group_user')
+    gl_calc_deal_ticket_share_ids = fields.One2many(
+        'gl.event.deal.ticket.share', 'event_id', string='Individuelle Gagenbasis je Ticket',
+        copy=False, groups='event.group_event_user',
+        help='Für ausgewählte Ticketkategorien gilt der hier definierte Basisbetrag vor Doordeal. Ohne Eintrag gilt der reguläre Ticketpreis ohne VVK-Gebühr.')
+    gl_calc_deal_basis_display = fields.Monetary(
+        string='Gagenbasis (brutto, ohne VVK)', currency_field='currency_id',
+        compute='_gl_calc_deal_display', groups='base.group_user')
 
     @api.model
     def default_get(self, fields_list):
@@ -76,16 +83,28 @@ class EventEvent(models.Model):
                 raise ValidationError(_('Bitte zuerst die neue Ticket-/Doordeal-Kalkulation deaktivieren, wenn die Kalkulationsautomatik ausgeschaltet werden soll.'))
 
     @api.depends('gl_calc_deal_show_net','gl_calc_deal_artist_gross','gl_calc_deal_artist_net',
-                 'gl_ticket_vvk_gross_source','gl_ticket_ak_gross_source','gl_ticket_gross_source','gl_ticket_source_known','currency_id')
+                 'gl_ticket_vvk_gross_source','gl_ticket_ak_gross_source','gl_ticket_gross_source','gl_ticket_vvk_fee_source',
+                 'gl_ticket_deal_adjustment_source','gl_ticket_source_known','currency_id')
     def _gl_calc_deal_display(self):
         for event in self:
             event.gl_calc_deal_artist_display = event.gl_calc_deal_artist_net if event.gl_calc_deal_show_net else event.gl_calc_deal_artist_gross
             currency = event.currency_id or event.company_id.currency_id or self.env.company.currency_id
+            event.gl_calc_deal_basis_display = event._gl_calc_deal_basis() if event.gl_ticket_source_known else 0.0
             fmt = lambda amount: formatLang(self.env, amount, currency_obj=currency)
             event.gl_calc_deal_sales_display = (
                 '%s VVK + %s AK = %s' % (
                     fmt(event.gl_ticket_vvk_gross_source), fmt(event.gl_ticket_ak_gross_source), fmt(event.gl_ticket_gross_source))
                 if event.gl_ticket_source_known else _('Umsätze noch nicht synchronisiert'))
+
+    def _gl_calc_deal_basis(self, source=None):
+        """Actual gross ticket revenue less fees, with contractual allocations."""
+        self.ensure_one()
+        event = self.sudo()
+        def amount(key):
+            return source.get(key, 0.0) if source is not None else event[key]
+        currency = event.currency_id or event.company_id.currency_id or event.env.company.currency_id
+        return currency.round(amount('gl_ticket_vvk_gross_source') + amount('gl_ticket_ak_gross_source')
+                              - amount('gl_ticket_vvk_fee_source') + amount('gl_ticket_deal_adjustment_source'))
 
     def _gl_calc_deal_amounts(self, source=None):
         """Read Studio metadata defensively. A selection of '0' is a valid deal."""
@@ -107,11 +126,8 @@ class EventEvent(models.Model):
             return None, 'Garantiegage-Feld fehlt (x_studio_garantiegage).'
         if source is None and not event.gl_ticket_source_known:
             return None, 'Ticketumsätze noch nicht synchronisiert.'
-        def amount(key):
-            return source[key] if source is not None else event[key]
         currency = event.currency_id or event.company_id.currency_id or event.env.company.currency_id
-        result = deal_amount(amount('gl_ticket_vvk_gross_source'), amount('gl_ticket_ak_gross_source'),
-                             amount('gl_ticket_vvk_fee_source'), share, guarantee,
+        result = deal_amount(event._gl_calc_deal_basis(source), 0.0, 0.0, share, guarantee,
                              event.gl_calc_deal_artist_vat, currency.round)
         return (result, '') if result is not None else (None, 'Doordeal/Garantiegage oder Gagensteuer ungültig.')
 
@@ -195,6 +211,9 @@ class EventEvent(models.Model):
                 display.set('nolabel', old_label)
             hide_when(display, 'not gl_calc_deal_artist_valid')
             node.addnext(display)
+            basis = new_artist_field('gl_calc_deal_basis_display', readonly='1')
+            hide_when(basis, 'not gl_ticket_source_known')
+            display.addnext(basis)
             net = new_artist_field('gl_calc_deal_show_net', string='netto')
             hide_when(net, 'not gl_calc_deal_artist_valid')
             display.addnext(net)
@@ -218,8 +237,69 @@ class EventEvent(models.Model):
             if original_invisible:
                 button.set('invisible', '(not gl_calc_deal_enabled) and (%s)' % original_invisible)
             hide_when(node, 'gl_calc_deal_enabled')
-            node.addnext(etree.Element('field', name='gl_calc_deal_sales_display',
-                                       widget='statinfo', string='Verkäufe', invisible='not gl_calc_deal_enabled', **{'class':'text-wrap'}))
+            # Native Odoo 19 has a separate o_stat_text label and a monetary
+            # field inside o_stat_value. A nested statinfo adds another label,
+            # as seen on Staging. Reuse its original label with a plain Char.
+            outer_label = button.xpath(".//*[contains(concat(' ', normalize-space(@class), ' '), ' o_stat_text ')]")
+            attrs = {'name':'gl_calc_deal_sales_display', 'invisible':'not gl_calc_deal_enabled',
+                     'readonly':'1', 'nolabel':'1', 'class':'text-wrap'}
+            if not outer_label and not button.get('string') and node.get('widget') == 'statinfo':
+                attrs.update(widget='statinfo', string='Verkäufe')
+            node.addnext(etree.Element('field', **attrs))
+
+        # Locate the real Studio Basisdaten group by the contract fields. The
+        # exact view ID/currency field name is database-specific. Insert once
+        # after Währung (fall back to guarantee/Doordeal, or control page).
+        target = None
+        deal_nodes = arch.xpath("//field[@name='x_studio_doordeal']")
+        for deal_node in deal_nodes:
+            group = next(deal_node.iterancestors('group'), None)
+            if group is None:
+                continue
+            candidates = group.xpath(".//field")
+            currency_nodes = [
+                field for field in candidates
+                if field.get('invisible') not in ('1', 'True', 'true')
+                and (field.get('name') == 'currency_id'
+                     or getattr(getattr(self, '_fields', {}).get(field.get('name')), 'comodel_name', None) == 'res.currency'
+                     or 'currency' in (field.get('name') or '').lower()
+                     or 'wahrung' in (field.get('name') or '').lower()
+                     or 'waehrung' in (field.get('name') or '').lower()
+                     or (field.get('string') or '').lower() in ('währung', 'currency'))
+            ]
+            guarantee_nodes = group.xpath(".//field[@name='x_studio_garantiegage']")
+            target = (currency_nodes or guarantee_nodes or [deal_node])[-1]
+            break
+
+        def ticket_share_editor():
+            editor = etree.Element('field', name='gl_calc_deal_ticket_share_ids', nolabel='1', colspan='2',
+                                   invisible='not gl_calc_deal_enabled', groups='event.group_event_user')
+            lines = etree.SubElement(editor, 'list', editable='bottom')
+            etree.SubElement(lines,'field',name='event_id',column_invisible='1')
+            etree.SubElement(lines,'field',name='currency_id',column_invisible='1')
+            etree.SubElement(lines,'field',name='ticket_id',
+                             domain="[('event_id', '=', parent.id), ('gl_is_guestlist_summary_ticket', '=', False)]",
+                             options="{'no_create': True, 'no_open': True}")
+            etree.SubElement(lines,'field',name='gross_amount')
+            return editor
+
+        section = etree.Element('separator', string='Individuelle Gagenbasis je Ticket',
+                                invisible='not gl_calc_deal_enabled', groups='event.group_event_user', colspan='2')
+        editor = ticket_share_editor()
+        if target is not None:
+            # Currency can be inside an inline div. Put the editor at the
+            # group level to keep the two-column form layout intact.
+            parent = target.getparent()
+            while parent is not None and parent.tag != 'group' and parent.tag != 'page':
+                target, parent = parent, parent.getparent()
+            target.addnext(section)
+            section.addnext(editor)
+        else:
+            controls = arch.xpath("//page[@name='gl_calc_control_page']")
+            if controls:
+                container = etree.SubElement(controls[0], 'group')
+                container.append(section)
+                container.append(editor)
 
         # The list renderer uses column_invisible with parent (event.event).
         # Distinct field names keep Odoo's old price editor unchanged and
@@ -600,7 +680,7 @@ class EventEvent(models.Model):
             if vals['gl_calc_deal_enabled']:
                 vals.setdefault('gl_calc_enabled', True)
             prepared.append(vals)
-        records=super().create(prepared)
+        records=super(EventEvent,self.with_context(gl_deal_rules_parent_write=True)).create(prepared).with_env(self.env)
         mapping=self._gl_calc_fieldmap()
         for event, vals in zip(records,prepared):
             keys={key for key,name in mapping.items() if name in vals and vals[name] not in (False,0,0.0,None)}
@@ -630,7 +710,7 @@ class EventEvent(models.Model):
         if self.env.context.get('gl_calc_internal') and self.env.su:
             return super().write(vals)
         protected={'gl_calc_initialized','gl_calc_overrides','gl_calc_backup','gl_calc_storage_map','gl_calc_legacy_cleared','gl_calc_status','gl_calc_last_refresh','gl_calc_bar_ready','gl_calc_plan_ratio','gl_calc_plan_ratio_known','gl_ticket_gross_source','gl_ticket_net_source','gl_ticket_source_known','gl_ticket_source_note','gl_service_cost_plan_source','gl_service_cost_actual_source','gl_service_cost_plan_known','gl_service_cost_actual_known','gl_service_cost_source_note','gl_ha_power_actual_cost','gl_ha_power_budget_cost','gl_ha_power_actual_known','gl_ha_power_budget_known'}
-        protected |= {'gl_ticket_vvk_gross_source','gl_ticket_ak_gross_source','gl_ticket_vvk_fee_source',
+        protected |= {'gl_ticket_vvk_gross_source','gl_ticket_ak_gross_source','gl_ticket_vvk_fee_source','gl_ticket_deal_adjustment_source',
                       'gl_calc_deal_backup','gl_calc_deal_artist_gross','gl_calc_deal_artist_net',
                       'gl_calc_deal_artist_valid','gl_calc_deal_warning'}
         if not self.env.su and protected.intersection(vals):
@@ -643,10 +723,11 @@ class EventEvent(models.Model):
         source_change=bool(set(vals)&{'gl_ticket_gross_source','gl_ticket_net_source','gl_ticket_source_known','gl_service_cost_plan_source','gl_service_cost_actual_source','gl_service_cost_plan_known','gl_service_cost_actual_known','gl_ha_power_actual_cost','gl_ha_power_budget_cost','gl_ha_power_actual_known','gl_ha_power_budget_known'})
         # Ignore the new contract inputs for legacy records, unless this
         # write explicitly enables the feature. Retain the old write path.
-        deal_fields = {'gl_calc_deal_enabled','gl_calc_deal_artist_vat','x_studio_doordeal','x_studio_garantiegage'}
+        deal_fields = {'gl_calc_deal_enabled','gl_calc_deal_artist_vat','x_studio_doordeal','x_studio_garantiegage','gl_calc_deal_ticket_share_ids'}
+        rules_change = 'gl_calc_deal_ticket_share_ids' in vals
         deal_settings = bool(deal_fields & vals.keys()) and (
             'gl_calc_deal_enabled' in vals or any(self.mapped('gl_calc_deal_enabled')))
-        source_change = source_change or bool({'gl_ticket_vvk_gross_source','gl_ticket_ak_gross_source','gl_ticket_vvk_fee_source'} & vals.keys())
+        source_change = source_change or bool({'gl_ticket_vvk_gross_source','gl_ticket_ak_gross_source','gl_ticket_vvk_fee_source','gl_ticket_deal_adjustment_source'} & vals.keys())
         if not changes and not settings and not source_change and not deal_settings:
             return super().write(vals)
         for event in self:
@@ -682,7 +763,8 @@ class EventEvent(models.Model):
                     event.sudo()._gl_calc_bootstrap()
                 event.sudo()._gl_calc_ensure_storage()
             previous={name:event[name] for name in event_changes}
-            result=super(EventEvent,event).write(event_vals)
+            target = event.with_context(gl_deal_rules_parent_write=True) if rules_change and enabled_after else event
+            result=super(EventEvent,target).write(event_vals)
             if event_changes:
                 locked=set(event.gl_calc_overrides or [])
                 locked.update(reverse[name] for name in event_changes if abs(float(event[name] or 0)-float(previous[name] or 0))>0.000001)
@@ -690,7 +772,7 @@ class EventEvent(models.Model):
                     event.sudo().with_context(gl_calc_internal=True).write({'gl_calc_overrides':sorted(locked)})
             if event.gl_calc_deal_enabled and (activating or deal_settings) and not self.env.context.get('gl_calc_defer'):
                 event.sudo()._gl_calc_bootstrap()
-                if activating:
+                if activating or rules_change:
                     event.sudo().with_context(gl_calc_defer=True)._gl_sync_sale_price_total_to_studio_field()
                 event.sudo()._gl_calc_recalculate(refresh=False)
             elif event.gl_calc_initialized and event.gl_calc_enabled and not self.env.context.get('gl_calc_defer'):

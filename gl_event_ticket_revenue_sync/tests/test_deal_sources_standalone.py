@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 
 ROOT = Path(__file__).resolve().parents[1]
 maths = runpy.run_path(str(ROOT / 'models/deal_math.py'))
-vvk_fee, line_fee, deal_amount = (maths[k] for k in ('vvk_fee', 'line_fee', 'deal_amount'))
+vvk_fee, split_vvk_total, line_fee, deal_amount, allocation_adjustment = (maths[k] for k in ('vvk_fee', 'split_vvk_total', 'line_fee', 'deal_amount', 'allocation_adjustment'))
 
 
 class Records(list):
@@ -42,7 +42,7 @@ class FakeEnv:
 # Load the actual source method, without importing Odoo.
 tree = ast.parse((ROOT / 'models/event_event.py').read_text())
 node = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == '_gl_ticket_values')
-ns = {'fields': NS(Date=Date), 'PAID': ('paid', 'done', 'invoiced'), 'line_fee': line_fee}
+ns = {'fields': NS(Date=Date), 'PAID': ('paid', 'done', 'invoiced'), 'line_fee': line_fee, 'allocation_adjustment': allocation_adjustment}
 exec(compile(ast.Module(body=[node], type_ignores=[]), '<revenue>', 'exec'), ns)
 values = ns['_gl_ticket_values']
 
@@ -60,8 +60,8 @@ class FakeEvent:
     def _gl_ticket_currency(self, amount, currency, date): return amount
 
 
-def ticket(event, ak=False):
-    return NS(event_id=event, _gl_deal_is_ak=lambda: ak)
+def ticket(event, ak=False, idx=1):
+    return NS(id=idx, event_id=event, _gl_deal_is_ak=lambda: ak)
 
 
 def sale(event, idx, unit, qty, ak=False):
@@ -84,6 +84,28 @@ class Tariffs(unittest.TestCase):
         for gross, fee in [(0,0),(0.5,1),(22,1),(22.01,1.5),(32,1.5),
                            (32.01,2),(48,2),(48.01,2.5),(140,2.5)]:
             self.assertEqual(vvk_fee(gross), fee)
+
+    def test_reverse_every_cent_and_thresholds(self):
+        for cents in range(1, 20001):
+            base = cents / 100
+            fee = vvk_fee(base)
+            self.assertEqual(split_vvk_total(round(base+fee,2)), (base, fee))
+        self.assertEqual(split_vvk_total(0), (0,0))
+        self.assertEqual(split_vvk_total(33.50), (32,1.5))
+        self.assertEqual(split_vvk_total(23), (22,1))
+        self.assertEqual(split_vvk_total(23.51), (22.01,1.5))
+        # Historical gaps preserve the total.
+        for total in (0.50, 23.25, 33.75, 50.25):
+            base,fee=split_vvk_total(total)
+            self.assertAlmostEqual(base+fee,total,places=2)
+            self.assertGreaterEqual(base,0)
+
+    def test_fixed_allocation_on_paid_and_refunded(self):
+        self.assertEqual(allocation_adjustment(142.5, 1, 2.5, 32), -108)
+        self.assertEqual(allocation_adjustment(0, 5, 0, 32), 0)
+        self.assertEqual(allocation_adjustment(-142.5, -1, -2.5, 32), 108)
+        self.assertEqual(allocation_adjustment(33.5, 1, 1.5, 0), -32)
+        self.assertEqual(allocation_adjustment(33.5, 1, 1.5, None), 0)
 
     def test_quantity_refund_free(self):
         self.assertEqual(line_fee(64,2), 3)
@@ -119,6 +141,53 @@ class Tariffs(unittest.TestCase):
         self.assertEqual(legacy['gl_ticket_gross_source'], 816.00)
         self.assertEqual(legacy['gl_ticket_net_source'], result['gl_ticket_net_source'])
         self.assertNotIn('gl_ticket_vvk_gross_source', legacy)
+
+    def test_individual_ticket_basis_shared_with_so_and_pos(self):
+        event = FakeEvent()
+        combo = ticket(event, idx=11)
+        normal = ticket(event, idx=12)
+        excluded = ticket(event, idx=13)
+        event.gl_calc_deal_ticket_share_ids = [
+            NS(ticket_id=combo,gross_amount=32),
+            NS(ticket_id=excluded,gross_amount=0),
+            NS(ticket_id=ticket(FakeEvent(),idx=12),gross_amount=1), # wrong event ignored
+        ]
+        combo_sale = sale(event, 1, 142.5, 10)
+        combo_sale.event_ticket_id=combo
+        normal_sale = sale(event, 2, 33.5, 4)
+        normal_sale.event_ticket_id=normal
+        free = sale(event, 3, 0, 5)
+        free.event_ticket_id=combo
+        excluded_sale = sale(event, 4, 33.5, 2)
+        excluded_sale.event_ticket_id=excluded
+        ak = pos(event, 5, 140)
+        ak.event_ticket_id=combo
+        ak.qty=1
+        refund = pos(event, 6, -140, origin=ak)
+        refund.qty=-1
+        dup = pos(event, 7, 1425, sale_line=combo_sale)
+        dup.event_ticket_id=combo
+        event.env.lines['sale.order.line'].extend([combo_sale,normal_sale,free,excluded_sale])
+        event.env.lines['pos.order.line'].extend([ak,refund,dup])
+        result=values(event)
+        self.assertEqual(result['gl_ticket_gross_source'],1626)
+        self.assertEqual(result['gl_ticket_vvk_gross_source'],1626)
+        self.assertEqual(result['gl_ticket_ak_gross_source'],0)
+        self.assertEqual(result['gl_ticket_vvk_fee_source'],34)
+        basis=result['gl_ticket_gross_source']-result['gl_ticket_vvk_fee_source']+result['gl_ticket_deal_adjustment_source']
+        self.assertEqual(basis, 448)
+        self.assertEqual(deal_amount(basis,0,0,.6,0,7), (268.8,251.21))
+        self.assertEqual(deal_amount(basis,0,0,.6,300,7), (300.,280.37))
+        # POS-only positive allocation contributes per sold ticket too
+        event.env.lines['pos.order.line'].remove(refund)
+        result=values(event)
+        basis=result['gl_ticket_gross_source']-result['gl_ticket_vvk_fee_source']+result['gl_ticket_deal_adjustment_source']
+        self.assertEqual(basis,480)
+        # Remove allocation, exact full financial proceeds remain unchanged.
+        event.gl_calc_deal_ticket_share_ids=[]
+        result=values(event)
+        self.assertEqual(result['gl_ticket_gross_source'],1766)
+        self.assertEqual(result['gl_ticket_deal_adjustment_source'],0)
 
     def test_dedup_refund_and_explicit_ak_sale(self):
         event = FakeEvent()

@@ -194,12 +194,14 @@ class EventArtistPortalController(http.Controller):
         if media_values['portal_active'] and event._artist_portal_deal_visible():
             try:
                 with request.env.cr.savepoint():
-                    amounts, warning = event._gl_calc_deal_amounts(event._gl_ticket_values())
+                    source = event._gl_ticket_values()
+                    amounts, warning = event._gl_calc_deal_amounts(source)
                     if amounts is not None:
                         currency = event.currency_id or event.company_id.currency_id
                         media_values['deal_fee'] = {
                             'gross': formatLang(request.env, amounts[0], currency_obj=currency),
                             'net': formatLang(request.env, amounts[1], currency_obj=currency),
+                            'basis': formatLang(request.env, event._gl_calc_deal_basis(source), currency_obj=currency),
                         }
             except Exception:
                 # A calculation failure must never disable the rest of the portal.

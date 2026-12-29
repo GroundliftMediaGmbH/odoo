@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 from odoo.tests import TransactionCase, tagged
 from odoo.fields import Command
+from odoo.exceptions import ValidationError
 
 
 @tagged('post_install', '-at_install')
@@ -45,12 +46,14 @@ class TestGroundliftDeal(TransactionCase):
             'name': 'GL VVK', 'event_id': event.id, 'product_id': product.id, 'price': 20,
         })
         ticket.write({'gl_deal_gross_price': 12})
-        self.assertAlmostEqual(ticket.price_incl, 12, places=2)
+        self.assertAlmostEqual(ticket.price_incl, 13, places=2)
+        self.assertAlmostEqual(ticket.gl_deal_gross_price, 12, places=2)
         ticket.write({'gl_deal_gross_price': 32})
-        self.assertAlmostEqual(ticket.price, 32/1.07, places=4)
-        self.assertAlmostEqual(ticket.price_incl, 32, places=2)
-        self.assertAlmostEqual(ticket.gl_deal_net_price, 28.50, places=2)
+        self.assertAlmostEqual(ticket.price, 33.5/1.07, places=4)
+        self.assertAlmostEqual(ticket.price_incl, 33.5, places=2)
+        self.assertAlmostEqual(ticket.gl_deal_net_price, 29.91, places=2)
         self.assertAlmostEqual(ticket.gl_deal_vvk_fee, 1.50, places=2)
+        self.assertAlmostEqual(ticket.gl_deal_gross_price, 32, places=2)
         ticket.write({'gl_deal_sale_channel': 'ak', 'gl_deal_gross_price': 28})
         self.assertAlmostEqual(ticket.price_incl, 28, places=2)
         self.assertAlmostEqual(ticket.gl_deal_net_price, 26.17, places=2)
@@ -61,7 +64,8 @@ class TestGroundliftDeal(TransactionCase):
         view = self.env['event.event'].get_view(
             view_id=self.env.ref('event.view_event_form').id, view_type='form')
         for field in ('gl_calc_deal_sales_display','gl_calc_deal_artist_display',
-                      'gl_deal_gross_price','gl_deal_net_price','gl_deal_vvk_fee'):
+                      'gl_deal_gross_price','gl_deal_net_price','gl_deal_vvk_fee',
+                      'gl_calc_deal_ticket_share_ids','gl_calc_deal_basis_display'):
             self.assertIn('name="%s"' % field, view['arch'])
 
     def test_contract_selection_and_overrides_when_studio_present(self):
@@ -90,3 +94,36 @@ class TestGroundliftDeal(TransactionCase):
         event.write({'x_studio_doordeal': False})
         self.assertFalse(event.gl_calc_deal_artist_valid)
         self.assertIn('Doordeal fehlt', event.gl_calc_deal_warning)
+
+    def test_ticket_allocation_editor_and_contract(self):
+        Event = self.env['event.event']
+        event = self._event()
+        product = self.env['product.product'].create({'name':'GL Kombiticket Test','type':'service'})
+        ticket = self.env['event.event.ticket'].create({
+            'name': 'Party + Konzert', 'event_id': event.id, 'product_id':product.id,
+        })
+        other = self.env['event.event.ticket'].create({
+            'name': 'Fremdes Ticket', 'event_id': self._event().id, 'product_id':product.id,
+        })
+        event.write({'gl_calc_deal_ticket_share_ids': [
+            Command.create({'ticket_id': ticket.id, 'gross_amount': 32}),
+        ]})
+        rule = event.gl_calc_deal_ticket_share_ids
+        self.assertEqual(rule.gross_amount, 32)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            rule.write({'ticket_id': other.id})
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            rule.write({'gross_amount': -1})
+        rule.write({'gross_amount': 0})
+        self.assertEqual(rule.gross_amount, 0)
+        rule.write({'gross_amount': 32})
+        if {'x_studio_doordeal','x_studio_garantiegage'} <= set(Event._fields):
+            event.write({'x_studio_doordeal':'0.6','x_studio_garantiegage':0,
+                         'gl_calc_deal_artist_vat':7})
+            source = {'gl_ticket_vvk_gross_source':1425,
+                      'gl_ticket_ak_gross_source':0, 'gl_ticket_vvk_fee_source':25,
+                      'gl_ticket_deal_adjustment_source':-1080}
+            self.assertEqual(event._gl_calc_deal_basis(source), 320)
+            self.assertEqual(event._gl_calc_deal_amounts(source)[0], (192.0,179.44))
+        rule.unlink()
+        self.assertFalse(event.gl_calc_deal_ticket_share_ids)

@@ -54,7 +54,7 @@
                                     <div class="gl-ap-stat-value" t-esc="deal_fee['net']"/>
                                 </div>
                             </div>
-                            <p class="gl-ap-footnote">Aktueller Verkaufsstand, vorbehaltlich der endgültigen Abrechnung.</p>
+                            <p class="gl-ap-footnote">Gagenbasis (brutto, ohne VVK): <strong t-esc="deal_fee['basis']"/>. Aktueller Verkaufsstand, vorbehaltlich der endgültigen Abrechnung.</p>
                         </section>
                         <t t-if="accounting_active">
                             <details class="gl-ap-panel gl-ap-collapsible" id="gema" open="open">

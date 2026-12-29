@@ -21,7 +21,7 @@ archtext = """<form><sheet><div name="button_box">
 
 class Base:
     def _get_view(self, view_id=None, view_type='form', **options):
-        return etree.fromstring(archtext), 'view'
+        return etree.fromstring(getattr(self, 'fixture', archtext)), 'view'
 
     def _gl_calc_fieldmap(self):
         return {key: info[0] for key, info in spec.items()}
@@ -65,5 +65,39 @@ class ViewTest(unittest.TestCase):
         self.assertIn('not gl_calc_deal_artist_valid',new.get('invisible'))
         self.assertTrue(page.xpath('.//field[@name="gl_calc_deal_show_net"]'))
         self.assertTrue(page.xpath('.//field[@name="gl_calc_deal_warning"]'))
+
+    def test_staging_button_and_studio_currency(self):
+        event = ns['EventEvent']()
+        event.fixture = archtext.replace(
+            '<field name="sale_price_total" widget="statinfo" string="Verkäufe"/>',
+            '<div class="o_stat_info"><span class="o_stat_text">Verkäufe</span>'
+            '<span class="o_stat_value"><field name="sale_price_total" widget="monetary"/></span></div>'
+        ).replace(
+            '<page name="studio"><group>',
+            '<page name="base"><group><field name="x_studio_doordeal"/>'
+            '<field name="x_studio_garantiegage"/><field name="x_studio_waehrung"/></group></page>'
+            '<page name="studio"><group>'
+        )
+        arch, _ = event._get_view()
+        button = arch.xpath('//button[@name="action_view_sale_orders"]')[0]
+        self.assertEqual(len(button.xpath('.//*[@class="o_stat_text"]')),1)
+        new = button.xpath('.//field[@name="gl_calc_deal_sales_display"]')[0]
+        self.assertIsNone(new.get('widget'))
+        self.assertEqual(new.get('nolabel'), '1')
+        self.assertEqual(new.get('invisible'), 'not gl_calc_deal_enabled')
+        currency = arch.xpath('//field[@name="x_studio_waehrung"]')[0]
+        self.assertEqual(currency.getnext().tag, 'separator')
+        editor = currency.getnext().getnext()
+        self.assertEqual(editor.get('name'), 'gl_calc_deal_ticket_share_ids')
+        self.assertEqual(len(arch.xpath('//field[@name="gl_calc_deal_ticket_share_ids"]')), 1)
+        category = editor.xpath('./list/field[@name="ticket_id"]')[0]
+        self.assertIn('parent.id', category.get('domain'))
+        self.assertIsNotNone(editor.xpath('./list/field[@name="gross_amount"]')[0])
+
+    def test_fallback_rules_editor(self):
+        event = ns['EventEvent']()
+        event.fixture = archtext.replace('</notebook>', '<page name="gl_calc_control_page"/></notebook>')
+        arch, _ = event._get_view()
+        self.assertEqual(len(arch.xpath('//page[@name="gl_calc_control_page"]//field[@name="gl_calc_deal_ticket_share_ids"]')), 1)
 
 if __name__ == '__main__': unittest.main(verbosity=2)
