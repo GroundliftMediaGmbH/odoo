@@ -42,6 +42,20 @@
                             <div class="gl-ap-alert gl-ap-alert-error" t-esc="error"/>
                         </t>
 
+                        <section t-if="deal_fee" class="gl-ap-panel">
+                            <h2>Gage nach aktuellem Verkaufsstand</h2>
+                            <div class="gl-ap-stats-grid">
+                                <div class="gl-ap-stat">
+                                    <div class="gl-ap-stat-label">Brutto</div>
+                                    <div class="gl-ap-stat-value" t-esc="deal_fee['gross']"/>
+                                </div>
+                                <div class="gl-ap-stat">
+                                    <div class="gl-ap-stat-label">Netto</div>
+                                    <div class="gl-ap-stat-value" t-esc="deal_fee['net']"/>
+                                </div>
+                            </div>
+                            <p class="gl-ap-footnote">Aktueller Verkaufsstand, vorbehaltlich der endgültigen Abrechnung.</p>
+                        </section>
                         <t t-if="accounting_active">
                             <details class="gl-ap-panel gl-ap-collapsible" id="gema" open="open">
                                 <summary class="gl-ap-collapsible-summary"><h2>GEMA</h2>
@@ -183,8 +197,8 @@
                             <summary class="gl-ap-collapsible-summary"><h2>Verkauf &amp; Verfügbarkeit</h2>
                                 </summary><div class="gl-ap-collapsible-body"><section class="gl-ap-stats-grid">
                             <div class="gl-ap-stat">
-                                <div class="gl-ap-stat-value" t-esc="total_sold"/>
-                                <div class="gl-ap-stat-label">Tickets verkauft</div>
+                                <div class="gl-ap-stat-value" t-esc="total_visitors"/>
+                                <div class="gl-ap-stat-label">Besucher</div>
                             </div>
                             <div class="gl-ap-stat">
                                 <div class="gl-ap-stat-value">

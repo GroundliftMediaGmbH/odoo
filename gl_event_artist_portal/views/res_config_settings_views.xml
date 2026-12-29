@@ -8,6 +8,10 @@
             <xpath expr="//form" position="inside">
                 <app name="gl_event_artist_portal" string="GROUNDLIFT Künstlerportal" data-string="GROUNDLIFT Künstlerportal">
                     <block title="Globale Vorlagen und Standardwerte">
+                        <setting id="gl_artist_deal_default_visible" string="Gage nach aktuellem Verkaufsstand standardmäßig anzeigen"
+                                 help="Wirkt nur auf aktivierte Doordeal-Kalkulationen, bei denen die Portalanzeige auf Standard steht.">
+                            <field name="gl_artist_deal_default_visible"/>
+                        </setting>
                         <setting id="gl_artist_default_introduction" string="Standard-E-Mail-Text"
                                  help="Vorlage für die Einladung beim ersten Wechsel nach Gebucht. Bestehende Veranstaltungstexte bleiben unverändert.">
                             <field name="gl_artist_default_introduction" widget="text"

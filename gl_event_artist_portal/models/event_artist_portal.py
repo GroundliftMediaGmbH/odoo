@@ -40,6 +40,24 @@ class EventEvent(models.Model):
         readonly=True,
     )
 
+    artist_portal_deal_visibility = fields.Selection(
+        [('default', 'Standard'), ('show', 'Anzeigen'), ('hide', 'Ausblenden')],
+        string='Gage nach aktuellem Verkaufsstand', default='default', copy=False,
+        help='Gilt nur für Veranstaltungen mit neuer Doordeal-Kalkulation. '
+             'Standard übernimmt die globale Freigabe. Anzeigen/Ausblenden hat Vorrang.',
+        groups='base.group_user',
+    )
+
+    def _artist_portal_deal_visible(self):
+        self.ensure_one()
+        if not self.gl_calc_deal_enabled or self.artist_portal_deal_visibility == 'hide':
+            return False
+        if self.artist_portal_deal_visibility == 'show':
+            return True
+        value = self.env['ir.config_parameter'].sudo().get_param(
+            'gl_event_artist_portal.deal_default_visible', 'False')
+        return str(value).strip().lower() in ('true', '1')
+
     def _artist_portal_stage_names(self):
         """Return translated stage names that can reasonably identify the configured stage."""
         self.ensure_one()
@@ -63,15 +81,17 @@ class EventEvent(models.Model):
     def _is_artist_portal_video_stage(self):
         """Show the recording offer in Angebot, Gebucht and Angekündigt only."""
         self.ensure_one()
-        return bool(self._artist_portal_stage_names() & {
-            'angebot', 'offer', 'quotation', 'proposal',
-            'gebucht', 'booked', 'angekündigt', 'angekuendigt', 'announced',
-        })
+        return bool(self._artist_portal_section_enabled('video') and
+                    self._artist_portal_stage_names() & {
+                        'angebot', 'offer', 'quotation', 'proposal',
+                        'gebucht', 'booked', 'angekündigt', 'angekuendigt', 'announced',
+                    })
 
     @api.depends('stage_id', 'stage_id.name', 'artist_portal_access_token',
                  'artist_portal_extended_enabled', 'artist_portal_gema_url',
                  'artist_portal_section_photos', 'artist_portal_section_press',
-                 'artist_portal_section_tech', 'artist_portal_section_hospitality')
+                 'artist_portal_section_tech', 'artist_portal_section_hospitality',
+                 'artist_portal_section_video', 'artist_portal_section_gema')
     def _compute_artist_portal_access(self):
         for event in self:
             enabled = bool(event.id and event.artist_portal_access_token and (
